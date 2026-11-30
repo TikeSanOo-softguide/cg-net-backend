@@ -1,11 +1,11 @@
-# YNO Admin (CG-Net Backend)
+# Chen Guang Admin (cg-net Backend)
 
 Staff admin for a broadband / ISP operator. Operators manage customers, CPE, packages, billing, top-up cards, service requests, support chat, CMS, and settings from one web console.
 
 | | |
 | --- | --- |
-| **UI brand** | Yaung Ni Oo / Smart Link |
-| **App name** | YNO Admin (`APP_NAME`) |
+| **UI brand** | Chen Guang / Smart Link |
+| **App name** | Chen Guang Admin (`APP_NAME`) |
 | **Branch note** | Default DB is **PostgreSQL 16** (MySQL → PostgreSQL Phase A) |
 
 ---
@@ -320,7 +320,7 @@ docker compose --profile mysql up -d mysql
 
 | Variable | Purpose |
 | --- | --- |
-| `APP_NAME` / `APP_URL` | Title + base URL (`YNO Admin`) |
+| `APP_NAME` / `APP_URL` | Title + base URL (`Chen Guang Admin`) |
 | `DB_CONNECTION` | `pgsql` (default) or `mysql` |
 | `DB_HOST` / `DB_PORT` | `pgsql`/`5432` in Docker; RDS/EC2 host in prod |
 | `CACHE_STORE` / `QUEUE_CONNECTION` / `REDIS_*` | Redis |
@@ -335,4 +335,4 @@ Production template: `.env.production.example`.
 
 ## License
 
-MIT (Laravel skeleton). Application code is for the Smart Link / YNO Admin project.
+MIT (Laravel skeleton). Application code is for the Smart Link / Chen Guang Admin project.
