@@ -677,7 +677,7 @@
         "validation": {
             "account_service_unavailable": "The broadband account service is currently unavailable.",
             "name_max": "The name may not be greater than 255 characters.",
-            "name_min": "The name must be at least 2 characters.",
+            "name_min": "The name must be at least 1 character.",
             "name_required": "Please enter the name.",
             "password_confirmation_mismatch": "The password confirmation does not match.",
             "password_confirmation_required": "Please confirm the password.",

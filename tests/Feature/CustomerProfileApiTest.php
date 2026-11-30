@@ -235,19 +235,19 @@ class CustomerProfileApiTest extends TestCase
 
         $this->withToken($token)
             ->patchJson('/api/customer/profile', [
-                'name' => '  Updated   Name  ',
+                'name' => '  X  ',
                 'phone' => '95987654321',
                 'status' => 'suspended',
             ])
             ->assertOk()
             ->assertJsonPath('data.user.id', $user->id)
-            ->assertJsonPath('data.user.name', 'Updated Name')
+            ->assertJsonPath('data.user.name', 'X')
             ->assertJsonPath('data.user.phone', '95912345678')
             ->assertJsonPath('data.user.status', 'active');
 
         $this->assertDatabaseHas('users', [
             'id' => $user->id,
-            'name' => 'Updated Name',
+            'name' => 'X',
             'phone' => '95912345678',
             'status' => 'active',
         ]);

@@ -677,7 +677,7 @@
         "validation": {
             "account_service_unavailable": "宽带账户服务目前不可用。",
             "name_max": "姓名不能超过 255 个字符。",
-            "name_min": "姓名至少需要 2 个字符。",
+            "name_min": "姓名至少需要 1 个字符。",
             "name_required": "请输入姓名。",
             "password_confirmation_mismatch": "两次输入的密码不一致。",
             "password_confirmation_required": "请确认密码。",
