@@ -6,12 +6,7 @@ import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useTranslation } from '@/hooks/useTranslation';
-import {
-    validateOffice,
-    validateOfficeCdUnique,
-    validateOfficeField,
-    type OfficeFormValues,
-} from '@/lib/office-validation';
+import { validateOffice, validateOfficeField, type OfficeFormValues } from '@/lib/office-validation';
 
 export type OfficeRow = Omit<
     OfficeFormValues,
@@ -27,7 +22,6 @@ export type OfficeRow = Omit<
 };
 type TopUpCardOfficeFormProps = {
     item: OfficeRow | null;
-    officeCds: string[];
     onClose: () => void;
 };
 
@@ -107,7 +101,7 @@ function initialValues(item: OfficeRow | null): OfficeFormValues {
     };
 }
 
-export function TopUpCardOfficeForm({ item, officeCds, onClose }: TopUpCardOfficeFormProps) {
+export function TopUpCardOfficeForm({ item, onClose }: TopUpCardOfficeFormProps) {
     const { t } = useTranslation();
     const form = useForm<OfficeFormValues>(initialValues(item));
     const [touched, setTouched] = useState<TouchedFields>(untouched);
@@ -122,14 +116,10 @@ export function TopUpCardOfficeForm({ item, officeCds, onClose }: TopUpCardOffic
             return undefined;
         }
         if (field === 'cd') {
-            return (
-                validateOfficeCdUnique(form.data.cd, officeCds, item?.cd, t) ??
-                form.errors[field] ??
-                validateOfficeField(field, form.data, t)
-            );
+            return validateOfficeField(field, form.data, t) || form.errors[field];
         }
 
-        return form.errors[field] || validateOfficeField(field, form.data, t);
+        return validateOfficeField(field, form.data, t) || form.errors[field];
     };
 
     const submit = (event: FormEvent) => {
@@ -152,10 +142,6 @@ export function TopUpCardOfficeForm({ item, officeCds, onClose }: TopUpCardOffic
         });
 
         const errors = validateOffice(form.data, t);
-        const cdError = validateOfficeCdUnique(form.data.cd, officeCds, item?.cd, t);
-        if (cdError) {
-            errors.cd = cdError;
-        }
         if (Object.keys(errors).length > 0) {
             form.setError(errors);
             return;

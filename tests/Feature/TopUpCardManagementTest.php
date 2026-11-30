@@ -420,12 +420,12 @@ class TopUpCardManagementTest extends TestCase
                 'address_en' => 'Updated Street',
                 'address_mm' => 'ပြင်ဆင်ထားသော လိပ်စာ',
                 'address_zh' => '更新后的地址',
-                'phone_num1' => '09123456780',
-                'phone_num2' => '09123456781',
+                'phone_num1' => '09223456780',
+                'phone_num2' => '09223456781',
                 'phone_num3' => null,
                 'telegram_link' => 'https://t.me/updated-office',
                 'wechat_link' => 'https://wechat.example/updated-office',
-                'viber_link' => 'viber://chat?number=09123456780',
+                'viber_link' => 'viber://chat?number=09223456780',
             ])
             ->assertSessionHasNoErrors();
 
@@ -438,12 +438,12 @@ class TopUpCardManagementTest extends TestCase
             'address_mm' => 'ပြင်ဆင်ထားသော လိပ်စာ',
             'address_zh' => '更新后的地址',
             'cd' => '42',
-            'phone_num1' => '09123456780',
-            'phone_num2' => '09123456781',
+            'phone_num1' => '09223456780',
+            'phone_num2' => '09223456781',
             'phone_num3' => null,
             'telegram_link' => 'https://t.me/updated-office',
             'wechat_link' => 'https://wechat.example/updated-office',
-            'viber_link' => 'viber://chat?number=09123456780',
+            'viber_link' => 'viber://chat?number=09223456780',
         ]);
         $this->assertDatabaseHas('activity_log', [
             'log_name' => 'top_up_card_office',
@@ -467,7 +467,7 @@ class TopUpCardManagementTest extends TestCase
         ]);
     }
 
-    public function test_office_phone_numbers_allow_digits_plus_and_hyphen_only(): void
+    public function test_office_phone_numbers_allow_valid_myanmar_numbers_with_plus_and_hyphens(): void
     {
         $actor = Admin::factory()->create();
         $actor->assignRole(AppPermissions::SuperAdmin);
@@ -481,8 +481,8 @@ class TopUpCardManagementTest extends TestCase
                 'address_en' => 'Main Street',
                 'address_mm' => 'လိပ်စာ',
                 'address_zh' => '地址',
-                'phone_num1' => '+95-9-12345678',
-                'phone_num2' => '09-12345678',
+                'phone_num1' => '+95-9-22345678',
+                'phone_num2' => '09-22345678',
                 'phone_num3' => null,
             ])
             ->assertSessionHasNoErrors();
@@ -498,11 +498,87 @@ class TopUpCardManagementTest extends TestCase
                 'address_en' => 'Main Street',
                 'address_mm' => 'လိပ်စာ',
                 'address_zh' => '地址',
-                'phone_num1' => '+95-9-12345678',
+                'phone_num1' => '+95-9-22345678',
                 'phone_num2' => '09 ABC',
                 'phone_num3' => null,
             ])
             ->assertSessionHasErrors('phone_num2');
+    }
+
+    public function test_office_crud_rejects_invalid_myanmar_phone_numbers(): void
+    {
+        $actor = Admin::factory()->create();
+        $actor->assignRole(AppPermissions::SuperAdmin);
+        $payload = [
+            'name_en' => 'Phone Validation Office',
+            'name_mm' => 'ဖုန်းစစ်ဆေးရေးရုံး',
+            'name_zh' => '电话验证网点',
+            'cd' => '24',
+            'address_en' => 'Main Street',
+            'address_mm' => 'လိပ်စာ',
+            'address_zh' => '地址',
+            'phone_num1' => '09223456789',
+            'phone_num2' => null,
+            'phone_num3' => null,
+        ];
+
+        foreach (['0', '0988', '09123456789'] as $invalidPhone) {
+            $this->actingAs($actor, 'web')
+                ->post('/top-up-cards/offices', [
+                    ...$payload,
+                    'cd' => match ($invalidPhone) {
+                        '0' => '24',
+                        '0988' => '25',
+                        default => '26',
+                    },
+                    'phone_num1' => $invalidPhone,
+                ])
+                ->assertSessionHasErrors('phone_num1');
+        }
+
+        $office = $this->makeOffice('Existing office', 'Main Street', '27');
+        $this->actingAs($actor, 'web')
+            ->put("/top-up-cards/offices/{$office->id}", [
+                ...$payload,
+                'cd' => '27',
+                'phone_num2' => '0988',
+            ])
+            ->assertSessionHasErrors('phone_num2');
+    }
+
+    public function test_office_create_and_update_reject_duplicate_codes(): void
+    {
+        $actor = Admin::factory()->create();
+        $actor->assignRole(AppPermissions::SuperAdmin);
+        $existing = $this->makeOffice('Existing office', 'Main Street', '28');
+        $payload = [
+            'name_en' => 'Another office',
+            'name_mm' => 'အခြားရုံး',
+            'name_zh' => '其他办公室',
+            'cd' => '28',
+            'address_en' => 'Main Street',
+            'address_mm' => 'လိပ်စာ',
+            'address_zh' => '地址',
+            'phone_num1' => '09223456789',
+            'phone_num2' => null,
+            'phone_num3' => null,
+        ];
+
+        $this->actingAs($actor, 'web')
+            ->post('/top-up-cards/offices', $payload)
+            ->assertSessionHasErrors('cd');
+
+        $this->actingAs($actor, 'web')
+            ->put("/top-up-cards/offices/{$existing->id}", [
+                ...$payload,
+                'cd' => '29',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->makeOffice('Another existing office', 'Main Street', '28');
+        $this->actingAs($actor, 'web')
+            ->put("/top-up-cards/offices/{$existing->id}", $payload)
+            ->assertSessionHasErrors('cd');
     }
 
     public function test_admins_can_block_a_valid_card(): void

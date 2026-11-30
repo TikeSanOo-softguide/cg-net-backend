@@ -13,11 +13,10 @@ import { useTranslation } from '@/hooks/useTranslation';
 
 type Props = {
     offices: Paginated<OfficeRow>;
-    officeCds: string[];
     filters: { search: string };
 };
 
-export default function OfficePage({ offices, officeCds, filters }: Props) {
+export default function OfficePage({ offices, filters }: Props) {
     const { t } = useTranslation();
     const [search, setSearch] = useState(filters.search);
     const [editing, setEditing] = useState<OfficeRow | null>(null);
@@ -67,9 +66,7 @@ export default function OfficePage({ offices, officeCds, filters }: Props) {
                 icon={editing ? UserRoundIcon : PlusIcon}
                 size="lg"
             >
-                {formOpen ? (
-                    <TopUpCardOfficeForm item={editing} officeCds={officeCds} onClose={() => setFormOpen(false)} />
-                ) : null}
+                {formOpen ? <TopUpCardOfficeForm item={editing} onClose={() => setFormOpen(false)} /> : null}
             </FormDialog>
             <ConfirmDialog
                 open={deleting !== null}
