@@ -52,6 +52,13 @@ return [
         'url' => env('BROADBAND_API_URL'),
     ],
 
+    'yunpian' => [
+        'api_key' => env('YUNPIAN_API_KEY'),
+        'template' => env('YUNPIAN_OTP_TEMPLATE'),
+        'ttl' => (int) env('YUNPIAN_OTP_TTL', 300),
+        'timeout' => (int) env('YUNPIAN_TIMEOUT', 10),
+    ],
+
     'cg_api' => [
         'url' => env('CG_API_URL'),
         'client_id' => env('CG_API_CLIENT_ID'),
