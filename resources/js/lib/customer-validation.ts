@@ -18,7 +18,7 @@ export function validateCustomerField(
                 return t('customers.validation.name_required');
             }
 
-            if (name.length < 2) {
+            if (name.length < 1) {
                 return t('customers.validation.name_min');
             }
 
@@ -34,7 +34,7 @@ export function validateCustomerField(
                 return t('customers.validation.phone_required');
             }
 
-            if (! isValidAppUserPhone(data.phone)) {
+            if (!isValidAppUserPhone(data.phone)) {
                 return t('customers.validation.phone_invalid');
             }
 
@@ -47,7 +47,7 @@ export function validateCustomerField(
 
             return undefined;
         case 'password':
-            if (! passwordRequired) {
+            if (!passwordRequired) {
                 return undefined;
             }
 
@@ -61,7 +61,7 @@ export function validateCustomerField(
 
             return undefined;
         case 'password_confirmation':
-            if (! passwordRequired) {
+            if (!passwordRequired) {
                 return undefined;
             }
 

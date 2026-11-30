@@ -525,6 +525,25 @@ class CustomerManagementTest extends TestCase
         ]);
     }
 
+    public function test_admin_can_create_a_customer_with_a_one_character_name(): void
+    {
+        $admin = Admin::factory()->create();
+
+        $response = $this->actingAs($admin, 'web')->post('/customers', [
+            'name' => 'X',
+            'phone' => '+95921112223',
+            'password' => '123456',
+            'password_confirmation' => '123456',
+            'status' => 'active',
+        ]);
+
+        $customer = User::query()->where('phone', '95921112223')->first();
+
+        $this->assertNotNull($customer);
+        $this->assertSame('X', $customer->name);
+        $response->assertRedirect('/customers/' . $customer->id);
+    }
+
     public function test_create_rejects_duplicate_phone_numbers(): void
     {
         $admin = Admin::factory()->create();
