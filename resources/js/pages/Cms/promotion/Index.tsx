@@ -53,6 +53,10 @@ export default function PromotionsIndex({ items, filters, basePath = '/cms/promo
                 items={items}
                 filters={filters}
                 statusFilter="active"
+                deleteTitleKey="cms.promotions.delete_title"
+                deleteDescriptionKey="cms.promotions.delete_description"
+                bulkDeleteTitleKey="cms.promotions.bulk_delete_title"
+                bulkDeleteDescriptionKey="cms.promotions.bulk_delete_description"
                 onCreate={() => {
                     setEditingItem(null);
                     setFormOpen(true);

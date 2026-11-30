@@ -106,7 +106,7 @@ export default function PushComposeIndex({ schedules }: Props) {
                                     {schedules.map((item) => (
                                         <tr key={item.id} className="border-b border-border/50 last:border-b-0">
                                             <td className="px-4 py-3 sm:px-5">
-                                                <p className="max-w-[280px] truncate text-[13px] font-medium text-foreground">
+                                                <p className="max-w-[350px] truncate text-[13px] font-medium text-foreground">
                                                     {localizedTitle(item)}
                                                 </p>
                                             </td>

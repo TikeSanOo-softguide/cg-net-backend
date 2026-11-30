@@ -172,6 +172,7 @@ class CmsManagementTest extends TestCase
         $admin = Admin::factory()->create();
 
         $this->actingAs($admin, 'web')
+            ->from('/cms/promotions?search=Summer&status=inactive')
             ->post('/cms/promotions', [
                 'title_en' => 'Summer promo',
                 'title_my' => 'Summer promo',
@@ -185,13 +186,14 @@ class CmsManagementTest extends TestCase
                 'is_active' => '1',
                 'image' => $this->fakeImage('promo.jpg'),
             ])
-            ->assertRedirect('/cms/promotions');
+            ->assertRedirect('/cms/promotions?search=Summer&status=inactive');
 
         $promotion = Promotion::query()->firstOrFail();
         $this->assertSame('Summer promo', $promotion->title_en);
         Storage::disk('public')->assertExists($promotion->image_path);
 
         $this->actingAs($admin, 'web')
+            ->from('/cms/promotions?search=Summer&status=inactive')
             ->put('/cms/promotions/' . $promotion->id, [
                 'title_en' => 'Summer promo updated',
                 'title_my' => 'Summer promo updated',
@@ -204,14 +206,15 @@ class CmsManagementTest extends TestCase
                 'end_date' => '2026-08-31',
                 'is_active' => '0',
             ])
-            ->assertRedirect('/cms/promotions');
+            ->assertRedirect('/cms/promotions?search=Summer&status=inactive');
 
         $this->assertSame('Summer promo updated', $promotion->fresh()->title_en);
         $this->assertFalse($promotion->fresh()->is_active);
 
         $this->actingAs($admin, 'web')
+            ->from('/cms/promotions?search=Summer&status=inactive')
             ->delete('/cms/promotions/' . $promotion->id)
-            ->assertRedirect('/cms/promotions');
+            ->assertRedirect('/cms/promotions?search=Summer&status=inactive');
 
         $this->assertSoftDeleted($promotion);
     }
@@ -428,9 +431,9 @@ class CmsManagementTest extends TestCase
         $second = Promotion::factory()->create(['title_en' => 'Second promo']);
 
         $this->actingAs($admin, 'web')
-            ->from('/cms/promotions')
+            ->from('/cms/promotions?search=promo&status=active')
             ->delete('/cms/promotions/bulk-destroy', ['ids' => [$first->id, $second->id]])
-            ->assertRedirect('/cms/promotions')
+            ->assertRedirect('/cms/promotions?search=promo&status=active')
             ->assertSessionHas('success', 'common.bulk_deleted');
 
         $this->assertSoftDeleted($first);
