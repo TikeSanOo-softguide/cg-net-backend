@@ -706,7 +706,7 @@ class CmsManagementTest extends TestCase
         $user = User::factory()->create(['lang' => 'en']);
         $user->deviceTokens()->create(['token' => 'fcm-long-campaign-body']);
         $longBody = str_repeat('က', 5000);
-        $expectedPushBody = str_repeat('က', 200) . '...';
+        $expectedPushBody = str_repeat('က', 300) . '...';
 
         $announcement = Announcement::factory()->create([
             'type' => AnnouncementType::Announce,
@@ -729,14 +729,14 @@ class CmsManagementTest extends TestCase
             CampaignNotification::class,
             fn(CampaignNotification $notification): bool => $notification->actionId === (string) $announcement->id &&
                 $notification->body === $expectedPushBody &&
-                mb_strlen($notification->body) === 203,
+                mb_strlen($notification->body) === 303,
         );
         Notification::assertSentTo(
             $user,
             CampaignNotification::class,
             fn(CampaignNotification $notification): bool => $notification->actionId === (string) $promotion->id &&
                 $notification->body === $expectedPushBody &&
-                mb_strlen($notification->body) === 203,
+                mb_strlen($notification->body) === 303,
         );
 
         $this->assertSame(
