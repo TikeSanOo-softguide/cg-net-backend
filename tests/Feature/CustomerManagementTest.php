@@ -409,7 +409,7 @@ class CustomerManagementTest extends TestCase
             ->assertRedirect();
 
         $this->assertSame('99999999', $customer->fresh()->broadband_account_number);
-        $this->assertSame('CG', $customer->fresh()->service_type);
+        $this->assertSame('CG Router', $customer->fresh()->service_type);
         $this->assertDatabaseHas('activity_log', [
             'description' => 'broadband_account_bound',
             'subject_id' => $customer->id,
@@ -420,7 +420,7 @@ class CustomerManagementTest extends TestCase
             ->assertInertia(
                 fn(Assert $page) => $page
                     ->where('accountBinding.account_number', '99999999')
-                    ->where('accountBinding.service_type', 'CG'),
+                    ->where('accountBinding.service_type', 'CG Router'),
             );
 
         $this->actingAs($admin, 'web')
@@ -474,7 +474,7 @@ class CustomerManagementTest extends TestCase
             ->assertSessionHasNoErrors();
 
         $this->assertSame('99999999', $customer->fresh()->broadband_account_number);
-        $this->assertSame('CG', $customer->fresh()->service_type);
+        $this->assertSame('CG Router', $customer->fresh()->service_type);
     }
 
     public function test_admin_can_unbind_a_legacy_account_without_a_service_type(): void
@@ -523,6 +523,25 @@ class CustomerManagementTest extends TestCase
             'subject_id' => $customer->id,
             'causer_id' => $admin->id,
         ]);
+    }
+
+    public function test_admin_can_create_a_customer_with_a_one_character_name(): void
+    {
+        $admin = Admin::factory()->create();
+
+        $response = $this->actingAs($admin, 'web')->post('/customers', [
+            'name' => 'X',
+            'phone' => '+95921112223',
+            'password' => '123456',
+            'password_confirmation' => '123456',
+            'status' => 'active',
+        ]);
+
+        $customer = User::query()->where('phone', '95921112223')->first();
+
+        $this->assertNotNull($customer);
+        $this->assertSame('X', $customer->name);
+        $response->assertRedirect('/customers/' . $customer->id);
     }
 
     public function test_create_rejects_duplicate_phone_numbers(): void

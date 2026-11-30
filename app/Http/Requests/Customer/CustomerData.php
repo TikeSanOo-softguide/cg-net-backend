@@ -17,7 +17,7 @@ final class CustomerData
         $ignore = $customer?->id;
 
         return [
-            'name' => ['required', 'string', 'min:2', 'max:255'],
+            'name' => ['required', 'string', 'min:1', 'max:255'],
             'phone' => [
                 'required',
                 'string',
