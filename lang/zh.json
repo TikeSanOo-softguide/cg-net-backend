@@ -2207,7 +2207,7 @@
             "bill_payment_id": "账单支付 ID",
             "customer_phone": "客户电话",
             "device": "设备",
-            "idempotency_key": "幂等键",
+            "idempotency_key": "Idempotency key",
             "ip_address": "IP 地址",
             "note": "备注",
             "package_order_id": "套餐订单 ID",
