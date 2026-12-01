@@ -54,9 +54,11 @@ class FailureReportController extends Controller
     {
         $failureReport = DB::transaction(function () use ($request) {
             $validated = $request->validated();
+            $serviceType = $request->user()->service_type;
 
             $failureReport = FailureReport::query()->create([
                 'user_id' => $request->user()->id,
+                'service_type' => str_starts_with($serviceType ?? '', 'CG') ? 'CG Router' : $serviceType,
                 'broadband_account_number' => $validated['broadband_account_number'],
                 'failure_type' => $validated['failure_type'],
                 'description' => $validated['description'],

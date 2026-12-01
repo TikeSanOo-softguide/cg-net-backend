@@ -17,6 +17,7 @@ class FailureReportResource extends JsonResource
         return [
             'id' => $this->id,
             'user_id' => $this->user_id,
+            'service_type' => $this->service_type,
             'broadband_account_number' => $this->broadband_account_number,
             'failure_type' => $this->failure_type,
             'description' => $this->description,

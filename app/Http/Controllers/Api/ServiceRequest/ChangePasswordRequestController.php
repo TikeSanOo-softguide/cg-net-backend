@@ -45,8 +45,10 @@ class ChangePasswordRequestController extends Controller
     {
         $password = DB::transaction(function () use ($request) {
             $validated = $request->validated();
+            $serviceType = $request->user()->service_type;
             $password = ChangePasswordRequest::query()->create([
                 ...$validated,
+                'service_type' => str_starts_with($serviceType ?? '', 'CG') ? 'CG Router' : $serviceType,
                 'ticket_number' => GeneratesTicketNumber::next(
                     ChangePasswordRequest::class,
                     'ticket_number',

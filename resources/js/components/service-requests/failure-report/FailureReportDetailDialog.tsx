@@ -90,8 +90,8 @@ export function FailureReportDetailDialog({
         <FormDialog
             open={open}
             onOpenChange={onOpenChange}
-            title={t('failure_reports.card_title')}
-            description={t('menu.failure_reports_description')}
+            title={t('failure_reports.request_details_title')}
+            description={t('failure_reports.request_details_description')}
             icon={NavigationIcon}
             size="2xl"
         >

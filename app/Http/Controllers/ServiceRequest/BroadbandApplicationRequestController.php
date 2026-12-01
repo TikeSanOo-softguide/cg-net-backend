@@ -50,7 +50,13 @@ class BroadbandApplicationRequestController extends Controller
                         );
                 });
             })
-            ->when($openRequestId < 1 && $serviceType !== '', fn($query) => $query->where('service_type', $serviceType))
+            ->when(
+                $openRequestId < 1 && $serviceType !== '',
+                fn($query) => $query->whereIn(
+                    'service_type',
+                    $serviceType === 'CG' ? ['CG', 'CG Router'] : [$serviceType],
+                ),
+            )
             ->when(
                 $openRequestId < 1 &&
                     $status !== '' &&
@@ -58,7 +64,7 @@ class BroadbandApplicationRequestController extends Controller
                 fn($query) => $query->where('status', $status),
             )
             ->when($openRequestId > 0, fn($query) => $query->whereKey($openRequestId))
-            ->orderBy('created_at')
+            ->orderByDesc('created_at')
             ->latest('id')
             ->paginate(10)
             ->withQueryString();
@@ -114,17 +120,19 @@ class BroadbandApplicationRequestController extends Controller
                 $status !== '' && in_array($status, array_column(RequestStatus::cases(), 'value'), true),
                 fn($query) => $query->where('status', $status),
             )
-            ->when($serviceType !== '', fn($query) => $query->where('service_type', $serviceType));
+            ->when(
+                $serviceType !== '',
+                fn($query) => $query->whereIn(
+                    'service_type',
+                    $serviceType === 'CG' ? ['CG', 'CG Router'] : [$serviceType],
+                ),
+            );
 
         return [
             'total_requests' => (clone $applications)->count(),
-            'under_reviews_requests' => (clone $applications)
-                ->where('status', RequestStatus::UnderReview)
-                ->count(),
+            'under_reviews_requests' => (clone $applications)->where('status', RequestStatus::UnderReview)->count(),
             'approved_requests' => (clone $applications)->where('status', RequestStatus::Approved)->count(),
-            'cancelled_requests' => (clone $applications)
-                ->where('status', RequestStatus::Cancelled)
-                ->count(),
+            'cancelled_requests' => (clone $applications)->where('status', RequestStatus::Cancelled)->count(),
         ];
     }
 }

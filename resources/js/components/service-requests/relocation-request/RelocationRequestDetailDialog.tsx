@@ -34,11 +34,11 @@ type RelocationRequest = {
     details?: string | null;
     current_address: string;
     new_address: string;
+    service_type: string | null;
     broadband_account_number: string | null;
     user: {
         name: string;
         phone: string;
-        service_type: string | null;
     };
 };
 
@@ -111,16 +111,16 @@ export function RelocationRequestDetailDialog({
     };
 
     const ticket = request.ticket_number?.trim() || '';
-    const serviceType = ['CG', 'CG Router'].includes(request.user.service_type?.trim() || '')
+    const serviceType = ['CG', 'CG Router'].includes(request.service_type?.trim() || '')
         ? t('relocation_requests.cg_router')
-        : request.user.service_type?.trim() || '—';
+        : request.service_type?.trim() || '—';
 
     return (
         <FormDialog
             open={open}
             onOpenChange={onOpenChange}
-            title={t('relocation_requests.card_title')}
-            description={t('menu.relocation_requests_description')}
+            title={t('relocation_requests.request_details_title')}
+            description={t('relocation_requests.request_details_description')}
             icon={NavigationIcon}
             size="xl"
         >

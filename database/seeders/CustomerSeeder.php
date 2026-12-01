@@ -30,16 +30,76 @@ class CustomerSeeder extends Seeder
      * @var list<array{account_number: string, name: string, status: UserStatus, customer_package_id: int}>
      */
     private const SHOWCASE_CUSTOMERS = [
-        ['account_number' => 'CG0000001', 'name' => 'Robert Anderson', 'status' => UserStatus::Active, 'customer_package_id' => 78],
-        ['account_number' => 'CG0000002', 'name' => 'Patricia Martinez', 'status' => UserStatus::Active, 'customer_package_id' => 77],
-        ['account_number' => 'CG0000003', 'name' => 'Aung Aung', 'status' => UserStatus::Suspended, 'customer_package_id' => 4],
-        ['account_number' => 'CG0000004', 'name' => 'Su Su', 'status' => UserStatus::Suspended, 'customer_package_id' => 5],
-        ['account_number' => 'CG0000005', 'name' => 'Kyaw Kyaw', 'status' => UserStatus::Active, 'customer_package_id' => 7],
-        ['account_number' => 'CG0000006', 'name' => 'Hla Hla', 'status' => UserStatus::Active, 'customer_package_id' => 8],
-        ['account_number' => 'CG0000007', 'name' => 'Ko Ko', 'status' => UserStatus::Suspended, 'customer_package_id' => 9],
-        ['account_number' => 'CG0000008', 'name' => 'Su Mon', 'status' => UserStatus::Active, 'customer_package_id' => 10],
-        ['account_number' => 'CG0000009', 'name' => 'Min Min', 'status' => UserStatus::Suspended, 'customer_package_id' => 12],
-        ['account_number' => 'CG0000010', 'name' => 'Thiri', 'status' => UserStatus::Active, 'customer_package_id' => 13],
+        [
+            'service_type' => 'CG Router',
+            'account_number' => 'CG0000001',
+            'name' => 'Robert Anderson',
+            'status' => UserStatus::Active,
+            'customer_package_id' => 78,
+        ],
+        [
+            'service_type' => 'CG Router',
+            'account_number' => 'CG0000002',
+            'name' => 'Patricia Martinez',
+            'status' => UserStatus::Active,
+            'customer_package_id' => 77,
+        ],
+        [
+            'service_type' => 'CG Router',
+            'account_number' => 'CG0000003',
+            'name' => 'Aung Aung',
+            'status' => UserStatus::Suspended,
+            'customer_package_id' => 4,
+        ],
+        [
+            'service_type' => 'CG Router',
+            'account_number' => 'CG0000004',
+            'name' => 'Su Su',
+            'status' => UserStatus::Suspended,
+            'customer_package_id' => 5,
+        ],
+        [
+            'service_type' => 'CG Router',
+            'account_number' => 'CG0000005',
+            'name' => 'Kyaw Kyaw',
+            'status' => UserStatus::Active,
+            'customer_package_id' => 7,
+        ],
+        [
+            'service_type' => 'CG Router',
+            'account_number' => 'CG0000006',
+            'name' => 'Hla Hla',
+            'status' => UserStatus::Active,
+            'customer_package_id' => 8,
+        ],
+        [
+            'service_type' => 'CG Router',
+            'account_number' => 'CG0000007',
+            'name' => 'Ko Ko',
+            'status' => UserStatus::Suspended,
+            'customer_package_id' => 9,
+        ],
+        [
+            'service_type' => 'CG Router',
+            'account_number' => 'CG0000008',
+            'name' => 'Su Mon',
+            'status' => UserStatus::Active,
+            'customer_package_id' => 10,
+        ],
+        [
+            'service_type' => 'CG Router',
+            'account_number' => 'CG0000009',
+            'name' => 'Min Min',
+            'status' => UserStatus::Suspended,
+            'customer_package_id' => 12,
+        ],
+        [
+            'service_type' => 'CG Router',
+            'account_number' => 'CG0000010',
+            'name' => 'Thiri',
+            'status' => UserStatus::Active,
+            'customer_package_id' => 13,
+        ],
     ];
 
     public function run(): void
@@ -55,12 +115,15 @@ class CustomerSeeder extends Seeder
 
         $showcaseCustomers = self::SHOWCASE_CUSTOMERS;
         $users = collect($showcaseCustomers)
-            ->map(fn(array $row) => User::factory()->create([
-                'phone' => MyanmarFake::phone('mm'),
-                'name' => $row['name'],
-                'status' => $row['status'],
-                'broadband_account_number' => $row['account_number'],
-            ]))
+            ->map(
+                fn(array $row) => User::factory()->create([
+                    'phone' => MyanmarFake::phone('mm'),
+                    'name' => $row['name'],
+                    'status' => $row['status'],
+                    'service_type' => $row['service_type'],
+                    'broadband_account_number' => $row['account_number'],
+                ]),
+            )
             ->concat(User::factory()->count(10)->create())
             ->values();
 
@@ -95,10 +158,12 @@ class CustomerSeeder extends Seeder
             $customerPackage->save();
 
             if ($index % 4 === 0) {
-                CustomerPackage::factory()->expired()->create([
-                    'user_id' => $user->id,
-                    'package_id' => $packages->random()->id,
-                ]);
+                CustomerPackage::factory()
+                    ->expired()
+                    ->create([
+                        'user_id' => $user->id,
+                        'package_id' => $packages->random()->id,
+                    ]);
             }
 
             $wallet = Wallet::factory()->create([
@@ -124,20 +189,24 @@ class CustomerSeeder extends Seeder
                 );
             }
 
-            LedgerTransaction::factory()->count(2)->create([
-                'wallet_id' => $wallet->id,
-                'type' => fake()->randomElement([
-                    LedgerTransactionType::Topup,
-                    LedgerTransactionType::FtthBill,
-                    LedgerTransactionType::Refund,
-                ]),
-                'status' => LedgerTransactionStatus::Pending,
-                'amount' => fake()->numberBetween(1000, 5000),
-            ]);
+            LedgerTransaction::factory()
+                ->count(2)
+                ->create([
+                    'wallet_id' => $wallet->id,
+                    'type' => fake()->randomElement([
+                        LedgerTransactionType::Topup,
+                        LedgerTransactionType::FtthBill,
+                        LedgerTransactionType::Refund,
+                    ]),
+                    'status' => LedgerTransactionStatus::Pending,
+                    'amount' => fake()->numberBetween(1000, 5000),
+                ]);
 
-            $user->forceFill([
-                'created_at' => now()->subDays(fake()->numberBetween(0, 29)),
-            ])->save();
+            $user
+                ->forceFill([
+                    'created_at' => now()->subDays(fake()->numberBetween(0, 29)),
+                ])
+                ->save();
         });
     }
 

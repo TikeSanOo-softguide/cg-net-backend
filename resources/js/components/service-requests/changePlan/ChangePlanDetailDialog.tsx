@@ -74,19 +74,13 @@ export function packageName(pkg: PackageDetail | null | undefined): string {
     return parts.length > 0 ? parts.join(' - ') : '—';
 }
 
-export function ChangePlanDetailDialog({
-    open,
-    onOpenChange,
-    request,
-}: ChangePlanDetailDialogProps) {
+export function ChangePlanDetailDialog({ open, onOpenChange, request }: ChangePlanDetailDialogProps) {
     const { t } = useTranslation();
     const can = useCan();
     const canUpdate = can('service-requests.update');
 
     const nextStatus =
-        request?.status === REQUEST_STATUS.UNDER_REVIEW
-            ? REQUEST_STATUS.APPROVED
-            : REQUEST_STATUS.UNDER_REVIEW;
+        request?.status === REQUEST_STATUS.UNDER_REVIEW ? REQUEST_STATUS.APPROVED : REQUEST_STATUS.UNDER_REVIEW;
     const hasNote = Boolean(request?.note?.trim());
 
     const { data, setData, patch } = useForm({ status: nextStatus });
@@ -129,7 +123,7 @@ export function ChangePlanDetailDialog({
         <FormDialog
             open={open}
             onOpenChange={onOpenChange}
-            title={t('change_plan.request_details')}
+            title={t('change_plan.request_details_title')}
             description={t('change_plan.request_details_description')}
             icon={WifiIcon}
             size="lg"
@@ -220,10 +214,7 @@ export function ChangePlanDetailDialog({
 
                     <div className="rounded-2xl border border-border/60 p-4">
                         <div className="mb-4">
-                            <ServiceRequestSectionHeading
-                                icon={WifiIcon}
-                                title={t('change_plan.migration')}
-                            />
+                            <ServiceRequestSectionHeading icon={WifiIcon} title={t('change_plan.migration')} />
                         </div>
                         <p className="mb-4 flex items-center gap-1.5 text-xs text-muted-foreground">
                             <CalendarIcon className="size-3.5" />

@@ -672,7 +672,7 @@ export default function CustomersShow({
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="FTTH">FTTH</SelectItem>
-                                    <SelectItem value="CG">CG</SelectItem>
+                                    <SelectItem value="CG">CG Router</SelectItem>
                                 </SelectContent>
                             </Select>
                         </FormField>
