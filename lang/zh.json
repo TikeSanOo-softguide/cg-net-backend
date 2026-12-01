@@ -930,7 +930,7 @@
         "areas_description": "管理区域。",
         "banners": "促销 / 横幅",
         "bill_due_alerts": "账单到期提醒",
-        "bill_due_alerts_description": "查看并重试 FTTH 与 CG 账单到期通知。",
+        "bill_due_alerts_description": "查看并发送 FTTH 与 CG 账单到期通知。",
         "bill_payment": "账单支付",
         "bill_payment_description": "查看 FTTH 与 CG 账单支付交易。",
         "billing": "账单与付款",
@@ -1099,14 +1099,14 @@
             "load_failed": "无法从外部 API 加载账户到期信息，请稍后重试。",
             "no_device": "未注册设备",
             "no_due_bills": "目前没有即将需要充值的客户。",
-            "alert_recorded_no_device": "正在记录账单通知，不发送推送。",
-            "retry_queued": "正在重新发送账单通知。",
+            "alert_recorded_no_device": "正在将账单通知保存到收件箱。",
             "send_queued": "正在发送账单通知。",
             "alert": "提醒",
-            "record_status": "通知记录",
+            "record_status": "通知状态",
             "results_description": "缺少记录表示定时任务尚未为此客户和账单创建通知。",
             "results_title": "当前到期账单和通知记录",
             "retry": "重试",
+            "save": "保存到收件箱",
             "search_placeholder": "搜索客户或账户",
             "send": "发送",
             "states": {
@@ -1121,6 +1121,7 @@
             "cancel": "取消",
             "cancel_description": "此安排的推送将不会发送。",
             "cancel_failed": "仅可取消待发送的安排推送。",
+            "cancel_push": "取消推送",
             "cancel_title": "取消此安排的推送？",
             "cancelled": "已取消安排的推送",
             "composer_description": "立即发送推送通知，或安排稍后发送。推送不会保存到收件箱。",
@@ -1170,7 +1171,6 @@
             }
         },
         "template": {
-            "description": "此模板用于客户收件箱和推送通知。",
             "description_en": "描述（英文）",
             "description_my": "描述（缅甸文）",
             "description_zh": "描述（中文）",
@@ -1182,6 +1182,15 @@
                 "package_order_completed": "可用占位符：{amount}、{order_no}、{product_name}、{transaction_no}。",
                 "package_order_processing": "可用占位符：{amount}、{order_no}、{product_name}、{transaction_no}。",
                 "package_order_refunded": "可用占位符：{amount}、{order_no}、{product_name}、{transaction_no}、{refund_transaction_no}。"
+            },
+            "type_descriptions": {
+                "bill_alert": "客户的互联网账户即将到期时发送。",
+                "ftth_bill_payment_completed": "互联网账单支付成功后发送。",
+                "ftth_bill_payment_processing": "互联网账单支付处理中发送。",
+                "ftth_bill_payment_refunded": "互联网账单支付失败并退款时发送。",
+                "package_order_completed": "套餐购买成功后发送。",
+                "package_order_processing": "套餐购买处理中发送。",
+                "package_order_refunded": "套餐购买失败并退款时发送。"
             },
             "title_en": "标题（英文）",
             "title_my": "标题（缅甸文）",
@@ -1198,7 +1207,7 @@
             "updated": "通知模板已更新。",
             "validation": {
                 "description_en_required": "请输入英文描述。",
-                "description_max": "描述不得超过 5,000 个字符。",
+                "description_max": "描述不得超过 300 个字符。",
                 "description_my_required": "请输入缅甸文描述。",
                 "description_zh_required": "请输入中文描述。",
                 "title_en_required": "请输入英文标题。",

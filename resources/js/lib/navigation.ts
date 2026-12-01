@@ -69,7 +69,7 @@ const navIconTones: Record<string, string> = {
     '/notifications/promotions': 'text-[#EC4899]',
     '/notifications/bill-due-alerts': 'text-[#EF4444]',
     '/notifications/compose': 'text-[#8B5CF6]',
-    '/notifications/templates': 'text-[#64748B]',
+    '/notifications/templates': 'text-[#06B6D4]',
     support: 'text-[#14B8A6]',
     '/support/conversations': 'text-[#3B82F6]',
     '/support/quick-replies': 'text-[#22C55E]',

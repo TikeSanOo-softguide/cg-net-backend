@@ -16,9 +16,11 @@ use App\Notifications\InternetBillDueNotification;
 use App\Services\Notification\DueInternetBillNotificationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Notifications\Events\NotificationFailed;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification as NotificationFacade;
 use Illuminate\Support\Facades\Queue;
+use NotificationChannels\Fcm\FcmChannel;
 use Tests\TestCase;
 
 class DueInternetBillNotificationTest extends TestCase
@@ -224,6 +226,30 @@ class DueInternetBillNotificationTest extends TestCase
                 str_contains($sent->body, "October 11, 2026 4:37 PM 到期。\n") &&
                 str_contains($sent->body, 'October 11, 2026 4:37 PM'),
         );
+    }
+
+    public function test_fcm_delivery_failure_leaves_notification_unsent_without_interrupting_the_job(): void
+    {
+        $user = User::factory()->create(['broadband_account_number' => 'CG12345678']);
+        DeviceToken::query()->create(['user_id' => $user->id, 'token' => 'failed-device-token']);
+        $this->app->instance(
+            FcmChannel::class,
+            new class {
+                public function send(mixed $notifiable, mixed $notification): void
+                {
+                    event(new NotificationFailed($notifiable, $notification, FcmChannel::class));
+                }
+            },
+        );
+
+        (new SendInternetBillDueNotificationJob(
+            userId: (int) $user->id,
+            accountNumber: 'CG12345678',
+            endTime: '2026-10-11 16:37',
+            actionId: 'bill-fcm-failed',
+        ))->handle();
+
+        $this->assertNull(Notification::query()->where('action_id', 'bill-fcm-failed')->value('sent_at'));
     }
 
     public function test_delivery_still_stores_a_notification_when_the_user_has_no_device_token(): void

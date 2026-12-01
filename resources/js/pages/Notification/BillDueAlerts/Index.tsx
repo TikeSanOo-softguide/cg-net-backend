@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Head, router } from '@inertiajs/react';
-import { BellRingIcon, CircleAlert, RotateCcwIcon, SendIcon } from 'lucide-react';
+import { CheckIcon, CircleAlert, MailPlusIcon, SendIcon, type LucideIcon } from 'lucide-react';
 
 import { DataTable, type DataTableColumn } from '@/components/DataTable';
 import { PageContent } from '@/components/PageContent';
@@ -9,6 +9,7 @@ import type { Paginated } from '@/components/Pagination';
 import { SearchInput } from '@/components/SearchInput';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useCan } from '@/hooks/useCan';
 import { toast } from '@/hooks/use-toast';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -30,6 +31,33 @@ type Props = {
     errorKey: string | null;
     filters: { search: string };
 };
+
+type AlertAction = {
+    label: string;
+    icon: LucideIcon;
+    isSent: boolean;
+    disabled: boolean;
+    showTooltip: boolean;
+};
+
+function getAlertAction(row: Pick<Alert, 'state' | 'has_device'>, queued: boolean, working: boolean): AlertAction {
+    const isSent = row.state === 'sent';
+    const shouldSave = row.state === 'not_recorded' && !row.has_device;
+
+    return {
+        label: isSent
+            ? 'notification.bill_due_alerts.states.sent'
+            : queued
+              ? 'notification.bill_due_alerts.states.queued'
+              : shouldSave
+                ? 'notification.bill_due_alerts.save'
+                : 'notification.bill_due_alerts.send',
+        icon: isSent ? CheckIcon : shouldSave ? MailPlusIcon : SendIcon,
+        isSent,
+        disabled: !isSent && (working || queued || (row.state === 'unsent' && !row.has_device)),
+        showTooltip: !isSent && (row.has_device || shouldSave),
+    };
+}
 
 export default function BillDueAlertsIndex({ alerts, errorKey, filters }: Props) {
     const { t } = useTranslation();
@@ -104,9 +132,7 @@ export default function BillDueAlertsIndex({ alerts, errorKey, filters }: Props)
             setQueuedIds((current) => new Set(current).add(id));
             const successMessageKey = !row.has_device
                 ? 'notification.bill_due_alerts.alert_recorded_no_device'
-                : row.state === 'unsent'
-                  ? 'notification.bill_due_alerts.retry_queued'
-                  : 'notification.bill_due_alerts.send_queued';
+                : 'notification.bill_due_alerts.send_queued';
             toast({
                 variant: 'success',
                 title: t('toast.success'),
@@ -170,41 +196,47 @@ export default function BillDueAlertsIndex({ alerts, errorKey, filters }: Props)
         columns.push({
             id: 'actions',
             header: t('common.actions'),
-            headerClassName: 'w-44 text-right',
-            headerLabelClassName: 'w-full justify-end',
-            className: 'w-44 whitespace-nowrap text-right',
+            headerClassName: 'w-20 text-center',
+            headerLabelClassName: 'w-full justify-center',
+            className: 'w-20 whitespace-nowrap text-center',
             mobile: false,
             cell: (row) => {
                 const id = `${row.user_id}-${row.action_id}`;
-                const queued = queuedIds.has(id);
-                const actionLabel = queued
-                    ? 'notification.bill_due_alerts.states.queued'
-                    : row.state === 'unsent'
-                      ? row.has_device
-                          ? 'notification.bill_due_alerts.retry'
-                          : 'notification.bill_due_alerts.send'
-                      : row.has_device
-                        ? 'notification.bill_due_alerts.send'
-                        : 'notification.bill_due_alerts.alert';
-                const ActionIcon =
-                    row.state === 'unsent'
-                        ? row.has_device
-                            ? RotateCcwIcon
-                            : SendIcon
-                        : row.has_device
-                          ? SendIcon
-                          : BellRingIcon;
-
-                return row.state === 'sent' ? null : (
+                const action = getAlertAction(row, queuedIds.has(id), workingIds.has(id));
+                const ActionIcon = action.icon;
+                const actionContent = action.isSent ? (
+                    <span
+                        className="inline-flex size-8 items-center justify-center rounded-[6px] text-emerald-600"
+                        aria-label={t(action.label)}
+                    >
+                        <ActionIcon className="size-5" strokeWidth={2.5} />
+                        <span className="sr-only">{t(action.label)}</span>
+                    </span>
+                ) : (
                     <Button
-                        size="sm"
-                        className="w-auto shrink-0 gap-1.5 px-2.5 text-[11px]"
-                        disabled={workingIds.has(id) || queued || (row.state === 'unsent' && !row.has_device)}
+                        variant="ghost"
+                        size="icon"
+                        className="size-7 min-h-7 min-w-7 gap-0.5 rounded-[6px] bg-primary/12 px-0 text-primary transition-all duration-200 ease-out hover:scale-105 hover:bg-primary hover:text-primary-foreground hover:shadow-sm active:scale-95"
+                        aria-label={t(action.label)}
+                        disabled={action.disabled}
                         onClick={() => queueAlert(row)}
                     >
-                        <ActionIcon />
-                        {t(actionLabel)}
+                        <ActionIcon className="size-4" strokeWidth={1.85} />
+                        <span className="sr-only">{t(action.label)}</span>
                     </Button>
+                );
+
+                return action.showTooltip ? (
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <span className="inline-flex">{actionContent}</span>
+                        </TooltipTrigger>
+                        <TooltipContent side="top" sideOffset={6} className="rounded-[4px] px-1.5 py-0.5 text-[10px]">
+                            {t(action.label)}
+                        </TooltipContent>
+                    </Tooltip>
+                ) : (
+                    actionContent
                 );
             },
         });
@@ -225,8 +257,6 @@ export default function BillDueAlertsIndex({ alerts, errorKey, filters }: Props)
                     </div>
                 ) : null}
                 <DataTable
-                    title={t('notification.bill_due_alerts.results_title')}
-                    description={t('notification.bill_due_alerts.results_description')}
                     data={alerts.data}
                     columns={columns}
                     getRowId={(row) => `${row.user_id}-${row.action_id}`}

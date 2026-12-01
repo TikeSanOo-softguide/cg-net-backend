@@ -12,11 +12,25 @@ use NotificationChannels\Fcm\Resources\Notification as FcmNotification;
 
 class InternetBillDueNotification extends Notification
 {
+    private readonly FcmDeliveryFailureState $deliveryFailureState;
+
     public function __construct(
         public readonly string $title,
         public readonly string $body,
         public readonly string $actionId,
-    ) {}
+    ) {
+        $this->deliveryFailureState = new FcmDeliveryFailureState();
+    }
+
+    public function markDeliveryFailed(): void
+    {
+        $this->deliveryFailureState->markFailed();
+    }
+
+    public function hadDeliveryFailures(): bool
+    {
+        return $this->deliveryFailureState->hasFailed();
+    }
 
     /**
      * @return list<class-string>

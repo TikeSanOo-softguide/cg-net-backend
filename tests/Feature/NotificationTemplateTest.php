@@ -145,6 +145,39 @@ class NotificationTemplateTest extends TestCase
         );
     }
 
+    public function test_template_descriptions_are_limited_to_300_characters(): void
+    {
+        $admin = Admin::factory()->create();
+        $permission = Permission::findOrCreate('notifications.update', 'web');
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+        $role = Role::findOrCreate('Notification Template Editor', 'web');
+        $role->givePermissionTo($permission);
+        $admin->assignRole($role);
+
+        $template = NotificationTemplate::query()
+            ->where('type', NotificationTemplateType::BillAlert->value)
+            ->firstOrFail();
+        $payload = [
+            'title_en' => 'Bill due',
+            'title_my' => 'ဘေလ်ကျသင့်ပြီ',
+            'title_zh' => '账单到期',
+            'description_en' => str_repeat('a', 300),
+            'description_my' => str_repeat('က', 300),
+            'description_zh' => str_repeat('字', 300),
+        ];
+
+        $this->actingAs($admin, 'web')
+            ->put("/notifications/templates/{$template->id}", $payload)
+            ->assertRedirect(route('notifications.templates.index'));
+
+        $this->assertSame(str_repeat('a', 300), $template->fresh()->description_en);
+
+        $payload['description_en'] .= 'a';
+        $this->actingAs($admin, 'web')
+            ->put("/notifications/templates/{$template->id}", $payload)
+            ->assertSessionHasErrors(['description_en']);
+    }
+
     public function test_template_view_and_update_permissions_are_enforced_through_roles(): void
     {
         $viewPermission = Permission::findOrCreate('notifications.view', 'web');

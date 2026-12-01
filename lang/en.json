@@ -930,7 +930,7 @@
         "areas_description": "Manage areas and their associated regions and states.",
         "banners": "Promotions / Banners",
         "bill_due_alerts": "Bill Due Alerts",
-        "bill_due_alerts_description": "Review and retry FTTH and CG bill due notifications.",
+        "bill_due_alerts_description": "Review and send FTTH and CG bill due notifications.",
         "bill_payment": "Bill Payment",
         "bill_payment_description": "Review FTTH and CG bill payment transactions.",
         "billing": "Billing & Payments",
@@ -1099,14 +1099,14 @@
             "load_failed": "Could not load due-account data from the external API. Please try again later.",
             "no_device": "No registered device",
             "no_due_bills": "No customers are due for a recharge soon.",
-            "alert_recorded_no_device": "Recording the bill notification without push.",
-            "retry_queued": "Resending the bill notification.",
+            "alert_recorded_no_device": "Saving the bill notification to inbox.",
             "send_queued": "Sending the bill notification.",
             "alert": "Alert",
-            "record_status": "Notification record",
+            "record_status": "Notification status",
             "results_description": "A missing record means the scheduled job has not created one for this customer and bill.",
             "results_title": "Current due bills and notification records",
             "retry": "Retry",
+            "save": "Save to inbox",
             "search_placeholder": "Search customer or account",
             "send": "Send",
             "states": {
@@ -1121,6 +1121,7 @@
             "cancel": "Cancel",
             "cancel_description": "This scheduled push will not be sent.",
             "cancel_failed": "Only pending scheduled pushes can be cancelled.",
+            "cancel_push": "Cancel Push",
             "cancel_title": "Cancel this scheduled push?",
             "cancelled": "Scheduled push cancelled",
             "composer_description": "Send a push notification now, or schedule it for later. Pushes are not saved to Inbox.",
@@ -1170,7 +1171,6 @@
             }
         },
         "template": {
-            "description": "This template is used for customer inbox and push notifications.",
             "description_en": "Description (English)",
             "description_my": "Description (Myanmar)",
             "description_zh": "Description (Chinese)",
@@ -1182,6 +1182,15 @@
                 "package_order_completed": "Available placeholders: {amount}, {order_no}, {product_name}, {transaction_no}.",
                 "package_order_processing": "Available placeholders: {amount}, {order_no}, {product_name}, {transaction_no}.",
                 "package_order_refunded": "Available placeholders: {amount}, {order_no}, {product_name}, {transaction_no}, {refund_transaction_no}."
+            },
+            "type_descriptions": {
+                "bill_alert": "Sent when a customer's internet account is nearing expiry.",
+                "ftth_bill_payment_completed": "Sent after an internet bill payment succeeds.",
+                "ftth_bill_payment_processing": "Sent while an internet bill payment is being processed.",
+                "ftth_bill_payment_refunded": "Sent when an internet bill payment fails and is refunded.",
+                "package_order_completed": "Sent after a package purchase succeeds.",
+                "package_order_processing": "Sent while a package purchase is being processed.",
+                "package_order_refunded": "Sent when a package purchase fails and is refunded."
             },
             "title_en": "Title (English)",
             "title_my": "Title (Myanmar)",
@@ -1198,7 +1207,7 @@
             "updated": "Notification template updated.",
             "validation": {
                 "description_en_required": "Please enter an English description.",
-                "description_max": "The description must not exceed 5,000 characters.",
+                "description_max": "The description must not exceed 300 characters.",
                 "description_my_required": "Please enter a Myanmar description.",
                 "description_zh_required": "Please enter a Chinese description.",
                 "title_en_required": "Please enter an English title.",
