@@ -17,9 +17,9 @@ class UpdateNotificationTemplateRequest extends FormRequest
             'title_en' => ['required', 'string', 'max:120'],
             'title_my' => ['required', 'string', 'max:120'],
             'title_zh' => ['required', 'string', 'max:120'],
-            'description_en' => ['required', 'string', 'max:5000'],
-            'description_my' => ['required', 'string', 'max:5000'],
-            'description_zh' => ['required', 'string', 'max:5000'],
+            'description_en' => ['required', 'string', 'max:300'],
+            'description_my' => ['required', 'string', 'max:300'],
+            'description_zh' => ['required', 'string', 'max:300'],
         ];
     }
 }

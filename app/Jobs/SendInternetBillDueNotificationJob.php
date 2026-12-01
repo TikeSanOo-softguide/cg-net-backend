@@ -80,15 +80,16 @@ class SendInternetBillDueNotificationJob implements ShouldBeUnique, ShouldQueue
 
         $localized = $template->render($user->lang, $templateData);
 
-        NotificationFacade::sendNow(
-            $user,
-            new InternetBillDueNotification(
-                title: $localized['title'],
-                body: $localized['description'],
-                actionId: $this->actionId,
-            ),
+        $billDueNotification = new InternetBillDueNotification(
+            title: $localized['title'],
+            body: $localized['description'],
+            actionId: $this->actionId,
         );
 
-        $notification->update(['sent_at' => now()]);
+        NotificationFacade::sendNow($user, $billDueNotification);
+
+        if (!$billDueNotification->hadDeliveryFailures()) {
+            $notification->update(['sent_at' => now()]);
+        }
     }
 }
