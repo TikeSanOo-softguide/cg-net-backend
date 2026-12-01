@@ -33,4 +33,15 @@ class TransactionServiceTest extends TestCase
         $this->assertSame('', $filters['from']);
         $this->assertSame('', $filters['to']);
     }
+
+    public function test_transactions_are_ordered_by_created_at_then_id_descending(): void
+    {
+        $filters = app(TransactionService::class)->filters(Request::create('/billing/transactions', 'GET'));
+        $orders = app(TransactionService::class)->query($filters)->getQuery()->orders;
+
+        $this->assertSame([
+            ['column' => 'created_at', 'direction' => 'desc'],
+            ['column' => 'id', 'direction' => 'desc'],
+        ], $orders);
+    }
 }

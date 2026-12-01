@@ -103,7 +103,8 @@ class TransactionService
                         ->where("ledger_entries.{$column}", '>', 0),
                 );
             })
-            ->latest();
+            ->latest('created_at')
+            ->latest('id');
     }
 
     public function paginate(array $filters, string $pageName = 'page'): LengthAwarePaginator
