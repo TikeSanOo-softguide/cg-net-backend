@@ -44,4 +44,12 @@ return [
         'brand' => env('SMSPOH_BRAND'),
         'template' => env('SMSPOH_TEMPLATE', 'Your {brand} verification code is {code}.'),
     ],
+
+    'infobip' => [
+        'base_url' => env('INFOBIP_BASE_URL'),
+        'api_key' => env('INFOBIP_API_KEY'),
+        'application_id' => env('INFOBIP_APPLICATION_ID'),
+        'message_id' => env('INFOBIP_MESSAGE_ID'),
+        'timeout' => (int) env('INFOBIP_TIMEOUT', 10),
+    ],
 ];

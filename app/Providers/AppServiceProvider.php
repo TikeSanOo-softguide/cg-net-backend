@@ -7,6 +7,8 @@ use App\Enums\ActivityLogEvent;
 use App\Enums\ActivityLogName;
 use App\Models\Admin;
 use App\Services\Auth\ApiTokenService;
+use App\Services\Auth\Otp\CountryRoutedOtpProvider;
+use App\Services\Auth\Otp\InfobipOtpProvider;
 use App\Services\Auth\Otp\MockOtpProvider;
 use App\Services\Auth\Otp\OtpProviderInterface;
 use App\Services\Auth\Otp\SmsPohOtpProvider;
@@ -44,6 +46,8 @@ class AppServiceProvider extends ServiceProvider
             return match (config('otp.provider')) {
                 'mock' => new MockOtpProvider(),
                 'smspoh' => new SmsPohOtpProvider(),
+                'infobip' => new InfobipOtpProvider(),
+                'country_routed' => new CountryRoutedOtpProvider(),
                 default => throw new \InvalidArgumentException('Unsupported OTP provider.'),
             };
         });
@@ -79,7 +83,7 @@ class AppServiceProvider extends ServiceProvider
         );
 
         Event::listen(Login::class, function (Login $event): void {
-            if ($event->guard !== 'web' || !$event->user instanceof Admin) {
+            if ($event->guard !== 'web' || !($event->user instanceof Admin)) {
                 return;
             }
 

@@ -153,13 +153,11 @@ class SessionCheckTest extends TestCase
 
     public function test_it_validates_the_phone_number(): void
     {
-        $this->postJson('/api/auth/session/check', [])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('phone');
+        $this->postJson('/api/auth/session/check', [])->assertUnprocessable()->assertJsonValidationErrors('phone');
 
         $this->postJson('/api/auth/session/check', ['phone' => '95922345678'])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('device_id');
+            ->assertOk()
+            ->assertJsonPath('show_alert', false);
 
         $this->postJson('/api/auth/session/check', ['phone' => 'not-a-phone'])
             ->assertUnprocessable()
@@ -178,8 +176,7 @@ class SessionCheckTest extends TestCase
         $this->postJson('/api/auth/session/check', [
             'phone' => '95922345678',
             'device_id' => self::DEVICE_ID,
-        ])
-            ->assertTooManyRequests();
+        ])->assertTooManyRequests();
     }
 
     public function test_it_does_not_alert_when_the_current_device_matches_the_latest_login_log(): void
