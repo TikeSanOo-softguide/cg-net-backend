@@ -20,6 +20,8 @@ type RegionDataTableProps<T extends { id: number }> = {
     titleKey: string;
     createLabelKey: string;
     searchLabelKey: string;
+    deleteTitleKey: string;
+    deleteDescriptionKey: string;
 
     /**
      * Query parameter used only by this table.
@@ -48,6 +50,8 @@ export function RegionDataTable<T extends { id: number }>({
     titleKey,
     createLabelKey,
     searchLabelKey,
+    deleteTitleKey,
+    deleteDescriptionKey,
     searchParam,
     items,
     filters,
@@ -165,8 +169,8 @@ export function RegionDataTable<T extends { id: number }>({
                         setPendingIds([]);
                     }
                 }}
-                title={t('cms.delete_title')}
-                description={t('cms.delete_description')}
+                title={t(deleteTitleKey)}
+                description={t(deleteDescriptionKey)}
                 confirmLabel={t('common.delete')}
                 destructive
                 processing={processing}

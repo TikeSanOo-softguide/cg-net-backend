@@ -7,8 +7,6 @@ import { FormDialog } from '@/components/FormDialog';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/hooks/useTranslation';
-import { SquareImageUpload } from '@/components/ui/square-image-upload';
-import { PACKAGE_IMAGE_WIDTH, PACKAGE_IMAGE_HEIGHT } from '@/lib/package-validation';
 export type ReferenceFormKind = 'network' | 'speed' | 'term' | 'addon';
 
 export type ReferenceFormRow = {
@@ -99,7 +97,6 @@ const emptyValues = (kind: ReferenceFormKind): ReferenceFormValues => {
                 name_zh: '',
                 name_my: '',
                 price: 0,
-                image_url: null,
             };
     }
 };
@@ -133,7 +130,6 @@ const getFormValues = (kind: ReferenceFormKind, item: ReferenceFormRow | null): 
                 name_zh: item.name_zh ?? '',
                 name_my: item.name_my ?? '',
                 price: item.price ?? '',
-                image_url: null,
             };
     }
 };
@@ -290,7 +286,6 @@ function ReferenceFormDialogBody({
     onClose: () => void;
 }) {
     const { t } = useTranslation();
-    const [image, setImage] = useState<File | null>(null);
     const isEdit = item !== null;
     const config = kindConfig[kind];
     const form = useForm<ReferenceFormValues>(getFormValues(kind, item));
@@ -335,6 +330,34 @@ function ReferenceFormDialogBody({
     const submit = (event: FormEvent) => {
         event.preventDefault();
 
+        const fieldsToTouch: Partial<typeof touched> = {};
+        let hasValidationError = false;
+
+        if (kind === 'network' || kind === 'addon') {
+            const nameFields = ['name_en', 'name_zh', 'name_my'] as const;
+
+            for (const field of nameFields) {
+                fieldsToTouch[field] = true;
+                hasValidationError ||= Boolean(validateName(String(form.data[field] ?? ''), field, kind, t));
+            }
+        }
+
+        if (kind === 'speed' || kind === 'term') {
+            const field = kind === 'speed' ? 'mbps' : 'months';
+            fieldsToTouch[field] = true;
+            hasValidationError ||= Boolean(validateDigitNumber(String(form.data[field] ?? ''), field, t));
+        }
+
+        if (kind === 'addon') {
+            fieldsToTouch.price = true;
+            hasValidationError ||= Boolean(validateDigitNumber(String(form.data.price ?? ''), 'price', t));
+        }
+
+        setTouched((prev) => ({ ...prev, ...fieldsToTouch }));
+        if (hasValidationError) {
+            return;
+        }
+
         if (isEdit && item) {
             form.transform((data) => ({
                 ...data,
@@ -368,6 +391,7 @@ function ReferenceFormDialogBody({
                         <FormField
                             label={t('common.name_en')}
                             htmlFor="network-name-en"
+                            required
                             error={
                                 getValidationError(form.errors.name_en, 'name_en', t) ??
                                 (touched.name_en
@@ -393,6 +417,7 @@ function ReferenceFormDialogBody({
                         <FormField
                             label={t('common.name_zh')}
                             htmlFor="network-name-zh"
+                            required
                             error={
                                 getValidationError(form.errors.name_zh, 'name_zh', t) ??
                                 (touched.name_zh
@@ -418,6 +443,7 @@ function ReferenceFormDialogBody({
                         <FormField
                             label={t('common.name_my')}
                             htmlFor="network-name-my"
+                            required
                             error={
                                 getValidationError(form.errors.name_my, 'name_my', t) ??
                                 (touched.name_my
@@ -446,6 +472,7 @@ function ReferenceFormDialogBody({
                     <FormField
                         label="Mbps"
                         htmlFor="speed-mbps"
+                        required
                         error={
                             getValidationError(form.errors.mbps, 'mbps', t) ??
                             (touched.mbps ? validateDigitNumber(String(form.data.mbps ?? ''), 'mbps', t) : undefined)
@@ -466,6 +493,7 @@ function ReferenceFormDialogBody({
                     <FormField
                         label={t('packages.months')}
                         htmlFor="term-months"
+                        required
                         error={
                             getValidationError(form.errors.months, 'months', t) ??
                             (touched.months
@@ -486,12 +514,13 @@ function ReferenceFormDialogBody({
 
                 {kind === 'addon' ? (
                     <div className="space-y-4">
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div className="grid grid-cols-1 gap-4">
                             <div>
                                 <FormField
                                     label={t('common.name_en')}
                                     htmlFor="addon-name-en"
                                     className="py-2"
+                                    required
                                     error={
                                         getValidationError(form.errors.name_en, 'name_en', t) ??
                                         (touched.name_en
@@ -518,6 +547,7 @@ function ReferenceFormDialogBody({
                                     label={t('common.name_zh')}
                                     htmlFor="addon-name-zh"
                                     className="py-2"
+                                    required
                                     error={
                                         getValidationError(form.errors.name_zh, 'name_zh', t) ??
                                         (touched.name_zh
@@ -543,6 +573,7 @@ function ReferenceFormDialogBody({
                                     label={t('common.name_my')}
                                     htmlFor="addon-name-my"
                                     className="py-2"
+                                    required
                                     error={
                                         getValidationError(form.errors.name_my, 'name_my', t) ??
                                         (touched.name_my
@@ -570,6 +601,7 @@ function ReferenceFormDialogBody({
                                     label={t('packages.price')}
                                     htmlFor="addon-price"
                                     className="py-2"
+                                    required
                                     error={
                                         getValidationError(form.errors.price, 'price', t) ??
                                         (touched.price
@@ -585,31 +617,6 @@ function ReferenceFormDialogBody({
                                         onKeyDown={(event) => preventInvalidNumberKeys(event, true)}
                                         onChange={(event) => handleNumberChange('price', event.target.value)}
                                         placeholder={t('packages.price_placeholder')}
-                                    />
-                                </FormField>
-                            </div>
-                            <div>
-                                <FormField
-                                    label={t('cms.image')}
-                                    htmlFor="addon-image"
-                                    error={getValidationError(form.errors.image_url, 'image_url', t)}
-                                >
-                                    <SquareImageUpload
-                                        id="addon-image"
-                                        width={PACKAGE_IMAGE_WIDTH}
-                                        height={PACKAGE_IMAGE_HEIGHT}
-                                        value={image}
-                                        existingUrl={item?.image_url ?? null}
-                                        onChange={(file) => {
-                                            setImage(file);
-
-                                            if (file) {
-                                                form.setData('image_url', file);
-                                            } else {
-                                                form.setData('image_url', null);
-                                            }
-                                            form.clearErrors('image_url');
-                                        }}
                                     />
                                 </FormField>
                             </div>

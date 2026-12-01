@@ -436,7 +436,14 @@ export function PackageForm({
                     </div>
                     <div className="mb-3 grid grid-cols-1 gap-3">
                         <FormField
-                            label={t('cms.image')}
+                            label={
+                                <div className="flex w-full items-center justify-between border-b border-border/40 pb-3">
+                                    <span>{t('cms.image')}</span>
+                                    <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">
+                                        {t('cms.news.image_size')} : {PACKAGE_IMAGE_WIDTH} × {PACKAGE_IMAGE_HEIGHT} px
+                                    </span>
+                                </div>
+                            }
                             htmlFor="package-image"
                             error={fieldError(form.errors.image_url, 'image_url')}
                             className="sm:col-span-2"
