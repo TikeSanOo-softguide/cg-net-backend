@@ -45,11 +45,9 @@ class OfficeController extends Controller
             })
             ->orderBy('created_at');
         $offices = $officeQuery->paginate(15)->withQueryString();
-        $officeCds = Office::query()->pluck('cd')->map(fn ($cd): string => (string) $cd)->values();
 
         return Inertia::render('TopUpCards/Office', [
             'offices' => $offices,
-            'officeCds' => $officeCds,
             'filters' => ['search' => $search],
         ]);
     }

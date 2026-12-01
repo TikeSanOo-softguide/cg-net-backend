@@ -17,6 +17,8 @@ export type OfficeFormValues = {
 type OfficeField = keyof OfficeFormValues;
 type Translate = (key: string) => string;
 
+const officePhonePattern = /^(?:\+?95-?9|09)-?[2-9](?:-?[0-9]){7,10}$/;
+
 const fields: OfficeField[] = [
     'name_en',
     'name_mm',
@@ -33,19 +35,6 @@ const fields: OfficeField[] = [
     'viber_link',
 ];
 
-export function validateOfficeCdUnique(
-    cd: OfficeFormValues['cd'],
-    officeCds: string[],
-    currentCd: string | undefined,
-    t: Translate,
-): string | undefined {
-    if (cd !== '' && officeCds.includes(cd) && cd !== currentCd) {
-        return t('top_up_cards.validation.office_cd_unique');
-    }
-
-    return undefined;
-}
-
 export function validateOfficeField(field: OfficeField, data: OfficeFormValues, t: Translate): string | undefined {
     const value = data[field].trim();
 
@@ -53,7 +42,7 @@ export function validateOfficeField(field: OfficeField, data: OfficeFormValues, 
         if (value === '') {
             return t('top_up_cards.validation.office_cd_required');
         }
-        if (!/^\d{2}$/.test(value)) {
+        if (!/^\d{2}$/.test(data.cd)) {
             return t('top_up_cards.validation.office_cd_invalid');
         }
         return undefined;
@@ -75,7 +64,7 @@ export function validateOfficeField(field: OfficeField, data: OfficeFormValues, 
     if (field.startsWith('phone_num') && value.length > 16) {
         return t('top_up_cards.validation.office_phone_max');
     }
-    if (field.startsWith('phone_num') && value !== '' && !/^\+?[0-9]+(?:-[0-9]+)*$/.test(value)) {
+    if (field.startsWith('phone_num') && value !== '' && !officePhonePattern.test(value)) {
         return t('top_up_cards.validation.office_phone_invalid');
     }
     if (field.endsWith('_link') && value.length > 255) {
