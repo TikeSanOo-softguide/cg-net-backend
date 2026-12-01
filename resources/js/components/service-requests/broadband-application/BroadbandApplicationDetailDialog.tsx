@@ -1,14 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { useForm } from '@inertiajs/react';
-import {
-    CalendarIcon,
-    FileTextIcon,
-    HouseIcon,
-    PackageIcon,
-    PhoneIcon,
-    UserIcon,
-    WifiIcon,
-} from 'lucide-react';
+import { CalendarIcon, FileTextIcon, HouseIcon, PackageIcon, PhoneIcon, UserIcon, WifiIcon } from 'lucide-react';
 
 import { FormDialog } from '@/components/FormDialog';
 import {
@@ -95,7 +87,9 @@ function Field({
         <div className="min-w-0">
             <p className="text-[11px] text-muted-foreground">{label}</p>
             <div className="mt-0.5 flex min-w-0 items-center gap-1">
-                <p className={cn('min-w-0 text-sm font-medium break-words text-foreground', mono && 'font-mono')}>{shown}</p>
+                <p className={cn('min-w-0 text-sm font-medium break-words text-foreground', mono && 'font-mono')}>
+                    {shown}
+                </p>
                 {copy && copyLabel ? <CopyValueButton value={copy} label={copyLabel} /> : null}
             </div>
         </div>
@@ -149,16 +143,14 @@ export function BroadbandApplicationDetailDialog({
     const contactPhone = request.contact_phone ? formatPhoneInternational(request.contact_phone) : '';
     const serviceType = request.service_type?.trim() || '';
     const serviceLabel =
-        serviceType === 'CG' || serviceType === 'CG Router'
-            ? t('broadband_application.cg_router')
-            : serviceType || '—';
+        serviceType === 'CG' || serviceType === 'CG Router' ? t('broadband_application.cg_router') : serviceType || '—';
 
     return (
         <FormDialog
             open={open}
             onOpenChange={onOpenChange}
-            title={t('menu.installation_applications')}
-            description={t('menu.installation_applications_description')}
+            title={t('broadband_application.request_details_title')}
+            description={t('broadband_application.request_details_description')}
             icon={WifiIcon}
             size="lg"
         >
@@ -172,10 +164,7 @@ export function BroadbandApplicationDetailDialog({
                             <div className="flex min-w-0 items-center gap-1.5">
                                 <span className="break-all font-mono text-sm font-medium">{ticket || '—'}</span>
                                 {ticket && (
-                                    <CopyValueButton
-                                        value={ticket}
-                                        label={t('broadband_application.ticket_number')}
-                                    />
+                                    <CopyValueButton value={ticket} label={t('broadband_application.ticket_number')} />
                                 )}
                             </div>
                         </div>
@@ -273,7 +262,12 @@ export function BroadbandApplicationDetailDialog({
                     </div>
 
                     {canUpdate && request.status !== 'cancelled' && (
-                        <Button type="button" size="sm" onClick={handleStatusUpdate} className="h-9 px-4 text-xs font-semibold">
+                        <Button
+                            type="button"
+                            size="sm"
+                            onClick={handleStatusUpdate}
+                            className="h-9 px-4 text-xs font-semibold"
+                        >
                             {t(`status.${nextButton}`)}
                         </Button>
                     )}
@@ -298,10 +292,7 @@ function speedLabel(speed?: string): string {
     return digits ? `${digits} Mbps` : value;
 }
 
-function periodLabel(
-    detail: BroadbandApplicationDetail['package_detail'],
-    t: (key: string) => string,
-): string {
+function periodLabel(detail: BroadbandApplicationDetail['package_detail'], t: (key: string) => string): string {
     const cycle = Number(detail?.month_cycle);
     if (!Number.isFinite(cycle) || cycle <= 0) {
         return '—';

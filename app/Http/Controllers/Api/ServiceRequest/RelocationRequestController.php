@@ -46,10 +46,12 @@ class RelocationRequestController extends Controller
     {
         $relocation = DB::transaction(function () use ($request) {
             $validated = $request->validated();
+            $serviceType = $request->user()->service_type;
 
             $relocation = RelocationRequest::query()->create([
                 ...$validated,
                 'user_id' => $request->user()->id,
+                'service_type' => str_starts_with($serviceType ?? '', 'CG') ? 'CG Router' : $serviceType,
                 'status' => RequestStatus::UnderReview->value,
                 'ticket_number' => GeneratesTicketNumber::next(
                     RelocationRequest::class,

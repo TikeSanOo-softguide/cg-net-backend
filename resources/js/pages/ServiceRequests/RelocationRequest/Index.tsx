@@ -35,6 +35,7 @@ type RelocationRequest = {
     contact_phone: string;
     details: string | null;
     status: string;
+    service_type: string | null;
     broadband_account_number: string | null;
     user: {
         id: number;
@@ -115,11 +116,13 @@ export default function RelocationRequestIndex({ requests, filters, statuses, st
     }, []);
 
     const visit = (next: Partial<Filters>) => {
+        const status = next.status ?? filters.status;
+
         router.get(
             '/service-requests/relocations',
             {
                 search: (next.search ?? filters.search) || undefined,
-                status: next.status ?? filters.status,
+                status: status || 'all',
             },
             {
                 preserveState: true,
@@ -180,7 +183,7 @@ export default function RelocationRequestIndex({ requests, filters, statuses, st
                                     value={filters.status || 'all'}
                                     onValueChange={(status) =>
                                         visit({
-                                            status: status === 'all' ? '' : status,
+                                            status,
                                         })
                                     }
                                 >
@@ -255,7 +258,9 @@ export default function RelocationRequestIndex({ requests, filters, statuses, st
                             mobile: 'meta' as const,
                             cell: (request) => (
                                 <div className="min-w-0 text-xs text-muted-foreground">
-                                    <p className="truncate font-medium leading-6 text-foreground">{request.contact_name}</p>
+                                    <p className="truncate font-medium leading-6 text-foreground">
+                                        {request.contact_name}
+                                    </p>
                                     <p className="truncate">{formatPhoneInternational(request.contact_phone)}</p>
                                 </div>
                             ),
@@ -269,7 +274,7 @@ export default function RelocationRequestIndex({ requests, filters, statuses, st
                             cell: (request) => (
                                 <span className="inline-flex max-w-[260px] items-center gap-1.5 text-muted-foreground mb-1">
                                     <MapPinIcon className="size-3.5 shrink-0 text-muted-foreground/60" />
-                                    <span className="min-w-0 truncate">{truncateText(request.current_address, 30)}</span>
+                                    <span>{truncateText(request.current_address, 30)}</span>
                                 </span>
                             ),
                             searchValue: (request) => request.current_address,
@@ -282,7 +287,7 @@ export default function RelocationRequestIndex({ requests, filters, statuses, st
                             cell: (request) => (
                                 <span className="inline-flex max-w-[260px] items-center gap-1.5">
                                     <MapPinIcon className="size-3.5 shrink-0 text-muted-foreground/60 text-success/70" />
-                                    <span className="min-w-0 truncate">{truncateText(request.new_address, 30)}</span>
+                                    <span>{truncateText(request.new_address, 30)}</span>
                                 </span>
                             ),
                             searchValue: (request) => request.new_address,

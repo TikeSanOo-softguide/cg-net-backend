@@ -15,6 +15,7 @@ class RelocationRequestResource extends JsonResource
         return [
             'id' => $this->id,
             'user_id' => $this->user_id,
+            'service_type' => $this->service_type,
             'broadband_account_number' => $this->broadband_account_number,
             'ticket_number' => $this->ticket_number,
             'contact_name' => $this->contact_name,

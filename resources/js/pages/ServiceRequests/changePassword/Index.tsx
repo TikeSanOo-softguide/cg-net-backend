@@ -91,25 +91,25 @@ export default function ChangePasswordIndex({ requests, filters, statuses, stats
     const cards = [
         {
             key: 'change_password.total_requests',
-            title: t('change_password.total_requests'),
+            title: t('requests.total_requests'),
             value: stats.total_requests.toLocaleString(),
             icon: ClipboardList,
         },
         {
             key: 'change_password.under_review_requests',
-            title: t('change_password.under_review_requests'),
+            title: t('requests.under_review_requests'),
             value: stats.under_reviews_requests.toLocaleString(),
             icon: ScanEye,
         },
         {
             key: 'change_password.approved_requests',
-            title: t('change_password.approved_requests'),
+            title: t('requests.approved_requests'),
             value: stats.approved_requests.toLocaleString(),
             icon: CircleCheckBig,
         },
         {
             key: 'change_password.cancelled_requests',
-            title: t('change_password.cancelled_requests'),
+            title: t('requests.cancelled_requests'),
             value: stats.cancelled_requests.toLocaleString(),
             icon: OctagonX,
         },
@@ -163,9 +163,7 @@ export default function ChangePasswordIndex({ requests, filters, statuses, stats
                             >
                                 <Select
                                     value={filters.status || 'all'}
-                                    onValueChange={(status) =>
-                                        visit({ ...filters, status: status === 'all' ? '' : status })
-                                    }
+                                    onValueChange={(status) => visit({ ...filters, status })}
                                 >
                                     <SelectTrigger id="change-password-status" className="w-full">
                                         <SelectValue placeholder={t('common.status')} />
@@ -333,7 +331,7 @@ function ChangePasswordDetailDialog({
         <FormDialog
             open={open}
             onOpenChange={onOpenChange}
-            title={t('change_password.request_title')}
+            title={t('change_password.request_details_title')}
             description={t('change_password.request_details_description')}
             icon={KeyRoundIcon}
             size="lg"

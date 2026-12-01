@@ -150,6 +150,8 @@
         "name": "Chen Guang"
     },
     "broadband_application": {
+        "request_details_title": "Broadband Application Request Details",
+        "request_details_description": "View the details of this broadband application request.",
         "app_user": "App User",
         "area": "Area",
         "billing_period": "Billing period",
@@ -183,11 +185,10 @@
         "copy_contact_phone": "Copy contact phone",
         "new_password": "New Password",
         "preferred_date": "Preferred date",
-        "request_title": "Change Password Request",
+        "request_details_title": "Change Password Request Details",
         "request_details_description": "View the details of this change password request.",
         "search_placeholder": "Search records...",
         "status_updated": "Request status updated",
-        "total_requests": "Total Requests",
         "under_review_requests": "Under Review Requests",
         "wifi_name": "Wi-Fi Name"
     },
@@ -207,7 +208,7 @@
         "note": "Note",
         "overdue": "Overdue warning!",
         "preferred_date": "Preferred date",
-        "request_details": "Change Plan Request Details",
+        "request_details_title": "Change Plan Request Details",
         "request_details_description": "View the details of this change plan request.",
         "requested_packages": "Requested Packages",
         "service_type": "Service Type",
@@ -215,7 +216,6 @@
         "ticket_number": "Ticket Number",
         "cg_router": "CG Router",
         "status_updated": "Request status updated",
-        "total_requests": "Total Requests",
         "under_review_requests": "Under Review Requests",
         "urgent_processing": "Please process as soon as possible."
     },
@@ -1456,7 +1456,8 @@
         }
     },
     "relocation_requests": {
-        "card_title": "Relocation Request Detail",
+        "request_details_title": "Relocation Request Details",
+        "request_details_description": "View the details of this relocation request.",
         "cg_router": "CG Router",
         "copy_current_location": "Copy Current Location",
         "copy_new_location": "Copy New Location",
@@ -1470,7 +1471,8 @@
         "service_transfer": "Service Transfer"
     },
     "failure_reports": {
-        "card_title": "Failure Report Detail"
+        "request_details_title": "Failure Report Details",
+        "request_details_description": "View the details of this failure report request."
     },
     "requests": {
         "address": "Address",

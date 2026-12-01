@@ -38,11 +38,7 @@ class FailureReportController extends Controller
         }
 
         $reports = FailureReport::query()
-            ->with([
-                'user:id,name,phone,service_type',
-                'photos:id,failure_report_id,image_url',
-                'admin:id,username',
-            ])
+            ->with(['user:id,name,phone', 'photos:id,failure_report_id,image_url', 'admin:id,username'])
             ->when($openRequestId < 1 && $search !== '', function ($query) use ($search): void {
                 $query->where(function ($query) use ($search): void {
                     $query
@@ -78,7 +74,7 @@ class FailureReportController extends Controller
                 'ticket_number' => $report->ticket_number,
                 'customer_name' => $report->user?->name ?? '—',
                 'customer_phone' => $report->user?->phone ?? '—',
-                'service_type' => $report->user?->service_type ?? '—',
+                'service_type' => $report->service_type ?? '—',
                 'broadband_account_number' => $report->broadband_account_number ?? '—',
                 'account_customer' => $report->user?->name ?? '—',
                 'failure_type' => $report->failure_type->value,
@@ -134,11 +130,10 @@ class FailureReportController extends Controller
 
     private function stats(string $status): array
     {
-        $reports = FailureReport::query()
-            ->when(
-                $status !== '' && in_array($status, array_column(RequestStatus::cases(), 'value'), true),
-                fn($query) => $query->where('status', $status),
-            );
+        $reports = FailureReport::query()->when(
+            $status !== '' && in_array($status, array_column(RequestStatus::cases(), 'value'), true),
+            fn($query) => $query->where('status', $status),
+        );
 
         return [
             'total_requests' => (clone $reports)->count(),
