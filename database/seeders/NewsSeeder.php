@@ -64,55 +64,55 @@ class NewsSeeder extends Seeder
             ],
             [
                 'category_id' => 1,
-                'title_en' => 'Enjoy CG-NET Wi-Fi for Free',
-                'title_my' => 'CG-NET Wi-Fi ကို အခမဲ့ အသုံးပြုနိုင်ပါပြီ',
-                'title_zh' => '免费享受 CG-NET Wi-Fi',
+                'title_en' => 'Enjoy Chen Guang Wi-Fi for Free',
+                'title_my' => 'Chen Guang Wi-Fi ကို အခမဲ့ အသုံးပြုနိုင်ပါပြီ',
+                'title_zh' => '免费享受晨光 Wi-Fi',
 
                 'description_en' => <<<'TEXT'
                 We are pleased to introduce a special benefit for our valued customers who have been using our Internet service for 6 months or more.
 
-                Eligible customers can now enjoy CG-NET Wi-Fi for free and experience a more convenient way to stay connected. CG-NET Wi-Fi provides an additional way to access the Internet while you are at home, at work, or in other supported locations.
+                Eligible customers can now enjoy Chen Guang Wi-Fi for free and experience a more convenient way to stay connected. Chen Guang Wi-Fi provides an additional way to access the Internet while you are at home, at work, or in other supported locations.
 
-                With CG-NET Wi-Fi, you can stay connected for your daily activities such as browsing the Internet, communicating with family and friends, studying, working, and enjoying online entertainment.
+                With Chen Guang Wi-Fi, you can stay connected for your daily activities such as browsing the Internet, communicating with family and friends, studying, working, and enjoying online entertainment.
 
                 This special benefit is our way of providing additional value and convenience to our long-term customers.
 
-                If you have been using our Internet service for 6 months or more, check your eligibility and enjoy the benefits of CG-NET Wi-Fi.
+                If you have been using our Internet service for 6 months or more, check your eligibility and enjoy the benefits of Chen Guang Wi-Fi.
 
-                Scan the QR code or contact us to learn more about CG-NET Wi-Fi and how to enjoy this special benefit.
+                Scan the QR code or contact us to learn more about Chen Guang Wi-Fi and how to enjoy this special benefit.
                 TEXT
                 ,
                 'description_my' => <<<'TEXT'
-                ကျွန်ုပ်တို့၏ Internet ဝန်ဆောင်မှုကို ၆ လနှင့်အထက် အသုံးပြုလာသော လူကြီးမင်းတို့အတွက် အထူးအခွင့်အရေးအနေဖြင့် CG-NET Wi-Fi ကို အခမဲ့ အသုံးပြုနိုင်ပြီဖြစ်ကြောင်း ဝမ်းမြောက်စွာ အသိပေးအပ်ပါသည်။
+                ကျွန်ုပ်တို့၏ Internet ဝန်ဆောင်မှုကို ၆ လနှင့်အထက် အသုံးပြုလာသော လူကြီးမင်းတို့အတွက် အထူးအခွင့်အရေးအနေဖြင့် Chen Guang Wi-Fi ကို အခမဲ့ အသုံးပြုနိုင်ပြီဖြစ်ကြောင်း ဝမ်းမြောက်စွာ အသိပေးအပ်ပါသည်။
 
-                အရည်အချင်းပြည့်မီသော Customer များအနေဖြင့် CG-NET Wi-Fi ကို အခမဲ့ အသုံးပြုနိုင်ပြီး Internet ချိတ်ဆက်အသုံးပြုရာတွင် ပိုမိုအဆင်ပြေစေရန် အထောက်အကူပြုနိုင်ပါသည်။ CG-NET Wi-Fi မှတစ်ဆင့် သတ်မှတ်ထားသော နေရာများတွင် Internet ကို ပိုမိုလွယ်ကူစွာ အသုံးပြုနိုင်ပါသည်။
+                အရည်အချင်းပြည့်မီသော Customer များအနေဖြင့် Chen Guang Wi-Fi ကို အခမဲ့ အသုံးပြုနိုင်ပြီး Internet ချိတ်ဆက်အသုံးပြုရာတွင် ပိုမိုအဆင်ပြေစေရန် အထောက်အကူပြုနိုင်ပါသည်။ Chen Guang Wi-Fi မှတစ်ဆင့် သတ်မှတ်ထားသော နေရာများတွင် Internet ကို ပိုမိုလွယ်ကူစွာ အသုံးပြုနိုင်ပါသည်။
 
                 Internet အသုံးပြုခြင်း၊ မိသားစုနှင့် မိတ်ဆွေများထံ ဆက်သွယ်ခြင်း၊ စာလေ့လာခြင်း၊ အလုပ်လုပ်ခြင်းနှင့် Online ဖျော်ဖြေရေးအစီအစဉ်များ အသုံးပြုခြင်းစသည့် နေ့စဉ်လုပ်ငန်းများအတွက် Internet ချိတ်ဆက်မှုကို အဆင်ပြေစွာ အသုံးပြုနိုင်ပါသည်။
 
                 ကျွန်ုပ်တို့၏ Internet ဝန်ဆောင်မှုကို ရေရှည်အသုံးပြုလာသော Customer များအတွက် ပိုမိုကောင်းမွန်သော အကျိုးခံစားခွင့်နှင့် အဆင်ပြေမှုများ ရရှိစေရန် ဤအထူးအခွင့်အရေးကို ပေးအပ်ခြင်းဖြစ်ပါသည်။
 
-                Internet ဝန်ဆောင်မှုကို ၆ လနှင့်အထက် အသုံးပြုထားသော လူကြီးမင်းများအနေဖြင့် မိမိ၏ အရည်အချင်းပြည့်မီမှုကို စစ်ဆေးပြီး CG-NET Wi-Fi အခမဲ့ အသုံးပြုနိုင်သော အကျိုးခံစားခွင့်ကို ရယူလိုက်ပါ။
+                Internet ဝန်ဆောင်မှုကို ၆ လနှင့်အထက် အသုံးပြုထားသော လူကြီးမင်းများအနေဖြင့် မိမိ၏ အရည်အချင်းပြည့်မီမှုကို စစ်ဆေးပြီး Chen Guang Wi-Fi အခမဲ့ အသုံးပြုနိုင်သော အကျိုးခံစားခွင့်ကို ရယူလိုက်ပါ။
 
-                CG-NET Wi-Fi နှင့် ပတ်သက်သော အသေးစိတ်အချက်အလက်များနှင့် အသုံးပြုနိုင်မည့် နည်းလမ်းများကို သိရှိလိုပါက QR Code ကို Scan ပြုလုပ်ခြင်း သို့မဟုတ် ကျွန်ုပ်တို့ထံ ဆက်သွယ်စုံစမ်းနိုင်ပါသည်။
+                Chen Guang Wi-Fi နှင့် ပတ်သက်သော အသေးစိတ်အချက်အလက်များနှင့် အသုံးပြုနိုင်မည့် နည်းလမ်းများကို သိရှိလိုပါက QR Code ကို Scan ပြုလုပ်ခြင်း သို့မဟုတ် ကျွန်ုပ်တို့ထံ ဆက်သွယ်စုံစမ်းနိုင်ပါသည်။
                 TEXT
                 ,
                 'description_zh' => <<<'TEXT'
                 我们很高兴为使用互联网服务满 6 个月或以上的尊贵客户推出特别福利。
 
-                符合条件的客户现在可以免费享受 CG-NET Wi-Fi，为日常互联网使用提供更加方便的连接方式。通过 CG-NET Wi-Fi，您可以在支持的地点更加便捷地访问互联网。
+                符合条件的客户现在可以免费享受晨光 Wi-Fi，为日常互联网使用提供更加方便的连接方式。通过晨光 Wi-Fi，您可以在支持的地点更加便捷地访问互联网。
 
-                无论是浏览网页、与家人朋友保持联系、学习、工作，还是享受在线娱乐，CG-NET Wi-Fi 都可以为您的日常网络使用带来更多便利。
+                无论是浏览网页、与家人朋友保持联系、学习、工作，还是享受在线娱乐，晨光 Wi-Fi 都可以为您的日常网络使用带来更多便利。
 
                 这项特别福利旨在为长期使用我们互联网服务的客户提供更多价值和便利。
 
-                如果您已经使用我们的互联网服务满 6 个月或以上，欢迎查询您的资格并享受 CG-NET Wi-Fi 特别福利。
+                如果您已经使用我们的互联网服务满 6 个月或以上，欢迎查询您的资格并享受晨光 Wi-Fi 特别福利。
 
-                如需了解更多关于 CG-NET Wi-Fi 及使用方式的信息，请扫描二维码或联系我们进行咨询。
+                如需了解更多关于晨光 Wi-Fi 及使用方式的信息，请扫描二维码或联系我们进行咨询。
                 TEXT
                 ,
                 'image_url' => 'seeder_images/news/free_usage.png',
                 'status' => NewsStatus::Published,
-                'slug' => 'cg-net-free-wifi',
+                'slug' => 'chen-guang-free-wifi',
             ],
             [
                 'category_id' => 1,
@@ -210,14 +210,14 @@ class NewsSeeder extends Seeder
             ],
             [
                 'category_id' => 5,
-                'title_en' => 'CG-NET Internship Program',
-                'title_my' => 'CG-NET Internship Program',
-                'title_zh' => 'CG-NET 实习生计划',
+                'title_en' => 'Chen Guang Internship Program',
+                'title_my' => 'Chen Guang Internship Program',
+                'title_zh' => '晨光实习生计划',
 
                 'description_en' => <<<'TEXT'
                 Are you a student or a recent graduate looking for an opportunity to gain practical experience in the technology and telecommunications industry?
 
-                CG-NET Internship Program provides an opportunity for young and motivated individuals to learn, develop their skills, and gain valuable experience in a professional working environment.
+                Chen Guang Internship Program provides an opportunity for young and motivated individuals to learn, develop their skills, and gain valuable experience in a professional working environment.
 
                 During the internship, interns can learn about real-world working processes, participate in team activities, and gain practical knowledge related to their area of interest. The program is designed to help students and young professionals understand how technology and telecommunications services are developed and delivered.
 
@@ -225,31 +225,31 @@ class NewsSeeder extends Seeder
 
                 We welcome students and recent graduates who are responsible, motivated, willing to learn, and interested in building their careers in technology and telecommunications.
 
-                If you are looking for a valuable learning experience and want to take your first step toward a professional career, explore the CG-NET Internship Program and join us.
+                If you are looking for a valuable learning experience and want to take your first step toward a professional career, explore the Chen Guang Internship Program and join us.
 
-                Start learning, gain practical experience, and grow with CG-NET.
+                Start learning, gain practical experience, and grow with Chen Guang.
                 TEXT
                 ,
                 'description_my' => <<<'TEXT'
-                Technology နှင့် Telecommunications လုပ်ငန်းနယ်ပယ်တွင် လက်တွေ့အတွေ့အကြုံများ ရရှိလိုသော ကျောင်းသား၊ ကျောင်းသူများနှင့် ဘွဲ့ရပြီးသူများအတွက် CG-NET Internship Program ကို ပြုလုပ်ပေးထားပါသည်။
+                Technology နှင့် Telecommunications လုပ်ငန်းနယ်ပယ်တွင် လက်တွေ့အတွေ့အကြုံများ ရရှိလိုသော ကျောင်းသား၊ ကျောင်းသူများနှင့် ဘွဲ့ရပြီးသူများအတွက် Chen Guang Internship Program ကို ပြုလုပ်ပေးထားပါသည်။
 
-                CG-NET Internship Program သည် လူငယ်များအနေဖြင့် လုပ်ငန်းခွင်အတွင်း လက်တွေ့အတွေ့အကြုံများ ရရှိနိုင်ရန်၊ မိမိ၏ ကျွမ်းကျင်မှုများ တိုးတက်လာစေရန်နှင့် Professional Working Environment တစ်ခုအတွင်း အလုပ်လုပ်ပုံများကို လေ့လာနိုင်ရန် အခွင့်အရေးကောင်းတစ်ခု ဖြစ်ပါသည်။
+                Chen Guang Internship Program သည် လူငယ်များအနေဖြင့် လုပ်ငန်းခွင်အတွင်း လက်တွေ့အတွေ့အကြုံများ ရရှိနိုင်ရန်၊ မိမိ၏ ကျွမ်းကျင်မှုများ တိုးတက်လာစေရန်နှင့် Professional Working Environment တစ်ခုအတွင်း အလုပ်လုပ်ပုံများကို လေ့လာနိုင်ရန် အခွင့်အရေးကောင်းတစ်ခု ဖြစ်ပါသည်။
 
                 Internship ကာလအတွင်း လုပ်ငန်းခွင်၏ လက်တွေ့လုပ်ငန်းစဉ်များကို လေ့လာနိုင်ပြီး Team Activities များတွင် ပါဝင်ခြင်း၊ မိမိစိတ်ဝင်စားသော နယ်ပယ်နှင့် သက်ဆိုင်သည့် လက်တွေ့ဗဟုသုတများ ရရှိခြင်းတို့ကို ပြုလုပ်နိုင်ပါသည်။
 
                 ထို့အပြင် အတွေ့အကြုံရှိသော Team Member များနှင့်အတူ လက်တွဲအလုပ်လုပ်ခြင်းဖြင့် Communication Skill၊ Teamwork Skill နှင့် လုပ်ငန်းခွင်တွင် လိုအပ်သော လက်တွေ့ကျွမ်းကျင်မှုများကို တိုးတက်အောင် လေ့လာနိုင်ပါသည်။
 
-                တာဝန်ယူမှုရှိသူများ၊ ကြိုးစားလိုစိတ်ရှိသူများ၊ အသစ်အသစ်သော အရာများကို လေ့လာလိုသူများနှင့် Technology နှင့် Telecommunications နယ်ပယ်တွင် မိမိ၏ Career ကို စတင်တည်ဆောက်လိုသူများကို CG-NET Internship Program တွင် ပါဝင်ရန် ဖိတ်ခေါ်အပ်ပါသည်။
+                တာဝန်ယူမှုရှိသူများ၊ ကြိုးစားလိုစိတ်ရှိသူများ၊ အသစ်အသစ်သော အရာများကို လေ့လာလိုသူများနှင့် Technology နှင့် Telecommunications နယ်ပယ်တွင် မိမိ၏ Career ကို စတင်တည်ဆောက်လိုသူများကို Chen Guang Internship Program တွင် ပါဝင်ရန် ဖိတ်ခေါ်အပ်ပါသည်။
 
-                လုပ်ငန်းခွင်အတွေ့အကြုံကောင်းများ ရရှိလိုပြီး မိမိ၏ Professional Career အတွက် ပထမဆုံးခြေလှမ်းကို စတင်လိုသူများအနေဖြင့် CG-NET Internship Program ကို လေ့လာပြီး ယခုပဲ ပါဝင်လိုက်ပါ။
+                လုပ်ငန်းခွင်အတွေ့အကြုံကောင်းများ ရရှိလိုပြီး မိမိ၏ Professional Career အတွက် ပထမဆုံးခြေလှမ်းကို စတင်လိုသူများအနေဖြင့် Chen Guang Internship Program ကို လေ့လာပြီး ယခုပဲ ပါဝင်လိုက်ပါ။
 
-                လေ့လာပါ၊ လက်တွေ့အတွေ့အကြုံရယူပါ၊ CG-NET နှင့်အတူ တိုးတက်လိုက်ပါ။
+                လေ့လာပါ၊ လက်တွေ့အတွေ့အကြုံရယူပါ၊ Chen Guang နှင့်အတူ တိုးတက်လိုက်ပါ။
                 TEXT
                 ,
                 'description_zh' => <<<'TEXT'
-                如果您是在校学生或应届毕业生，希望在科技和电信行业获得实际工作经验，CG-NET 实习生计划将为您提供一个良好的学习和成长机会。
+                如果您是在校学生或应届毕业生，希望在科技和电信行业获得实际工作经验，晨光实习生计划将为您提供一个良好的学习和成长机会。
 
-                CG-NET 实习生计划旨在帮助年轻人才在专业的工作环境中学习实际工作流程、提升专业技能，并积累宝贵的工作经验。
+                晨光实习生计划旨在帮助年轻人才在专业的工作环境中学习实际工作流程、提升专业技能，并积累宝贵的工作经验。
 
                 在实习期间，实习生可以了解真实的工作流程，参与团队活动，并学习与自己感兴趣领域相关的实际知识。通过参与实际工作，您可以更好地了解科技及电信服务的开发与运营方式。
 
@@ -257,14 +257,14 @@ class NewsSeeder extends Seeder
 
                 我们欢迎有责任心、积极主动、愿意学习，并希望在科技及电信行业开启职业生涯的学生和应届毕业生加入。
 
-                如果您希望获得宝贵的学习经验，并迈出职业发展的第一步，欢迎了解 CG-NET 实习生计划并加入我们。
+                如果您希望获得宝贵的学习经验，并迈出职业发展的第一步，欢迎了解晨光实习生计划并加入我们。
 
-                学习新知识，积累实践经验，与 CG-NET 一起成长。
+                学习新知识，积累实践经验，与晨光一起成长。
                 TEXT
                 ,
                 'image_url' => 'seeder_images/news/internship_program.png',
                 'status' => NewsStatus::Published,
-                'slug' => 'cg-net-internship',
+                'slug' => 'chen-guang-internship',
             ],
             [
                 'category_id' => 5,

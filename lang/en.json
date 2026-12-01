@@ -133,7 +133,7 @@
         "internet_service_revenue": "Internet service revenue",
         "last_checked": "Last checked",
         "no_snapshots": "No saved summaries found.",
-        "package_revenue": "CG-Net revenue",
+        "package_revenue": "Chen Guang revenue",
         "status_queued": "Summary queued",
         "status_running": "Generating summary...",
         "requested": "Requested",
@@ -147,7 +147,7 @@
         "wallet_balance": "Wallet balance"
     },
     "brand": {
-        "name": "Yaung Ni Oo"
+        "name": "Chen Guang"
     },
     "broadband_application": {
         "app_user": "App User",
@@ -1801,7 +1801,7 @@
             "accept_to_reply": "Accept this conversation to reply to the customer.",
             "already_chatting": "Another agent is already chatting with this user.",
             "all": "All",
-            "app_name": "CGNet Chat",
+            "app_name": "Chen Guang Chat",
             "attachment": "Attachment",
             "bot": "Chat flow",
             "cancel": "Cancel",

@@ -24,7 +24,7 @@ class CgNetProductController extends Controller
         try {
             $products = $this->catalog->products();
         } catch (RuntimeException $exception) {
-            Log::warning('CG-Net product catalog unavailable.', [
+            Log::warning('Chen Guang product catalog unavailable.', [
                 'error' => $exception->getMessage(),
             ]);
 

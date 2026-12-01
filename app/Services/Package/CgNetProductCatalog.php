@@ -98,7 +98,7 @@ class CgNetProductCatalog
         try {
             $response = $this->api->get($command);
         } catch (ConnectionException $exception) {
-            throw new RuntimeException('Unable to retrieve the CG-Net product catalog.', previous: $exception);
+            throw new RuntimeException('Unable to retrieve the Chen Guang product catalog.', previous: $exception);
         }
 
         $payload = $response->json();
@@ -111,14 +111,14 @@ class CgNetProductCatalog
             || ! is_array($payload['result'] ?? null)
             || ! array_is_list($payload['result'])
         ) {
-            throw new RuntimeException('CG-Net returned an invalid product catalog response.');
+            throw new RuntimeException('Chen Guang returned an invalid product catalog response.');
         }
 
         $products = [];
 
         foreach ($payload['result'] as $product) {
             if (! $this->validProduct($product)) {
-                throw new RuntimeException('CG-Net returned an invalid product record.');
+                throw new RuntimeException('Chen Guang returned an invalid product record.');
             }
 
             $products[] = [

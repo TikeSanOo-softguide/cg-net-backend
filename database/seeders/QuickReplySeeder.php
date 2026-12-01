@@ -33,9 +33,9 @@ class QuickReplySeeder extends Seeder
             [
                 'keyword' => 'Welcome',
                 'category' => QuickReplyCategory::Welcome->value,
-                'response_en' => 'Hello! Welcome to CG-Net. How may I assist you?',
-                'response_my' => 'မင်္ဂလာပါ။ CG-Net မှ ကြိုဆိုပါတယ်။ ဘယ်များ ကူညီဆောင်ရွက်ပေးရမလဲ။',
-                'response_zh' => '您好，欢迎来到 CG-Net。请问有什么我可以帮您的吗？',
+                'response_en' => 'Hello! Welcome to Chen Guang. How may I assist you?',
+                'response_my' => 'မင်္ဂလာပါ။ Chen Guang မှ ကြိုဆိုပါတယ်။ ဘယ်များ ကူညီဆောင်ရွက်ပေးရမလဲ။',
+                'response_zh' => '您好，欢迎来到晨光。请问有什么我可以帮您的吗？',
             ],
             [
                 'keyword' => 'No Internet',
@@ -75,9 +75,9 @@ class QuickReplySeeder extends Seeder
             [
                 'keyword' => 'Conversation Closed',
                 'category' => QuickReplyCategory::Closing->value,
-                'response_en' => 'Thank you for contacting CG-NET Support. This conversation is now closed. If you need more help, please start a new chat.',
-                'response_my' => 'CG-NET Support သို့ ဆက်သွယ်ပေးသည့်အတွက် ကျေးဇူးတင်ပါသည်။ ဤစကားပြောဆိုမှုကို ပိတ်လိုက်ပါပြီ။ အကူအညီထပ်မံလိုအပ်ပါက စကားပြောခန်းအသစ် စတင်နိုင်ပါသည်။',
-                'response_zh' => '感谢您联系 CG-NET 客服。本次对话现已结束。如需进一步帮助，请开始新的聊天。',
+                'response_en' => 'Thank you for contacting Chen Guang Support. This conversation is now closed. If you need more help, please start a new chat.',
+                'response_my' => 'Chen Guang Support သို့ ဆက်သွယ်ပေးသည့်အတွက် ကျေးဇူးတင်ပါသည်။ ဤစကားပြောဆိုမှုကို ပိတ်လိုက်ပါပြီ။ အကူအညီထပ်မံလိုအပ်ပါက စကားပြောခန်းအသစ် စတင်နိုင်ပါသည်။',
+                'response_zh' => '感谢您联系晨光客服。本次对话现已结束。如需进一步帮助，请开始新的聊天。',
             ],
         ];
     }
