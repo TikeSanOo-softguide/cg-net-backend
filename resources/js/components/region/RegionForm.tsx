@@ -201,6 +201,7 @@ export function RegionForm({
                     onBlur={() => markTouched('name_en')}
                     onChange={(event) => {
                         setField('name_en', event.target.value);
+                        markTouched('name_en');
                     }}
                     disabled={form.processing}
                 />
@@ -223,6 +224,7 @@ export function RegionForm({
                     onBlur={() => markTouched('name_my')}
                     onChange={(event) => {
                         setField('name_my', event.target.value);
+                        markTouched('name_my');
                     }}
                     disabled={form.processing}
                 />
@@ -244,6 +246,7 @@ export function RegionForm({
                     onBlur={() => markTouched('name_zh')}
                     onChange={(event) => {
                         setField('name_zh', event.target.value);
+                        markTouched('name_zh');
                     }}
                     disabled={form.processing}
                 />
