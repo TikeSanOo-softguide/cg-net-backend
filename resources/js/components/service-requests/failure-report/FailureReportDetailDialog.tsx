@@ -167,7 +167,15 @@ export function FailureReportDetailDialog({
                             ]}
                         />
                     </div>
-
+                    <div className="flex items-center gap-2 rounded-xl border border-border/60 bg-muted/20 px-3.5 py-3">
+                        <span className="flex size-7 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+                            <WifiOffIcon className="size-3.5" />
+                        </span>
+                        <span className="text-xs text-muted-foreground">{t('failure_report.failure_type')}:</span>
+                        <span className="inline-flex items-center rounded-full bg-background px-2.5 py-1 text-sm font-medium text-foreground">
+                            {t(`failure_report.${request.failure_type}`)}
+                        </span>
+                    </div>
                     <div className="rounded-xl border border-border/60 bg-muted/25 p-4">
                         <div className="mb-3">
                             <ServiceRequestSectionHeading icon={ImageIcon} title={t('requests.images')} />
@@ -196,15 +204,6 @@ export function FailureReportDetailDialog({
                                 </div>
                             </div>
                         )}
-                    </div>
-                    <div className="flex items-center gap-2 rounded-xl border border-border/60 bg-muted/20 px-3.5 py-3">
-                        <span className="flex size-7 items-center justify-center rounded-full bg-destructive/10 text-destructive">
-                            <WifiOffIcon className="size-3.5" />
-                        </span>
-                        <span className="text-xs text-muted-foreground">{t('failure_report.failure_type')}:</span>
-                        <span className="inline-flex items-center rounded-full bg-background px-2.5 py-1 text-sm font-medium text-foreground">
-                            {t(`failure_report.${request.failure_type}`)}
-                        </span>
                     </div>
                     <div className="rounded-xl border border-border/60 bg-muted/20 p-3.5">
                         <div className="mb-2">
