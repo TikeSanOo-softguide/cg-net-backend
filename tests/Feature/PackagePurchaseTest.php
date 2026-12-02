@@ -176,6 +176,7 @@ class PackagePurchaseTest extends TestCase
             $this->assertNull($order->package_id);
             $this->assertSame(50000, $order->snapshot['price']);
             $this->assertSame(6, $order->snapshot['term_months']);
+            $this->assertSame('12G', $order->snapshot['total_data']);
             $this->assertNotNull($order->ledger_transaction_id);
             $this->assertSame('2026-01-15 12:00:00', $order->completed_at?->format('Y-m-d H:i:s'));
 
@@ -1313,6 +1314,7 @@ class PackagePurchaseTest extends TestCase
             'monthCycleUnit' => '月',
             'productLine' => 'test-line',
             'productSpeed' => (string) $this->mbps,
+            'totalData' => '12G',
             'installationFee' => null,
         ];
 
