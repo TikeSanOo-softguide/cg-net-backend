@@ -9,7 +9,7 @@ class UpdateOfficeRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        return $this->user()?->can('top-up-cards.update') ?? false;
     }
 
     public function rules(): array
@@ -29,9 +29,9 @@ class UpdateOfficeRequest extends FormRequest
             'phone_num1' => ['required', 'string', 'max:16', 'regex:/^(?:\+?95-?9|09)-?[2-9](?:-?[0-9]){7,10}$/'],
             'phone_num2' => ['nullable', 'string', 'max:16', 'regex:/^(?:\+?95-?9|09)-?[2-9](?:-?[0-9]){7,10}$/'],
             'phone_num3' => ['nullable', 'string', 'max:16', 'regex:/^(?:\+?95-?9|09)-?[2-9](?:-?[0-9]){7,10}$/'],
-            'telegram_link' => ['nullable', 'string', 'max:255'],
-            'wechat_link' => ['nullable', 'string', 'max:255'],
-            'viber_link' => ['nullable', 'string', 'max:255'],
+            'telegram_link' => ['nullable', 'url:http,https', 'max:255'],
+            'wechat_link' => ['nullable', 'url:http,https,weixin', 'max:255'],
+            'viber_link' => ['nullable', 'url:http,https,viber', 'max:255'],
         ];
     }
 
