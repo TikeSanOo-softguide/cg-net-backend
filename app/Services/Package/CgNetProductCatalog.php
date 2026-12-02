@@ -19,6 +19,7 @@ class CgNetProductCatalog
      *     monthCycleUnit: '月'|'天',
      *     productLine: string,
      *     productSpeed: string,
+     *     totalData: string|null,
      *     installationFee: float|null
      * }>
      */
@@ -36,6 +37,7 @@ class CgNetProductCatalog
      *     monthCycleUnit: '月'|'天',
      *     productLine: string,
      *     productSpeed: string,
+     *     totalData: string|null,
      *     installationFee: float|null
      * }>
      */
@@ -90,6 +92,7 @@ class CgNetProductCatalog
      *     monthCycleUnit: '月'|'天',
      *     productLine: string,
      *     productSpeed: string,
+     *     totalData: string|null,
      *     installationFee: float|null
      * }>
      */
@@ -129,6 +132,7 @@ class CgNetProductCatalog
                 'monthCycleUnit' => $product['monthCycleUnit'],
                 'productLine' => $product['productLine'],
                 'productSpeed' => $product['productSpeed'],
+                'totalData' => $product['totalData'] ?? null,
                 'installationFee' => is_numeric($product['installationFee'] ?? null)
                     ? (float) $product['installationFee']
                     : null,
@@ -152,6 +156,11 @@ class CgNetProductCatalog
             && in_array($product['monthCycleUnit'] ?? null, ['月', '天'], true)
             && is_string($product['productLine'] ?? null)
             && is_string($product['productSpeed'] ?? null)
+            && (
+                ! array_key_exists('totalData', $product)
+                || $product['totalData'] === null
+                || is_string($product['totalData'])
+            )
             && (
                 ! array_key_exists('installationFee', $product)
                 || $product['installationFee'] === null
