@@ -2,9 +2,6 @@
 
 namespace App\Http\Controllers\Dashboard;
 
-use App\Enums\ActivityLogEvent;
-
-use App\Enums\ActivityLogName;
 use App\Enums\CustomerPackageStatus;
 use App\Enums\LedgerTransactionStatus;
 use App\Enums\LedgerTransactionType;
@@ -21,8 +18,6 @@ use App\Models\RelocationRequest;
 use App\Models\User;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
-use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -51,55 +46,6 @@ class DashboardController extends Controller
             'requestTypeChart' => $this->requestTypeChart($start, $end),
             'recentRequests' => $this->recentRequests(),
         ]);
-    }
-
-    public function bulkDestroy(Request $request): RedirectResponse
-    {
-        $ids = $request->validate([
-            'ids' => ['required', 'array', 'min:1'],
-            'ids.*' => [
-                'string',
-                'distinct',
-                'regex:/^(installation|failure|relocation|change_plan|change_password)-\d+$/',
-            ],
-        ])['ids'];
-
-        $deleted = 0;
-        $skipped = false;
-
-        foreach ($ids as $composite) {
-            [$type, $id] = explode('-', $composite, 2);
-            $item = self::REQUEST_MODELS[$type]::query()->find($id);
-
-            if ($item === null) {
-                $skipped = true;
-
-                continue;
-            }
-
-            $item->delete();
-            activity(ActivityLogName::ServiceRequests->value)
-                ->causedBy($request->user())
-                ->performedOn($item)
-                ->event(ActivityLogEvent::Deleted->value)
-                ->log($type . '_deleted');
-            $deleted++;
-        }
-
-        if ($deleted === 0) {
-            return back()->withErrors(['delete' => 'common.bulk_delete_failed']);
-        }
-
-        $redirect = redirect()
-            ->route('dashboard')
-            ->with('success', 'common.bulk_deleted')
-            ->with('deleted_count', $deleted);
-
-        if ($skipped) {
-            return $redirect->withErrors(['delete' => 'dashboard.bulk_delete_partial']);
-        }
-
-        return $redirect;
     }
 
     /**

@@ -176,7 +176,6 @@ class PackagePurchaseTest extends TestCase
             $this->assertNull($order->package_id);
             $this->assertSame(50000, $order->snapshot['price']);
             $this->assertSame(6, $order->snapshot['term_months']);
-            $this->assertSame('12G', $order->snapshot['total_data']);
             $this->assertNotNull($order->ledger_transaction_id);
             $this->assertSame('2026-01-15 12:00:00', $order->completed_at?->format('Y-m-d H:i:s'));
 
@@ -934,7 +933,7 @@ class PackagePurchaseTest extends TestCase
         Notification::fake();
         RolePermissionSeeder::sync();
         $admin = Admin::factory()->create();
-        $admin->givePermissionTo(['billing.view', 'billing.update']);
+        $admin->givePermissionTo(['billing.menu', 'billing.view', 'billing.update']);
         [$user, $wallet, $order] = $this->makeReviewPackageOrder();
         $user->deviceTokens()->create([
             'token' => 'manual-review-complete-device',
@@ -980,7 +979,7 @@ class PackagePurchaseTest extends TestCase
         Notification::fake();
         RolePermissionSeeder::sync();
         $admin = Admin::factory()->create();
-        $admin->givePermissionTo(['billing.view', 'billing.update']);
+        $admin->givePermissionTo(['billing.menu', 'billing.view', 'billing.update']);
         [$user, $wallet, $order] = $this->makeReviewPackageOrder();
         $user->deviceTokens()->create([
             'token' => 'manual-review-refund-device',
@@ -1026,7 +1025,7 @@ class PackagePurchaseTest extends TestCase
     {
         RolePermissionSeeder::sync();
         $admin = Admin::factory()->create();
-        $admin->givePermissionTo(['billing.view', 'billing.update']);
+        $admin->givePermissionTo(['billing.menu', 'billing.view', 'billing.update']);
         [, , $order] = $this->makeReviewPackageOrder();
         $order->update(['status' => PackageOrderStatus::Completed]);
         $order->ledgerTransaction()->update(['status' => LedgerTransactionStatus::Completed]);
@@ -1046,7 +1045,7 @@ class PackagePurchaseTest extends TestCase
     {
         RolePermissionSeeder::sync();
         $admin = Admin::factory()->create();
-        $admin->givePermissionTo(['billing.view', 'billing.update']);
+        $admin->givePermissionTo(['billing.menu', 'billing.view', 'billing.update']);
         [, , $order] = $this->makeReviewPackageOrder();
         $order->update(['status' => PackageOrderStatus::Completed]);
         $order->ledgerTransaction()->update(['status' => LedgerTransactionStatus::Completed]);
@@ -1063,7 +1062,7 @@ class PackagePurchaseTest extends TestCase
     {
         RolePermissionSeeder::sync();
         $admin = Admin::factory()->create();
-        $admin->givePermissionTo(['billing.view']);
+        $admin->givePermissionTo(['billing.menu', 'billing.view']);
         [, , $order] = $this->makeReviewPackageOrder();
 
         $this->actingAs($admin, 'web')
@@ -1314,7 +1313,6 @@ class PackagePurchaseTest extends TestCase
             'monthCycleUnit' => '月',
             'productLine' => 'test-line',
             'productSpeed' => (string) $this->mbps,
-            'totalData' => '12G',
             'installationFee' => null,
         ];
 

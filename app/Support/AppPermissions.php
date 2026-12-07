@@ -24,27 +24,18 @@ final class AppPermissions
             [
                 'module' => 'customers',
                 'labelKey' => 'menu.customer_management',
-                'actions' => ['view', 'create', 'update', 'delete'],
+                'actions' => ['view', 'create', 'update'],
             ],
-            [
-                'module' => 'packages',
-                'labelKey' => 'menu.package_management',
-                'actions' => ['view', 'create', 'update', 'delete'],
-            ],
-            ['module' => 'billing', 'labelKey' => 'menu.billing', 'actions' => ['view', 'create', 'update', 'delete']],
-            [
-                'module' => 'top-up-cards',
-                'labelKey' => 'menu.top_up_card_management',
-                'actions' => ['view', 'create', 'update', 'delete'],
-            ],
+            ['module' => 'billing', 'labelKey' => 'menu.billing', 'actions' => ['view', 'update']],
+
             [
                 'module' => 'service-requests',
                 'labelKey' => 'menu.service_requests',
                 'actions' => ['view', 'update'],
             ],
             [
-                'module' => 'regions',
-                'labelKey' => 'menu.region_management',
+                'module' => 'top-up-cards',
+                'labelKey' => 'menu.top_up_card_management',
                 'actions' => ['view', 'create', 'update', 'delete'],
             ],
             [
@@ -53,6 +44,17 @@ final class AppPermissions
                 'actions' => ['view', 'create', 'update', 'delete'],
             ],
             ['module' => 'support', 'labelKey' => 'menu.support', 'actions' => ['view', 'create', 'update', 'delete']],
+            [
+                'module' => 'packages',
+                'labelKey' => 'menu.package_management',
+                'actions' => ['view', 'create', 'update', 'delete'],
+            ],
+            [
+                'module' => 'regions',
+                'labelKey' => 'menu.region_management',
+                'actions' => ['view', 'create', 'update', 'delete'],
+            ],
+            ['module' => 'reports', 'labelKey' => 'menu.reports', 'actions' => ['view']],
             ['module' => 'cms', 'labelKey' => 'menu.cms', 'actions' => ['view', 'create', 'update', 'delete']],
             [
                 'module' => 'staff',
@@ -61,7 +63,6 @@ final class AppPermissions
             ],
             ['module' => 'roles', 'labelKey' => 'menu.roles', 'actions' => ['view', 'create', 'update', 'delete']],
             ['module' => 'activity', 'labelKey' => 'menu.activity_logs', 'actions' => ['view']],
-            ['module' => 'reports', 'labelKey' => 'menu.reports', 'actions' => ['view']],
             [
                 'module' => 'settings',
                 'labelKey' => 'menu.settings',
@@ -83,20 +84,20 @@ final class AppPermissions
         $names = [];
 
         foreach (self::groups() as $group) {
+            $names[] = self::name($group['module'], 'menu');
+
             foreach ($group['actions'] as $action) {
                 $names[] = self::name($group['module'], $action);
             }
         }
 
-        $names[] = self::name('service-requests', 'create');
-        $names[] = self::name('service-requests', 'delete');
         $names[] = self::SystemExport;
 
         return $names;
     }
 
     /**
-     * @return list<array{module: string, labelKey: string, permissions: list<array{name: string, action: string, labelKey: string}>}>
+     * @return list<array{module: string, labelKey: string, menuPermission: string, permissions: list<array{name: string, action: string, labelKey: string}>}>
      */
     public static function matrix(): array
     {
@@ -104,6 +105,7 @@ final class AppPermissions
             return [
                 'module' => $group['module'],
                 'labelKey' => $group['labelKey'],
+                'menuPermission' => self::name($group['module'], 'menu'),
                 'permissions' => array_map(
                     fn(string $action): array => [
                         'name' => self::name($group['module'], $action),

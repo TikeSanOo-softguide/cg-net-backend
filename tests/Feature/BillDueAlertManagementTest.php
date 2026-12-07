@@ -309,7 +309,10 @@ class BillDueAlertManagementTest extends TestCase
 
     private function notificationAdmin(bool $canCreate): Admin
     {
-        $permissions = [Permission::findOrCreate('notifications.view', 'web')];
+        $permissions = [
+            Permission::findOrCreate('notifications.menu', 'web'),
+            Permission::findOrCreate('notifications.view', 'web'),
+        ];
 
         if ($canCreate) {
             $permissions[] = Permission::findOrCreate('notifications.create', 'web');

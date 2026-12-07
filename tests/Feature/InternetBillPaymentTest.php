@@ -1289,7 +1289,7 @@ class InternetBillPaymentTest extends TestCase
     {
         RolePermissionSeeder::sync();
         $admin = Admin::factory()->create();
-        $admin->givePermissionTo(['billing.view', 'billing.update']);
+        $admin->givePermissionTo(['billing.menu', 'billing.view', 'billing.update']);
         [$user, $wallet] = $this->makePayer(balance: 500);
         $transaction = LedgerTransaction::factory()->create([
             'wallet_id' => $wallet->id,
@@ -1324,7 +1324,7 @@ class InternetBillPaymentTest extends TestCase
     {
         RolePermissionSeeder::sync();
         $admin = Admin::factory()->create();
-        $admin->givePermissionTo(['billing.view']);
+        $admin->givePermissionTo(['billing.menu', 'billing.view']);
         [$user, $wallet, , $ftthPayment] = $this->makeReviewBillPayment();
 
         $cgTransaction = LedgerTransaction::factory()->create([
@@ -1361,7 +1361,7 @@ class InternetBillPaymentTest extends TestCase
     {
         RolePermissionSeeder::sync();
         $admin = Admin::factory()->create();
-        $admin->givePermissionTo(['billing.view', 'billing.update']);
+        $admin->givePermissionTo(['billing.menu', 'billing.view', 'billing.update']);
         [$user, , $transaction, $billPayment] = $this->makeReviewBillPayment();
 
         $this->actingAs($admin, 'web')
@@ -1384,7 +1384,7 @@ class InternetBillPaymentTest extends TestCase
     {
         RolePermissionSeeder::sync();
         $admin = Admin::factory()->create();
-        $admin->givePermissionTo(['billing.view', 'billing.update']);
+        $admin->givePermissionTo(['billing.menu', 'billing.view', 'billing.update']);
         [$user, , $transaction, $billPayment] = $this->makeReviewBillPayment();
 
         $this->actingAs($admin, 'web')

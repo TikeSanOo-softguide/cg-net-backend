@@ -439,7 +439,12 @@ class AdminNotificationTest extends TestCase
     {
         RolePermissionSeeder::sync();
         $admin = Admin::factory()->create();
-        $admin->givePermissionTo(['service-requests.view', 'reports.view']);
+        $admin->givePermissionTo([
+            'reports.menu',
+            'reports.view',
+            'service-requests.menu',
+            'service-requests.view',
+        ]);
 
         $request = ChangePasswordRequest::factory()->create();
         $snapshot = LedgerHealthSnapshot::query()->create([
