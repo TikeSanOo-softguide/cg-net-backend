@@ -175,6 +175,12 @@ class InternetBillPaymentService
             throw new RuntimeException('Internet payment details were not saved with the ledger debit.');
         }
 
+        // TEMP: force processing so the app can be tested. Remove after the test.
+        return $this->leaveProcessing($pendingTransaction, $accountNumber, [
+            'outcome' => 'unknown',
+            'message' => self::RECHARGE_UNKNOWN_MESSAGE,
+        ]);
+
         $billingResponse = $this->submitRecharge($billPayment);
 
         return match ($billingResponse['outcome']) {

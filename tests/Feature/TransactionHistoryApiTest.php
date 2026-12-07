@@ -3,10 +3,13 @@
 namespace Tests\Feature;
 
 use App\Enums\BillPaymentStatus;
+use App\Enums\LedgerAccountType;
 use App\Enums\LedgerTransactionStatus;
 use App\Enums\LedgerTransactionType;
 use App\Enums\PackageOrderStatus;
 use App\Models\BillPayment;
+use App\Models\LedgerAccount;
+use App\Models\LedgerEntry;
 use App\Models\LedgerTransaction;
 use App\Models\PackageOrder;
 use App\Models\TopUpCard;
@@ -79,6 +82,18 @@ class TransactionHistoryApiTest extends TestCase
             'status' => LedgerTransactionStatus::Processing,
         ]);
         LedgerTransaction::factory()->for($wallet)->create([
+            'type' => LedgerTransactionType::WifiPackage,
+            'status' => LedgerTransactionStatus::Review,
+        ]);
+        LedgerTransaction::factory()->for($wallet)->create([
+            'type' => LedgerTransactionType::WifiPackage,
+            'status' => LedgerTransactionStatus::Failed,
+        ]);
+        LedgerTransaction::factory()->for($wallet)->create([
+            'type' => LedgerTransactionType::FtthBill,
+            'status' => LedgerTransactionStatus::Failed,
+        ]);
+        LedgerTransaction::factory()->for($wallet)->create([
             'type' => LedgerTransactionType::FtthBill,
             'status' => LedgerTransactionStatus::Completed,
         ]);
@@ -87,7 +102,15 @@ class TransactionHistoryApiTest extends TestCase
             'status' => LedgerTransactionStatus::Processing,
         ]);
         LedgerTransaction::factory()->for($wallet)->create([
+            'type' => LedgerTransactionType::FtthBill,
+            'status' => LedgerTransactionStatus::Review,
+        ]);
+        LedgerTransaction::factory()->for($wallet)->create([
             'type' => LedgerTransactionType::Refund,
+            'status' => LedgerTransactionStatus::Completed,
+        ]);
+        LedgerTransaction::factory()->for($wallet)->create([
+            'type' => LedgerTransactionType::Adjustment,
             'status' => LedgerTransactionStatus::Completed,
         ]);
 
@@ -104,9 +127,14 @@ class TransactionHistoryApiTest extends TestCase
         $this->assertSame(['MSG-TOPUP-010', 'MSG-TOPUP-010'], $codes['topup:completed']);
         $this->assertSame(['MSG-PKG-005', 'MSG-PKG-005'], $codes['wifi_package:completed']);
         $this->assertSame(['MSG-PKG-008', 'MSG-PKG-008'], $codes['wifi_package:processing']);
+        $this->assertSame(['MSG-PKG-014', 'MSG-PKG-014'], $codes['wifi_package:review']);
+        $this->assertSame(['MSG-PKG-007', 'MSG-PKG-007'], $codes['wifi_package:failed']);
         $this->assertSame(['MSG-FTTH-008', 'MSG-FTTH-008'], $codes['ftth_bill:completed']);
+        $this->assertSame(['MSG-FTTH-009', 'MSG-FTTH-009'], $codes['ftth_bill:failed']);
         $this->assertSame(['MSG-FTTH-010', 'MSG-FTTH-010'], $codes['cg_bill:processing']);
-        $this->assertSame([null, null], $codes['refund:completed']);
+        $this->assertSame(['MSG-FTTH-015', 'MSG-FTTH-015'], $codes['ftth_bill:review']);
+        $this->assertSame(['MSG-WLT-001', 'MSG-WLT-001'], $codes['refund:completed']);
+        $this->assertSame(['MSG-WLT-002', 'MSG-WLT-002'], $codes['adjustment:completed']);
     }
 
     public function test_related_records_use_the_ledger_transaction_created_at_clock(): void
@@ -238,6 +266,95 @@ class TransactionHistoryApiTest extends TestCase
     public function test_transaction_detail_requires_authentication(): void
     {
         $this->getJson('/api/customer/transactions/1')->assertUnauthorized();
+    }
+
+    public function test_transaction_history_includes_wifi_package_name(): void
+    {
+        $user = User::factory()->create();
+        $wallet = Wallet::factory()->for($user)->create();
+        $package = LedgerTransaction::factory()->for($wallet)->create([
+            'type' => LedgerTransactionType::WifiPackage,
+            'status' => LedgerTransactionStatus::Completed,
+        ]);
+        PackageOrder::query()->create([
+            'user_id' => $user->id,
+            'ledger_transaction_id' => $package->id,
+            'status' => PackageOrderStatus::Completed,
+            'product_id' => 'pkg-20',
+            'snapshot' => [
+                'product_name' => 'Home Fiber 50M',
+                'product_speed' => '50Mbps',
+                'term_cycle' => 30,
+                'term_cycle_unit' => '天',
+            ],
+        ]);
+
+        $this->withToken($user->createToken('test')->plainTextToken, 'Bearer')
+            ->getJson('/api/customer/transactions')
+            ->assertOk()
+            ->assertJsonPath('data.0.package.product_name', 'Home Fiber 50M');
+    }
+
+    public function test_transaction_summary_returns_month_in_and_out_for_the_wallet(): void
+    {
+        $user = User::factory()->create();
+        $wallet = Wallet::factory()->for($user)->create();
+        $account = LedgerAccount::query()->create([
+            'code' => 'WLT-'.$wallet->id,
+            'name' => 'Wallet',
+            'type' => LedgerAccountType::Liability,
+            'wallet_id' => $wallet->id,
+        ]);
+        $in = LedgerTransaction::factory()->for($wallet)->create([
+            'type' => LedgerTransactionType::Topup,
+            'amount' => 1000,
+            'created_at' => Carbon::parse('2026-12-05 10:00:00'),
+        ]);
+        $out = LedgerTransaction::factory()->for($wallet)->create([
+            'type' => LedgerTransactionType::WifiPackage,
+            'amount' => 250,
+            'created_at' => Carbon::parse('2026-12-08 10:00:00'),
+        ]);
+        $outside = LedgerTransaction::factory()->for($wallet)->create([
+            'type' => LedgerTransactionType::Topup,
+            'amount' => 500,
+            'created_at' => Carbon::parse('2026-11-20 10:00:00'),
+        ]);
+        LedgerEntry::query()->insert([
+            [
+                'ledger_transaction_id' => $in->id,
+                'ledger_account_id' => $account->id,
+                'wallet_id' => $wallet->id,
+                'debit' => 0,
+                'credit' => 1000,
+                'line_no' => 1,
+                'created_at' => $in->created_at,
+            ],
+            [
+                'ledger_transaction_id' => $out->id,
+                'ledger_account_id' => $account->id,
+                'wallet_id' => $wallet->id,
+                'debit' => 250,
+                'credit' => 0,
+                'line_no' => 1,
+                'created_at' => $out->created_at,
+            ],
+            [
+                'ledger_transaction_id' => $outside->id,
+                'ledger_account_id' => $account->id,
+                'wallet_id' => $wallet->id,
+                'debit' => 0,
+                'credit' => 500,
+                'line_no' => 1,
+                'created_at' => $outside->created_at,
+            ],
+        ]);
+
+        $this->withToken($user->createToken('test')->plainTextToken, 'Bearer')
+            ->getJson('/api/customer/transactions/summary?from=2026-12-01&to=2026-12-31')
+            ->assertOk()
+            ->assertJsonPath('data.in', 1000)
+            ->assertJsonPath('data.out', 250);
     }
 
     public function test_transaction_history_requires_authentication(): void

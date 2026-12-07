@@ -117,19 +117,22 @@ class LedgerTransaction extends Model
             LedgerTransactionType::WifiPackage => match ($this->status) {
                 LedgerTransactionStatus::Completed => MessageCode::PkgPurchased,
                 LedgerTransactionStatus::Pending,
-                LedgerTransactionStatus::Processing,
-                LedgerTransactionStatus::Review => MessageCode::PkgProcessing,
+                LedgerTransactionStatus::Processing => MessageCode::PkgProcessing,
+                LedgerTransactionStatus::Review => MessageCode::PkgManualReview,
+                LedgerTransactionStatus::Failed => MessageCode::PkgActivationRefunded,
                 default => null,
             },
             LedgerTransactionType::FtthBill,
             LedgerTransactionType::CgBill => match ($this->status) {
                 LedgerTransactionStatus::Completed => MessageCode::FtthPaid,
                 LedgerTransactionStatus::Pending,
-                LedgerTransactionStatus::Processing,
-                LedgerTransactionStatus::Review => MessageCode::FtthProcessing,
+                LedgerTransactionStatus::Processing => MessageCode::FtthProcessing,
+                LedgerTransactionStatus::Review => MessageCode::FtthManualReview,
+                LedgerTransactionStatus::Failed => MessageCode::FtthRefunded,
                 default => null,
             },
-            default => null,
+            LedgerTransactionType::Refund => MessageCode::WltRefunded,
+            LedgerTransactionType::Adjustment => MessageCode::WltAdjusted,
         };
     }
 

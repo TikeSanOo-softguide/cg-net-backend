@@ -111,6 +111,7 @@ enum MessageCode: string
     case FtthAlreadyProcessing = 'MSG-FTTH-012';
     case FtthCannotReplay = 'MSG-FTTH-013';
     case FtthAccountChecked = 'MSG-FTTH-014';
+    case FtthManualReview = 'MSG-FTTH-015';
 
     case ChatStaleOption = 'MSG-CHAT-001';
     case ChatInvalidStart = 'MSG-CHAT-002';
@@ -128,6 +129,9 @@ enum MessageCode: string
     case ChatSelectOption = 'MSG-CHAT-014';
     case ChatWaitForJoin = 'MSG-CHAT-015';
 
+    case WltRefunded = 'MSG-WLT-001';
+    case WltAdjusted = 'MSG-WLT-002';
+
     public function level(): string
     {
         return match ($this) {
@@ -141,6 +145,7 @@ enum MessageCode: string
             self::PkgReconciliationPending,
             self::PkgManualReview,
             self::FtthProcessing,
+            self::FtthManualReview,
             self::FtthAlreadyProcessed,
             self::FtthAlreadyProcessing,
             self::ChatWaitingForAgent,
@@ -167,7 +172,9 @@ enum MessageCode: string
             self::FtthPendingSlip,
             self::FtthPaidSlips,
             self::FtthPaid,
-            self::FtthAccountChecked => 'success',
+            self::FtthAccountChecked,
+            self::WltRefunded,
+            self::WltAdjusted => 'success',
             default => 'error',
         };
     }
@@ -264,6 +271,7 @@ enum MessageCode: string
             self::FtthAlreadyProcessing => 'This payment request is already being processed.',
             self::FtthCannotReplay => 'This payment request cannot be replayed.',
             self::FtthAccountChecked => 'Account checked.',
+            self::FtthManualReview => 'Internet bill payment requires manual review. The wallet debit remains on hold.',
             self::ChatStaleOption => 'This option is no longer available. The current conversation has been refreshed.',
             self::ChatInvalidStart => 'The chat flow start step is not configured correctly.',
             self::ChatNoActive => 'No active conversation. Please start a new conversation.',
@@ -279,6 +287,8 @@ enum MessageCode: string
             self::ChatClosed => 'Conversation is closed. Please start a new conversation.',
             self::ChatSelectOption => 'Please select a chat flow option. Free-text messages are not available yet.',
             self::ChatWaitForJoin => 'Please wait for an agent to join the conversation.',
+            self::WltRefunded => 'Refund',
+            self::WltAdjusted => 'Adjustment',
         };
     }
 }
