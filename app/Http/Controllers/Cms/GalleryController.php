@@ -74,7 +74,7 @@ class GalleryController extends Controller
 
         activity(ActivityLogName::Gallery->value)->causedBy($request->user())->performedOn($gallery)->event(ActivityLogEvent::Updated->value)->log('gallery_updated');
 
-        return redirect()->route('cms.gallery.index')->with('success', 'cms.gallery.updated');
+        return redirect()->back()->with('success', 'cms.gallery.updated');
     }
 
     public function destroy(Request $request, Gallery $gallery): RedirectResponse

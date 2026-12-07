@@ -50,7 +50,8 @@ final class CmsListing
 
                 $query->where($statusColumn, $status);
             })
-            ->orderBy($sort, $direction);
+            ->orderBy($sort, $direction)
+            ->orderBy($query->getModel()->getQualifiedKeyName(), $direction);
 
         return [
             'paginator' => $query->paginate(15)->withQueryString(),

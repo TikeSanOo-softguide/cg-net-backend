@@ -103,7 +103,7 @@ class NewsController extends Controller
 
         activity(ActivityLogName::News->value)->causedBy($request->user())->performedOn($news)->event(ActivityLogEvent::Updated->value)->log('news_updated');
 
-        return redirect()->route('cms.news.index')->with('success', 'cms.news.updated');
+        return redirect()->back()->with('success', 'cms.news.updated');
     }
 
     public function destroy(Request $request, News $news): RedirectResponse

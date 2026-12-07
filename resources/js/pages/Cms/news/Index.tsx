@@ -40,6 +40,10 @@ export default function NewsIndex({ items, filters, categories }: Props) {
                 filters={filters}
                 searchPlaceholderKey="cms.news.search_placeholder"
                 statusFilter="news"
+                deleteTitleKey="cms.news.delete_title"
+                deleteDescriptionKey="cms.news.delete_description"
+                bulkDeleteTitleKey="cms.news.bulk_delete_title"
+                bulkDeleteDescriptionKey="cms.news.bulk_delete_description"
                 onCreate={() => {
                     setEditingItem(null);
                     setFormOpen(true);
@@ -109,7 +113,7 @@ export default function NewsIndex({ items, filters, categories }: Props) {
                                         : locale === 'my'
                                           ? row.title_my || row.title_en
                                           : row.title_en,
-                                displayTitle = truncateText(title, 100);
+                                displayTitle = truncateText(title, 30);
 
                             return (
                                 <span className="block max-w-full truncate leading-[1.7]" title={title}>

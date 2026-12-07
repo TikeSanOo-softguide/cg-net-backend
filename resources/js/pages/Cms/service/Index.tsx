@@ -35,6 +35,10 @@ export default function ServiceIndex({ items, filters }: Props) {
                 filters={filters}
                 searchPlaceholderKey="cms.service.search_placeholder"
                 statusFilter="news"
+                deleteTitleKey="cms.service.delete_title"
+                deleteDescriptionKey="cms.service.delete_description"
+                bulkDeleteTitleKey="cms.service.bulk_delete_title"
+                bulkDeleteDescriptionKey="cms.service.bulk_delete_description"
                 onCreate={() => {
                     setEditingItem(null);
                     setFormOpen(true);
@@ -101,7 +105,7 @@ export default function ServiceIndex({ items, filters }: Props) {
                                         : locale === 'my'
                                           ? row.title_my || row.title_en
                                           : row.title_en,
-                                displayTitle = truncateText(title, 100);
+                                displayTitle = truncateText(title, 30);
 
                             return (
                                 <span className="block max-w-full truncate leading-[1.7]" title={title}>

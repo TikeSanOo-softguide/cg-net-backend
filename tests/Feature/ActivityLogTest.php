@@ -226,6 +226,8 @@ class ActivityLogTest extends TestCase
             ])
             ->assertRedirect(route('regions.index'));
 
+        Area::factory()->count(15)->create(['region_id' => $region->id]);
+
         $this->actingAs($admin, 'web')
             ->post(route('regions.areas.store'), [
                 'name_en' => 'North Area',
@@ -236,9 +238,10 @@ class ActivityLogTest extends TestCase
                 'longitude' => 96.2,
             ])
             ->assertRedirect(route('regions.index'));
-        $area = Area::query()->firstOrFail();
+        $area = Area::query()->orderByDesc('id')->firstOrFail();
 
-        $this->actingAs($admin, 'web')
+        $this->from('/regions?area_page=2')
+            ->actingAs($admin, 'web')
             ->put(route('regions.areas.update', $area), [
                 'name_en' => 'Updated North Area',
                 'name_zh' => '更新北區域',
@@ -247,9 +250,20 @@ class ActivityLogTest extends TestCase
                 'latitude' => 16.9,
                 'longitude' => 96.3,
             ])
-            ->assertRedirect(route('regions.index'));
+            ->assertRedirect('/regions?area_page=2');
+
+        $this->actingAs($admin, 'web')
+            ->get('/regions?area_page=2')
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('areas.current_page', 2)
+                    ->where('areas.data.0.id', $area->id)
+                    ->where('areas.data.0.name_en', 'Updated North Area'),
+            );
 
         $this->actingAs($admin, 'web')->delete(route('regions.areas.destroy', $area))->assertRedirect(route('regions.index'));
+        Area::query()->where('region_id', $region->id)->delete();
         $this->actingAs($admin, 'web')->delete(route('regions.regions.destroy', $region))->assertRedirect(route('regions.index'));
         $this->actingAs($admin, 'web')->delete(route('regions.states.destroy', $state))->assertRedirect(route('regions.index'));
 

@@ -99,7 +99,7 @@ class ServiceController extends Controller
 
         activity(ActivityLogName::Service->value)->causedBy($request->user())->performedOn($service)->event(ActivityLogEvent::Updated->value)->log('service_updated');
 
-        return redirect()->route('cms.services.index')->with('success', 'cms.service.updated');
+        return redirect()->back()->with('success', 'cms.service.updated');
     }
 
     public function destroy(Request $request, Service $service): RedirectResponse

@@ -155,7 +155,10 @@ export function GalleryForm({
                     aria-invalid={fieldState('label_en') === 'error'}
                     className={formControlStateClass(fieldState('label_en'))}
                     onBlur={() => markTouched('label_en')}
-                    onChange={(event) => setField('label_en', event.target.value)}
+                    onChange={(event) => {
+                        setField('label_en', event.target.value);
+                        markTouched('label_en');
+                    }}
                 />
             </FormField>
 
@@ -172,7 +175,10 @@ export function GalleryForm({
                     aria-invalid={fieldState('label_my') === 'error'}
                     className={formControlStateClass(fieldState('label_my'))}
                     onBlur={() => markTouched('label_my')}
-                    onChange={(event) => setField('label_my', event.target.value)}
+                    onChange={(event) => {
+                        setField('label_my', event.target.value);
+                        markTouched('label_my');
+                    }}
                 />
             </FormField>
 
@@ -189,7 +195,10 @@ export function GalleryForm({
                     aria-invalid={fieldState('label_zh') === 'error'}
                     className={formControlStateClass(fieldState('label_zh'))}
                     onBlur={() => markTouched('label_zh')}
-                    onChange={(event) => setField('label_zh', event.target.value)}
+                    onChange={(event) => {
+                        setField('label_zh', event.target.value);
+                        markTouched('label_zh');
+                    }}
                 />
             </FormField>
 

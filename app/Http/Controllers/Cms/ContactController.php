@@ -59,7 +59,7 @@ class ContactController extends Controller
 
         activity(ActivityLogName::Contact->value)->causedBy($request->user())->performedOn($contact)->event(ActivityLogEvent::Updated->value)->log('contact_updated');
 
-        return redirect()->route('cms.contacts.index')->with('success', 'cms.contact.updated');
+        return redirect()->back()->with('success', 'cms.contact.updated');
     }
 
     public function destroy(Request $request, Contact $contact): RedirectResponse

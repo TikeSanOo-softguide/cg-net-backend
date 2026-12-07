@@ -43,7 +43,11 @@ export default function PromotionsIndex({ items, filters, basePath = '/cms/promo
 
     return (
         <>
-            <Head title={t(basePath.startsWith('/notifications') ? 'menu.notification_promotions' : 'menu.cms_promotions')} />
+            <Head
+                title={t(
+                    basePath.startsWith('/notifications') ? 'menu.notification_promotions' : 'menu.cms_promotions',
+                )}
+            />
             <CmsIndexPage
                 createLabelKey="cms.create_promotion"
                 searchPlaceholderKey="cms.promotions.search_placeholder"
@@ -108,7 +112,7 @@ export default function PromotionsIndex({ items, filters, basePath = '/cms/promo
                         cell: (row) => {
                             return (
                                 <span className="block max-w-full truncate leading-[1.7]">
-                                    {truncateText(getLabel(row), 50)}
+                                    {truncateText(getLabel(row), 30)}
                                 </span>
                             );
                         },

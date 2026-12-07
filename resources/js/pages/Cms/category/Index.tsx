@@ -27,6 +27,10 @@ export default function CategoriesIndex({ items, filters }: Props) {
                 items={items}
                 filters={filters}
                 searchPlaceholderKey="cms.category.search_placeholder"
+                deleteTitleKey="cms.category.delete_title"
+                deleteDescriptionKey="cms.category.delete_description"
+                bulkDeleteTitleKey="cms.category.bulk_delete_title"
+                bulkDeleteDescriptionKey="cms.category.bulk_delete_description"
                 onCreate={() => {
                     setEditingItem(null);
                     setFormOpen(true);
@@ -69,7 +73,7 @@ export default function CategoriesIndex({ items, filters }: Props) {
                                         : locale === 'my'
                                           ? row.name_my || row.name_en
                                           : row.name_en,
-                                displayCategory = truncateText(category, 50);
+                                displayCategory = truncateText(category, 30);
 
                             return (
                                 <span className="block max-w-full truncate leading-[1.7]" title={category}>
@@ -83,7 +87,7 @@ export default function CategoriesIndex({ items, filters }: Props) {
                         header: t('cms.slug'),
                         mobile: 'subtitle',
                         cell: (row) => {
-                            const displaySlug = truncateText(row.slug, 50);
+                            const displaySlug = truncateText(row.slug, 30);
 
                             return (
                                 <span className="block max-w-full truncate" title={row.slug}>
