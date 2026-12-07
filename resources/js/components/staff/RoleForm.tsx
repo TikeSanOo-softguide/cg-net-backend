@@ -8,7 +8,7 @@ import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/hooks/useTranslation';
 import { formControlStateClass } from '@/lib/form-control';
-import { roleFormSuccessMessage, validateRoleForm, validateRoleFormField } from '@/lib/role-form-validation';
+import { validateRoleForm, validateRoleFormField } from '@/lib/role-form-validation';
 
 export type RoleFormValues = {
     name: string;
@@ -31,14 +31,7 @@ const untouched: TouchedFields = {
     permissions: false,
 };
 
-export function RoleForm({
-    form,
-    matrix,
-    onSubmit,
-    onCancel,
-    locked = false,
-    mode = 'create',
-}: RoleFormProps) {
+export function RoleForm({ form, matrix, onSubmit, onCancel, locked = false, mode = 'create' }: RoleFormProps) {
     const { t } = useTranslation();
     const [touched, setTouched] = useState<TouchedFields>(untouched);
     const [submitted, setSubmitted] = useState(false);
@@ -47,13 +40,18 @@ export function RoleForm({
         setTouched((current) => ({ ...current, [field]: true }));
     };
 
-    const setField = <K extends keyof RoleFormValues>(field: K, value: RoleFormValues[K]) => {
-        form.setData(field, value);
-        form.clearErrors(field);
+    const setRoleName = (name: string) => {
+        form.setData('name', name);
+        form.clearErrors('name');
     };
 
-    const fieldState = (field: keyof RoleFormValues): 'idle' | 'error' | 'success' => {
-        if (! touched[field] && ! submitted) {
+    const setPermissions = (permissions: string[]) => {
+        form.setData('permissions', permissions);
+        form.clearErrors('permissions');
+    };
+
+    const fieldState = (field: keyof RoleFormValues): 'idle' | 'error' => {
+        if (!touched[field] && !submitted) {
             return 'idle';
         }
 
@@ -64,19 +62,15 @@ export function RoleForm({
             return 'error';
         }
 
-        return 'success';
+        return 'idle';
     };
 
     const fieldError = (field: keyof RoleFormValues): string | undefined => {
-        if (! touched[field] && ! submitted) {
+        if (!touched[field] && !submitted) {
             return undefined;
         }
 
         return form.errors[field] || validateRoleFormField(field, form.data, t);
-    };
-
-    const fieldSuccess = (field: keyof RoleFormValues): string | undefined => {
-        return fieldState(field) === 'success' ? roleFormSuccessMessage(field, t) : undefined;
     };
 
     const submit = (event: FormEvent) => {
@@ -110,7 +104,6 @@ export function RoleForm({
                         label={t('staff.role_name')}
                         htmlFor="name"
                         error={fieldError('name')}
-                        success={fieldSuccess('name')}
                         icon={ShieldIcon}
                         required
                     >
@@ -121,14 +114,13 @@ export function RoleForm({
                             aria-invalid={fieldState('name') === 'error'}
                             className={formControlStateClass(fieldState('name'))}
                             onBlur={() => markTouched('name')}
-                            onChange={(event) => setField('name', event.target.value)}
+                            onChange={(event) => setRoleName(event.target.value)}
                         />
                     </FormField>
                     <FormField
                         label={t('staff.permissions')}
                         htmlFor="role-permissions"
                         error={fieldError('permissions')}
-                        success={fieldSuccess('permissions')}
                         required
                     >
                         <PermissionMatrix
@@ -136,7 +128,7 @@ export function RoleForm({
                             value={form.data.permissions}
                             locked={locked}
                             onChange={(permissions) => {
-                                setField('permissions', permissions);
+                                setPermissions(permissions);
                                 markTouched('permissions');
                             }}
                         />

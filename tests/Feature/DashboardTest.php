@@ -21,10 +21,8 @@ use App\Models\Package;
 use App\Models\PackageOrder;
 use App\Models\RelocationRequest;
 use App\Models\User;
-use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
-use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
 class DashboardTest extends TestCase
@@ -178,38 +176,16 @@ class DashboardTest extends TestCase
             );
     }
 
-    public function test_admins_can_bulk_delete_recent_service_requests(): void
+    public function test_dashboard_does_not_allow_bulk_deleting_service_requests(): void
     {
         $admin = Admin::factory()->create();
-        $install = InstallationApplication::factory()->create();
-        $failure = FailureReport::factory()->create();
-
-        $this->actingAs($admin, 'web')
-            ->from('/dashboard')
-            ->delete('/dashboard/requests/bulk-destroy', [
-                'ids' => ['installation-' . $install->id, 'failure-' . $failure->id],
-            ])
-            ->assertRedirect('/dashboard')
-            ->assertSessionHas('success', 'common.bulk_deleted');
-
-        $this->assertSoftDeleted($install);
-        $this->assertSoftDeleted($failure);
-    }
-
-    public function test_admins_without_service_request_delete_cannot_bulk_delete_requests(): void
-    {
-        $this->autoGrantPermissions = false;
-        RolePermissionSeeder::sync();
-        app(PermissionRegistrar::class)->forgetCachedPermissions();
-        $admin = Admin::factory()->create();
-        $admin->givePermissionTo('dashboard.view');
         $install = InstallationApplication::factory()->create();
 
         $this->actingAs($admin, 'web')
             ->delete('/dashboard/requests/bulk-destroy', [
                 'ids' => ['installation-' . $install->id],
             ])
-            ->assertRedirect();
+            ->assertMethodNotAllowed();
 
         $this->assertNotSoftDeleted($install);
     }

@@ -69,7 +69,7 @@ const navIconTones: Record<string, string> = {
     '/notifications/promotions': 'text-[#EC4899]',
     '/notifications/bill-due-alerts': 'text-[#EF4444]',
     '/notifications/compose': 'text-[#8B5CF6]',
-    '/notifications/templates': 'text-[#64748B]',
+    '/notifications/templates': 'text-[#06B6D4]',
     support: 'text-[#14B8A6]',
     '/support/conversations': 'text-[#3B82F6]',
     '/support/quick-replies': 'text-[#22C55E]',
@@ -528,18 +528,24 @@ export function viewPermissionForHref(href: string): string | undefined {
     return undefined;
 }
 
+export function menuPermissionForHref(href: string): string | undefined {
+    const permission = viewPermissionForHref(href);
+
+    return permission?.replace(/\.view$/, '.menu');
+}
+
 export function filterNavigation(groups: NavGroup[], can: (permission: string) => boolean): NavGroup[] {
     return groups.flatMap((group) => {
         if (group.children?.length) {
             const children = group.children.filter((child) => {
-                const permission = viewPermissionForHref(child.href);
+                const permission = menuPermissionForHref(child.href);
                 return !permission || can(permission);
             });
 
             return children.length > 0 ? [{ ...group, children }] : [];
         }
 
-        const permission = group.href ? viewPermissionForHref(group.href) : undefined;
+        const permission = group.href ? menuPermissionForHref(group.href) : undefined;
         return !permission || can(permission) ? [group] : [];
     });
 }

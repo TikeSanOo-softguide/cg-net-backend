@@ -46,7 +46,10 @@ class PushNotificationHistoryTest extends TestCase
     public function test_history_combines_scheduled_and_immediate_pushes_and_applies_filters(): void
     {
         $admin = Admin::factory()->create();
-        $admin->givePermissionTo(Permission::findOrCreate('notifications.view', 'web'));
+        $admin->givePermissionTo([
+            Permission::findOrCreate('notifications.menu', 'web'),
+            Permission::findOrCreate('notifications.view', 'web'),
+        ]);
 
         PushSchedule::query()->create([
             'title_en' => 'Scheduled campaign',
@@ -94,7 +97,10 @@ class PushNotificationHistoryTest extends TestCase
     public function test_schedule_list_shows_only_pending_scheduled_pushes(): void
     {
         $admin = Admin::factory()->create();
-        $admin->givePermissionTo(Permission::findOrCreate('notifications.view', 'web'));
+        $admin->givePermissionTo([
+            Permission::findOrCreate('notifications.menu', 'web'),
+            Permission::findOrCreate('notifications.view', 'web'),
+        ]);
 
         foreach ([
             ['Pending scheduled push', PushNotificationDeliveryType::Scheduled, PushScheduleStatus::Pending],
@@ -128,7 +134,10 @@ class PushNotificationHistoryTest extends TestCase
     public function test_history_can_sort_by_scheduled_at_with_null_dates_at_the_bottom(): void
     {
         $admin = Admin::factory()->create();
-        $admin->givePermissionTo(Permission::findOrCreate('notifications.view', 'web'));
+        $admin->givePermissionTo([
+            Permission::findOrCreate('notifications.menu', 'web'),
+            Permission::findOrCreate('notifications.view', 'web'),
+        ]);
 
         PushSchedule::query()->create([
             'title_en' => 'Later scheduled push',
@@ -189,6 +198,7 @@ class PushNotificationHistoryTest extends TestCase
         $admin = Admin::factory()->create();
         $admin->givePermissionTo([
             Permission::findOrCreate('notifications.create', 'web'),
+            Permission::findOrCreate('notifications.menu', 'web'),
             Permission::findOrCreate('notifications.view', 'web'),
         ]);
         $titles = [

@@ -142,7 +142,7 @@ class DeviceTokenTest extends TestCase
 
         $this->assertSame('Bill payment failed', $message['notification']['title']);
         $this->assertStringContainsString('1,500 Points', $message['notification']['body']);
-        $this->assertStringContainsString('refunded', $message['notification']['body']);
+        $this->assertStringContainsString('could not be completed', $message['notification']['body']);
         $this->assertSame(
             [
                 'type' => 'bill_payment',

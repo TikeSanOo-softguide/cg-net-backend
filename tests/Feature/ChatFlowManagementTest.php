@@ -178,6 +178,7 @@ class ChatFlowManagementTest extends TestCase
     {
         $admin = Admin::factory()->create();
         $admin->givePermissionTo([
+            Permission::findOrCreate('support.menu', 'web'),
             Permission::findOrCreate('support.view', 'web'),
             Permission::findOrCreate('support.create', 'web'),
             Permission::findOrCreate('support.update', 'web'),

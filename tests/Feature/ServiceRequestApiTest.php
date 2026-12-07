@@ -305,7 +305,10 @@ class ServiceRequestApiTest extends TestCase
             'https://api.telegram.org/*' => Http::response(['ok' => true], 200),
         ]);
 
-        $user = User::factory()->create(['broadband_account_number' => 'CG62345678']);
+        $user = User::factory()->create([
+            'broadband_account_number' => 'CG62345678',
+            'service_type' => 'CG Router',
+        ]);
         $token = $user->createToken('service-requests')->plainTextToken;
         $requestData = [
             'broadband_account_number' => $user->broadband_account_number,
@@ -321,12 +324,17 @@ class ServiceRequestApiTest extends TestCase
             ->postJson('/api/relocation-requests/create', $requestData)
             ->assertCreated()
             ->assertJsonPath('data.user_id', $user->id)
+            ->assertJsonPath('data.service_type', 'CG Router')
             ->assertJsonPath('data.broadband_account_number', $user->broadband_account_number)
             ->assertJsonPath('data.contact_name', 'Test Customer')
             ->assertJsonPath('data.contact_phone', '95922345678')
             ->assertJsonPath('data.status', 'under_review');
         Http::assertSentCount(1);
         $relocationRequest = RelocationRequest::query()->findOrFail($response->json('data.id'));
+        $this->assertDatabaseHas('relocation_requests', [
+            'id' => $relocationRequest->id,
+            'service_type' => 'CG Router',
+        ]);
 
         $this->withToken($token)->getJson('/api/relocation-requests')->assertOk()->assertJsonCount(1, 'data');
 
@@ -367,7 +375,10 @@ class ServiceRequestApiTest extends TestCase
             'https://api.telegram.org/*' => Http::response(['ok' => true], 200),
         ]);
 
-        $user = User::factory()->create(['broadband_account_number' => 'CG12345678']);
+        $user = User::factory()->create([
+            'broadband_account_number' => 'CG12345678',
+            'service_type' => 'CG Router',
+        ]);
         $token = $user->createToken('service-requests')->plainTextToken;
         $createData = [
             'broadband_account_number' => $user->broadband_account_number,
@@ -388,6 +399,7 @@ class ServiceRequestApiTest extends TestCase
             ->assertJsonPath('code', 'MSG-REQ-002')
             ->assertJsonPath('level', 'success')
             ->assertJsonPath('data.user_id', $user->id)
+            ->assertJsonPath('data.service_type', 'CG Router')
             ->assertJsonPath('data.broadband_account_number', $user->broadband_account_number)
             ->assertJsonPath('data.ticket_number', 'FLR' . now()->format('md') . '0001')
             ->assertJsonPath('data.failure_type', FailureType::NoInternet->value)
@@ -396,12 +408,16 @@ class ServiceRequestApiTest extends TestCase
 
         Http::assertSentCount(1);
         Http::assertSent(
-            fn($request) => str_contains($request['text'], '🛠️ NEW FAILURE REPORT')
-                && str_contains($request['text'], $user->name)
-                && str_contains($request['text'], 'The connection has been unavailable since this morning.'),
+            fn($request) => str_contains($request['text'], '🛠️ NEW FAILURE REPORT') &&
+                str_contains($request['text'], $user->name) &&
+                str_contains($request['text'], 'The connection has been unavailable since this morning.'),
         );
 
         $failureReport = FailureReport::query()->findOrFail($response->json('data.id'));
+        $this->assertDatabaseHas('failure_reports', [
+            'id' => $failureReport->id,
+            'service_type' => 'CG Router',
+        ]);
         $this->assertDatabaseCount('failure_photos', 3);
 
         $this->withToken($token)->getJson('/api/failure-reports')->assertOk()->assertJsonCount(1, 'data');
@@ -501,10 +517,7 @@ class ServiceRequestApiTest extends TestCase
             ->assertJsonValidationErrors('contact_name');
 
         $response = $this->withToken($token)
-            ->postJson('/api/failure-reports/create', [
-                ...$requestData,
-                'contact_name' => 'Test Customer',
-            ])
+            ->postJson('/api/failure-reports/create', [...$requestData, 'contact_name' => 'Test Customer'])
             ->assertCreated();
         $failureReport = FailureReport::query()->findOrFail($response->json('data.id'));
 
@@ -635,39 +648,36 @@ class ServiceRequestApiTest extends TestCase
         ]);
         Http::assertSentCount(1);
         Http::assertSent(
-            fn($request) => str_contains($request['text'], '📦 NEW CHANGE PLAN REQUEST')
-                && str_contains($request['text'], $user->name)
-                && str_contains($request['text'], '• Service Type: CG Router')
-                && str_contains(
+            fn($request) => str_contains($request['text'], '📦 NEW CHANGE PLAN REQUEST') &&
+                str_contains($request['text'], $user->name) &&
+                str_contains($request['text'], '• Service Type: CG Router') &&
+                str_contains(
                     $request['text'],
                     '• Current Package: ' . $requestData['current_package_detail']['network_name']['en'],
-                )
-                && str_contains(
+                ) &&
+                str_contains(
                     $request['text'],
                     '• Current Speed: ' . $requestData['current_package_detail']['speed']['mbps'] . ' Mbps',
-                )
-                && str_contains(
-                    $request['text'],
-                    '• Current Price: ' . $requestData['current_package_detail']['price'],
-                )
-                && str_contains(
+                ) &&
+                str_contains($request['text'], '• Current Price: ' . $requestData['current_package_detail']['price']) &&
+                str_contains(
                     $request['text'],
                     '• Current Billing Period: ' . $requestData['current_package_detail']['term']['months'] . ' months',
-                )
-                && str_contains(
+                ) &&
+                str_contains(
                     $request['text'],
                     '• New Package: ' . $requestData['new_package_detail']['network_name']['en'],
-                )
-                && str_contains(
+                ) &&
+                str_contains(
                     $request['text'],
                     '• New Speed: ' . $requestData['new_package_detail']['speed']['mbps'] . ' Mbps',
-                )
-                && str_contains($request['text'], '• New Price: ' . $requestData['new_package_detail']['price'])
-                && str_contains(
+                ) &&
+                str_contains($request['text'], '• New Price: ' . $requestData['new_package_detail']['price']) &&
+                str_contains(
                     $request['text'],
                     '• New Billing Period: ' . $requestData['new_package_detail']['term']['months'] . ' months',
-                )
-                && str_contains($request['text'], 'Please change my package.'),
+                ) &&
+                str_contains($request['text'], 'Please change my package.'),
         );
 
         $this->assertNotEmpty($response->json('data.ticket_number'));
@@ -693,8 +703,8 @@ class ServiceRequestApiTest extends TestCase
 
         Http::assertSentCount(2);
         Http::assertSent(
-            fn($request) => str_contains($request['text'], '🔄 CHANGE PLAN REQUEST UPDATED')
-                && str_contains($request['text'], 'Please apply the updated package.'),
+            fn($request) => str_contains($request['text'], '🔄 CHANGE PLAN REQUEST UPDATED') &&
+                str_contains($request['text'], 'Please apply the updated package.'),
         );
 
         $this->withToken($token)
@@ -728,10 +738,7 @@ class ServiceRequestApiTest extends TestCase
             ->assertJsonValidationErrors('contact_name');
 
         $response = $this->withToken($token)
-            ->postJson('/api/change-plan-requests/create', [
-                ...$requestData,
-                'contact_name' => 'Test Customer',
-            ])
+            ->postJson('/api/change-plan-requests/create', [...$requestData, 'contact_name' => 'Test Customer'])
             ->assertCreated();
         $changePlanRequest = ChangePlanRequest::query()->findOrFail($response->json('data.id'));
 
@@ -761,8 +768,8 @@ class ServiceRequestApiTest extends TestCase
 
         Http::assertSentCount(1);
         Http::assertSent(
-            fn($request) => str_contains($request['text'], '🚫 CHANGE PLAN REQUEST CANCELLED')
-                && str_contains($request['text'], $changePlanRequest->ticket_number),
+            fn($request) => str_contains($request['text'], '🚫 CHANGE PLAN REQUEST CANCELLED') &&
+                str_contains($request['text'], $changePlanRequest->ticket_number),
         );
     }
 
@@ -776,7 +783,10 @@ class ServiceRequestApiTest extends TestCase
             'https://api.telegram.org/*' => Http::response(['ok' => true], 200),
         ]);
 
-        $user = User::factory()->create(['broadband_account_number' => 'CG32345678']);
+        $user = User::factory()->create([
+            'broadband_account_number' => 'CG32345678',
+            'service_type' => 'CG Router',
+        ]);
         $token = $user->createToken('service-requests')->plainTextToken;
         $requestData = [
             'user_id' => $user->id,
@@ -793,18 +803,23 @@ class ServiceRequestApiTest extends TestCase
             ->assertJsonPath('code', 'MSG-REQ-002')
             ->assertJsonPath('level', 'success')
             ->assertJsonPath('data.user_id', $user->id)
+            ->assertJsonPath('data.service_type', 'CG Router')
             ->assertJsonPath('data.ticket_number', 'CWP' . now()->format('md') . '0001')
             ->assertJsonPath('data.status', 'under_review');
 
         Http::assertSentCount(1);
         Http::assertSent(
-            fn($request) => str_contains($request['text'], '🔐 NEW WI-FI PASSWORD REQUEST')
-                && str_contains($request['text'], $user->name)
-                && str_contains($request['text'], 'Requested (hidden)')
-                && !str_contains($request['text'], 'updated-secret'),
+            fn($request) => str_contains($request['text'], '🔐 NEW WI-FI PASSWORD REQUEST') &&
+                str_contains($request['text'], $user->name) &&
+                str_contains($request['text'], 'Requested (hidden)') &&
+                !str_contains($request['text'], 'updated-secret'),
         );
 
         $changePasswordRequest = ChangePasswordRequest::query()->findOrFail($response->json('data.id'));
+        $this->assertDatabaseHas('change_password_requests', [
+            'id' => $changePasswordRequest->id,
+            'service_type' => 'CG Router',
+        ]);
 
         $this->withToken($token)->getJson('/api/change-password-requests')->assertOk()->assertJsonCount(1, 'data');
         $this->withToken($token)
@@ -850,9 +865,9 @@ class ServiceRequestApiTest extends TestCase
 
         Http::assertSentCount(2);
         Http::assertSent(
-            fn($request) => str_contains($request['text'], '🔄 WI-FI PASSWORD REQUEST UPDATED')
-                && str_contains($request['text'], 'NewWifi')
-                && !str_contains($request['text'], 'another-secret'),
+            fn($request) => str_contains($request['text'], '🔄 WI-FI PASSWORD REQUEST UPDATED') &&
+                str_contains($request['text'], 'NewWifi') &&
+                !str_contains($request['text'], 'another-secret'),
         );
 
         $this->withToken($token)
@@ -931,10 +946,7 @@ class ServiceRequestApiTest extends TestCase
             ->assertJsonValidationErrors('contact_name');
 
         $response = $this->withToken($token)
-            ->postJson('/api/change-password-requests/create', [
-                ...$requestData,
-                'contact_name' => 'Test Customer',
-            ])
+            ->postJson('/api/change-password-requests/create', [...$requestData, 'contact_name' => 'Test Customer'])
             ->assertCreated();
         $changePasswordRequest = ChangePasswordRequest::query()->findOrFail($response->json('data.id'));
 

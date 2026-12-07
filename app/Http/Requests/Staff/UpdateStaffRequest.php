@@ -4,6 +4,8 @@ namespace App\Http\Requests\Staff;
 
 use App\Enums\AdminStatus;
 use App\Models\Admin;
+use App\Support\AppPermissions;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -22,6 +24,7 @@ class UpdateStaffRequest extends FormRequest
     {
         /** @var Admin $admin */
         $admin = $this->route('admin');
+        $actorCanAssignSuperAdmin = $this->user()?->hasRole(AppPermissions::SuperAdmin) || $admin->hasRole(AppPermissions::SuperAdmin);
 
         return [
             'username' => [
@@ -35,7 +38,16 @@ class UpdateStaffRequest extends FormRequest
             'password' => ['nullable', 'string', Password::defaults(), 'confirmed'],
             'status' => ['required', Rule::enum(AdminStatus::class)],
             'role_ids' => ['required', 'array', 'min:1'],
-            'role_ids.*' => ['integer', Rule::exists('roles', 'id')->where('guard_name', 'web')],
+            'role_ids.*' => [
+                'integer',
+                Rule::exists('roles', 'id')->where(function (Builder $query) use ($actorCanAssignSuperAdmin): void {
+                    $query->where('guard_name', 'web');
+
+                    if (! $actorCanAssignSuperAdmin) {
+                        $query->where('name', '!=', AppPermissions::SuperAdmin);
+                    }
+                }),
+            ],
         ];
     }
 

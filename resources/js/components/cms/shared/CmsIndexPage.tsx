@@ -39,6 +39,10 @@ type CmsIndexPageProps<T extends { id: number }> = {
     extraFilters?: ReactNode;
     showSearch?: boolean;
     permissionPrefix?: string;
+    deleteTitleKey?: string;
+    deleteDescriptionKey?: string;
+    bulkDeleteTitleKey?: string;
+    bulkDeleteDescriptionKey?: string;
 };
 
 export function CmsIndexPage<T extends { id: number }>({
@@ -56,6 +60,10 @@ export function CmsIndexPage<T extends { id: number }>({
     extraFilters,
     showSearch = true,
     permissionPrefix = 'cms',
+    deleteTitleKey = 'cms.delete_title',
+    deleteDescriptionKey = 'cms.delete_description',
+    bulkDeleteTitleKey = 'cms.bulk_delete_title',
+    bulkDeleteDescriptionKey = 'cms.bulk_delete_description',
 }: CmsIndexPageProps<T>) {
     const { t } = useTranslation();
     const can = useCan();
@@ -193,7 +201,8 @@ export function CmsIndexPage<T extends { id: number }>({
                 onBulkDelete={
                     canDelete ? (ids) => visitBulkDelete(`${destroyBase}/bulk-destroy`, ids.map(Number)) : undefined
                 }
-                bulkDeleteTitle={t('cms.bulk_delete_title')}
+                bulkDeleteTitle={t(bulkDeleteTitleKey)}
+                bulkDeleteDescription={t(bulkDeleteDescriptionKey)}
                 actions={(row) => (
                     <>
                         {can(`${permissionPrefix}.update`) ? (
@@ -224,8 +233,8 @@ export function CmsIndexPage<T extends { id: number }>({
                         setPendingIds([]);
                     }
                 }}
-                title={t('cms.delete_title')}
-                description={t('cms.delete_description')}
+                title={t(deleteTitleKey)}
+                description={t(deleteDescriptionKey)}
                 confirmLabel={t('common.delete')}
                 destructive
                 processing={processing}

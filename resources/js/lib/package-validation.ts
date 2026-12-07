@@ -3,7 +3,7 @@ import type { PackageFormValues } from '@/components/package/PackageForm';
 type Translate = (key: string, options?: Record<string, string | number>) => string;
 
 export const PACKAGE_IMAGE_WIDTH = 260;
-export const PACKAGE_IMAGE_HEIGHT = 348;
+export const PACKAGE_IMAGE_HEIGHT = 360;
 export const PACKAGE_IMAGE_MAX_SIZE_KB = 5120;
 export const PACKAGE_IMAGE_ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 

@@ -156,8 +156,10 @@ export function ServiceForm({
                         onBlur={() => markTouched('title_en')}
                         onChange={(event) => {
                             setField('title_en', event.target.value);
+                            markTouched('title_en');
                             if (!slugTouched) {
                                 setField('slug', toSlug(event.target.value));
+                                markTouched('slug');
                             }
                         }}
                     />
@@ -176,7 +178,10 @@ export function ServiceForm({
                         value={form.data.description_en}
                         aria-invalid={fieldState('description_en') === 'error'}
                         onBlur={() => markTouched('description_en')}
-                        onChange={(event) => setField('description_en', event.target.value)}
+                        onChange={(event) => {
+                            setField('description_en', event.target.value);
+                            markTouched('description_en');
+                        }}
                     />
                 </FormField>
             </div>
@@ -225,7 +230,10 @@ export function ServiceForm({
                         aria-invalid={fieldState('title_zh') === 'error'}
                         className={formControlStateClass(fieldState('title_zh'))}
                         onBlur={() => markTouched('title_zh')}
-                        onChange={(event) => setField('title_zh', event.target.value)}
+                        onChange={(event) => {
+                            setField('title_zh', event.target.value);
+                            markTouched('title_zh');
+                        }}
                     />
                 </FormField>
                 <FormField
@@ -242,7 +250,10 @@ export function ServiceForm({
                         value={form.data.description_zh}
                         aria-invalid={fieldState('description_zh') === 'error'}
                         onBlur={() => markTouched('description_zh')}
-                        onChange={(event) => setField('description_zh', event.target.value)}
+                        onChange={(event) => {
+                            setField('description_zh', event.target.value);
+                            markTouched('description_zh');
+                        }}
                     />
                 </FormField>
             </div>
@@ -261,7 +272,10 @@ export function ServiceForm({
                         aria-invalid={fieldState('title_my') === 'error'}
                         className={formControlStateClass(fieldState('title_my'))}
                         onBlur={() => markTouched('title_my')}
-                        onChange={(event) => setField('title_my', event.target.value)}
+                        onChange={(event) => {
+                            setField('title_my', event.target.value);
+                            markTouched('title_my');
+                        }}
                     />
                 </FormField>
                 <FormField
@@ -278,7 +292,10 @@ export function ServiceForm({
                         value={form.data.description_my}
                         aria-invalid={fieldState('description_my') === 'error'}
                         onBlur={() => markTouched('description_my')}
-                        onChange={(event) => setField('description_my', event.target.value)}
+                        onChange={(event) => {
+                            setField('description_my', event.target.value);
+                            markTouched('description_my');
+                        }}
                     />
                 </FormField>
             </div>
@@ -293,6 +310,7 @@ export function ServiceForm({
                         onChange={(event) => {
                             setSlugTouched(true);
                             setField('slug', event.target.value);
+                            markTouched('slug');
                         }}
                     />
                 </FormField>

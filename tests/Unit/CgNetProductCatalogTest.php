@@ -26,6 +26,7 @@ class CgNetProductCatalogTest extends TestCase
                     'monthCycleUnit' => '月',
                     'productLine' => 'CG-NET',
                     'productSpeed' => '10M',
+                    'totalData' => '12G',
                     'installationFee' => null,
                 ], [
                     'productID' => '248',
@@ -47,6 +48,8 @@ class CgNetProductCatalogTest extends TestCase
         $this->assertSame('天', $products[1]['monthCycleUnit']);
         $this->assertSame(79.0, $products[0]['productPrice']);
         $this->assertSame(1, $products[0]['monthCycle']);
+        $this->assertSame('12G', $products[0]['totalData']);
+        $this->assertNull($products[1]['totalData']);
         Http::assertSent(fn (Request $request): bool => $request->method() === 'GET'
             && $request->url() === 'https://provider.test/WalletApp/ServerCommand/CGNETProductInfoListAPI'
             && $request->hasHeader('Authorization', 'Bearer provider-access-token'));

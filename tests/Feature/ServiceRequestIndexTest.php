@@ -22,21 +22,41 @@ class ServiceRequestIndexTest extends TestCase
     {
         $admin = Admin::factory()->create();
         $pages = [
-            ['/service-requests/installations', 'requests', fn(string $date) => InstallationApplication::factory()->create([
-                'created_at' => $date,
-            ])],
-            ['/service-requests/failures', 'reports', fn(string $date) => FailureReport::factory()->create([
-                'created_at' => $date,
-            ])],
-            ['/service-requests/relocations', 'requests', fn(string $date) => RelocationRequest::factory()->create([
-                'created_at' => $date,
-            ])],
-            ['/service-requests/change-plan', 'requests', fn(string $date) => ChangePlanRequest::factory()->create([
-                'created_at' => $date,
-            ])],
-            ['/service-requests/change-password', 'requests', fn(string $date) => ChangePasswordRequest::factory()->create([
-                'created_at' => $date,
-            ])],
+            [
+                '/service-requests/installations',
+                'requests',
+                fn(string $date) => InstallationApplication::factory()->create([
+                    'created_at' => $date,
+                ]),
+            ],
+            [
+                '/service-requests/failures',
+                'reports',
+                fn(string $date) => FailureReport::factory()->create([
+                    'created_at' => $date,
+                ]),
+            ],
+            [
+                '/service-requests/relocations',
+                'requests',
+                fn(string $date) => RelocationRequest::factory()->create([
+                    'created_at' => $date,
+                ]),
+            ],
+            [
+                '/service-requests/change-plan',
+                'requests',
+                fn(string $date) => ChangePlanRequest::factory()->create([
+                    'created_at' => $date,
+                ]),
+            ],
+            [
+                '/service-requests/change-password',
+                'requests',
+                fn(string $date) => ChangePasswordRequest::factory()->create([
+                    'created_at' => $date,
+                ]),
+            ],
         ];
 
         foreach ($pages as [$path, $rowsProp, $createRequest]) {
@@ -46,9 +66,43 @@ class ServiceRequestIndexTest extends TestCase
             $this->actingAs($admin, 'web')
                 ->get($path . '?from=2026-09-10&to=2026-09-10&status=all')
                 ->assertOk()
-                ->assertInertia(fn(Assert $page) => $page
-                    ->where($rowsProp . '.total', 2)
-                    ->where('stats.total_requests', 2));
+                ->assertInertia(
+                    fn(Assert $page) => $page->where($rowsProp . '.total', 2)->where('stats.total_requests', 2),
+                );
+        }
+    }
+
+    public function test_all_status_is_preserved_in_service_request_pagination_links(): void
+    {
+        $admin = Admin::factory()->create();
+        $pages = [
+            ['/service-requests/relocations', 'requests', fn() => RelocationRequest::factory(), 10],
+            ['/service-requests/failures', 'reports', fn() => FailureReport::factory(), 15],
+            ['/service-requests/change-password', 'requests', fn() => ChangePasswordRequest::factory(), 15],
+            ['/service-requests/change-plan', 'requests', fn() => ChangePlanRequest::factory(), 10],
+        ];
+
+        foreach ($pages as [$path, $rowsProp, $factory, $perPage]) {
+            for ($index = 0; $index <= $perPage; $index++) {
+                $factory()->create([
+                    'status' => $index % 2 === 0 ? RequestStatus::UnderReview : RequestStatus::Approved,
+                ]);
+            }
+
+            $this->actingAs($admin, 'web')
+                ->get($path . '?status=all')
+                ->assertOk()
+                ->assertInertia(
+                    fn(Assert $page) => $page
+                        ->where('filters.status', '')
+                        ->where($rowsProp . '.total', $perPage + 1)
+                        ->where(
+                            $rowsProp . '.links',
+                            fn($links) => collect($links)->contains(
+                                fn($link) => str_contains((string) ($link['url'] ?? ''), 'status=all'),
+                            ),
+                        ),
+                );
         }
     }
 
@@ -67,9 +121,11 @@ class ServiceRequestIndexTest extends TestCase
         $this->actingAs($admin, 'web')
             ->get('/service-requests/relocations?search=REL-2026-001')
             ->assertOk()
-            ->assertInertia(fn(Assert $page) => $page
-                ->where('requests.total', 1)
-                ->where('requests.data.0.ticket_number', 'REL-2026-001'));
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('requests.total', 1)
+                    ->where('requests.data.0.ticket_number', 'REL-2026-001'),
+            );
     }
 
     public function test_change_plan_cg_filter_includes_both_legacy_and_cg_router_values(): void
@@ -91,10 +147,12 @@ class ServiceRequestIndexTest extends TestCase
         $this->actingAs($admin, 'web')
             ->get('/service-requests/change-plan?service_type=CG')
             ->assertOk()
-            ->assertInertia(fn(Assert $page) => $page
-                ->where('filters.service_type', 'CG')
-                ->where('requests.total', 2)
-                ->where('stats.total_requests', 2));
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('filters.service_type', 'CG')
+                    ->where('requests.total', 2)
+                    ->where('stats.total_requests', 2),
+            );
     }
 
     public function test_user_phone_is_searchable_for_every_service_request_type(): void

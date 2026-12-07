@@ -1217,6 +1217,7 @@ class BuyPackageService
             'product_price' => $product['productPrice'],
             'product_line' => $product['productLine'],
             'product_speed' => $product['productSpeed'],
+            'total_data' => $product['totalData'] ?? null,
             'month_cycle_unit' => $termCycleUnit,
             'installation_fee' => $product['installationFee'],
         ];

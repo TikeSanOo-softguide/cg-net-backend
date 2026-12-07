@@ -15,7 +15,7 @@ class AppVersionSeeder extends Seeder
         echo "App version seeder started\n";
 
         $releaseNotesEn = implode("\n", [
-            '• Manage your CG Net internet network',
+            '• Manage your Chen Guang internet network',
             '• Redeem the balance for yourself or a friend',
             '• View your redeem history',
             '• Purchase internet packages with unlimited data',
@@ -30,7 +30,7 @@ class AppVersionSeeder extends Seeder
         ]);
 
         $releaseNotesZh = implode("\n", [
-            '• 管理您的 CG Net 宽带网络',
+            '• 管理您的晨光宽带网络',
             '• 为自己或好友充值/兑换余额',
             '• 查看充值/兑换历史记录',
             '• 购买无限流量套餐',
@@ -45,7 +45,7 @@ class AppVersionSeeder extends Seeder
         ]);
 
         $releaseNotesMy = implode("\n", [
-            '• မိမိ၏ CG Net အင်တာနက်ကွန်ရက်ကို စီမံခန့်ခွဲနိုင်ခြင်း',
+            '• မိမိ၏ Chen Guang အင်တာနက်ကွန်ရက်မှုကို စီမံခန့်ခွဲနိုင်ခြင်း',
             '• မိမိကိုယ်တိုင် သို့မဟုတ် မိတ်ဆွေများအတွက် လက်ကျန်ငွေဖြည့်သွင်း/လဲလှယ်နိုင်ခြင်း',
             '• လက်ကျန်ငွေဖြည့်သွင်း/လဲလှယ်ထားသော မှတ်တမ်းများကို ကြည့်ရှုနိုင်ခြင်း',
             '• Unlimited data ပါဝင်သော အင်တာနက်ပက်ကေ့ချ်များကို ဝယ်ယူနိုင်ခြင်း',

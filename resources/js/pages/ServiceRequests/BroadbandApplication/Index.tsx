@@ -121,11 +121,13 @@ export default function BroadbandApplicationIndex({ requests, filters, statuses,
     useEffect(() => () => window.clearTimeout(debounce.current), []);
 
     const visit = (next: Partial<Filters>) => {
+        const status = next.status ?? filters.status;
+
         router.get(
             '/service-requests/installations',
             {
                 search: (next.search ?? filters.search) || undefined,
-                status: next.status ?? filters.status,
+                status: status || 'all',
                 service_type: (next.service_type ?? filters.service_type) || undefined,
             },
             {
@@ -214,7 +216,7 @@ export default function BroadbandApplicationIndex({ requests, filters, statuses,
                                     value={filters.status || 'all'}
                                     onValueChange={(status) =>
                                         visit({
-                                            status: status === 'all' ? '' : status,
+                                            status,
                                         })
                                     }
                                 >
@@ -289,7 +291,9 @@ export default function BroadbandApplicationIndex({ requests, filters, statuses,
                             mobile: 'meta' as const,
                             cell: (request) => (
                                 <div className="min-w-0 text-xs text-muted-foreground">
-                                    <p className="truncate font-medium leading-6 text-foreground">{request.contact_name}</p>
+                                    <p className="truncate font-medium leading-6 text-foreground">
+                                        {request.contact_name}
+                                    </p>
                                     <p className="truncate">{formatPhoneInternational(request.contact_phone)}</p>
                                 </div>
                             ),
@@ -328,7 +332,7 @@ export default function BroadbandApplicationIndex({ requests, filters, statuses,
                             cell: (request) => (
                                 <span className="inline-flex max-w-[260px] items-center gap-2">
                                     <MapPinIcon className="size-3.5 shrink-0 text-muted-foreground" />
-                                    <span className="truncate">{truncateText(request.address, 35)}</span>
+                                    <span>{truncateText(request.address, 35)}</span>
                                 </span>
                             ),
                             searchValue: (request) => request.address,

@@ -84,11 +84,13 @@ export default function FailureReportsIndex({ reports, filters, statuses, stats 
     useEffect(() => () => window.clearTimeout(debounce.current), []);
 
     const visit = (next: Partial<Filters>) => {
+        const status = next.status ?? filters.status;
+
         router.get(
             '/service-requests/failures',
             {
                 search: (next.search ?? filters.search) || undefined,
-                status: next.status ?? filters.status,
+                status: status || 'all',
             },
             {
                 preserveState: true,
@@ -176,7 +178,7 @@ export default function FailureReportsIndex({ reports, filters, statuses, stats 
                                     value={filters.status || 'all'}
                                     onValueChange={(status) =>
                                         visit({
-                                            status: status === 'all' ? '' : status,
+                                            status,
                                         })
                                     }
                                 >

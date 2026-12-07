@@ -275,7 +275,7 @@ class CustomerManagementTest extends TestCase
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
         $admin = Admin::factory()->create();
-        $admin->givePermissionTo(['customers.view', AppPermissions::SystemExport]);
+        $admin->givePermissionTo(['customers.menu', 'customers.view', AppPermissions::SystemExport]);
         $customer = User::factory()->create();
         $otherCustomer = User::factory()->create();
         $customerTransaction = LedgerTransaction::factory()->create([
@@ -302,7 +302,7 @@ class CustomerManagementTest extends TestCase
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
         $admin = Admin::factory()->create();
-        $admin->givePermissionTo('customers.view');
+        $admin->givePermissionTo(['customers.menu', 'customers.view']);
         $customer = User::factory()->create();
 
         $this->actingAs($admin, 'web')
@@ -772,7 +772,7 @@ class CustomerManagementTest extends TestCase
 
         $this->actingAs($admin, 'web')
             ->delete('/customers/bulk-destroy', ['ids' => [$customer->id]])
-            ->assertRedirect();
+            ->assertForbidden();
 
         $this->assertNotSoftDeleted($customer);
     }

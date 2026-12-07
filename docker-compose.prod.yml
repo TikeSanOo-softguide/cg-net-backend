@@ -10,7 +10,7 @@ x-logging: &default-logging
         max-file: '3'
 
 x-vite-args: &vite-args
-    VITE_APP_NAME: ${VITE_APP_NAME:-YNO Admin}
+    VITE_APP_NAME: ${VITE_APP_NAME:-Chen Guang Admin}
     VITE_REVERB_ENABLED: ${VITE_REVERB_ENABLED:-false}
     VITE_REVERB_APP_KEY: ${VITE_REVERB_APP_KEY:-}
     VITE_REVERB_HOST: ${VITE_REVERB_HOST:-}

@@ -324,7 +324,7 @@ export function PushNotificationForm() {
                                 htmlFor="push_schedule_hour"
                                 error={fieldError('schedule_time')}
                                 required
-                                className="[&_[aria-live=polite]]:mt-2"
+                                className="[&_[aria-live=polite]]:mt-2 [&_[aria-live=polite]]:leading-[1.7]"
                             >
                                 <div
                                     className={cn(
@@ -387,8 +387,9 @@ export function PushNotificationForm() {
                                         <div className="w-[72px] shrink-0">
                                             <label
                                                 htmlFor="push_schedule_minute"
-                                                className="mb-1 block text-[10px] font-semibold text-muted-foreground"
+                                                className="mb-1 flex items-center gap-1 text-[10px] font-semibold text-muted-foreground"
                                             >
+                                                <ClockIcon className="size-2.5" strokeWidth={2} />
                                                 {t('notification.push.minute')}
                                             </label>
                                             <Select

@@ -64,9 +64,9 @@ class ChatFlowSeeder extends Seeder
         return [
             [
                 'name' => 'Welcome',
-                'message_en' => 'Mingalapar! Welcome to CG-NET Chat, which category do you want to inquiry?',
-                'message_my' => 'မင်္ဂလာပါ။ CG-NET Chat ကို ကြိုဆိုပါတယ်။ ဘယ်အမျိုးအစားကို မေးမြန်းလိုပါသလဲ။',
-                'message_zh' => '您好！欢迎来到 CG-NET 聊天服务。请问您想咨询哪个类别？',
+                'message_en' => 'Mingalapar! Welcome to Chen Guang Chat, which category do you want to inquiry?',
+                'message_my' => 'မင်္ဂလာပါ။ Chen Guang Chat ကို ကြိုဆိုပါတယ်။ ဘယ်အမျိုးအစားကို မေးမြန်းလိုပါသလဲ။',
+                'message_zh' => '您好！欢迎来到晨光聊天服务。请问您想咨询哪个类别？',
                 'is_start' => true,
             ],
             [

@@ -9,7 +9,7 @@ class StoreOfficeRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        return $this->user()?->can('top-up-cards.create') ?? false;
     }
 
     public function rules(): array
@@ -22,12 +22,12 @@ class StoreOfficeRequest extends FormRequest
             'address_en' => ['required', 'string', 'max:255'],
             'address_mm' => ['required', 'string', 'max:255'],
             'address_zh' => ['required', 'string', 'max:255'],
-            'phone_num1' => ['required', 'string', 'max:16', 'regex:/^\+?[0-9]+(?:-[0-9]+)*$/'],
-            'phone_num2' => ['nullable', 'string', 'max:16', 'regex:/^\+?[0-9]+(?:-[0-9]+)*$/'],
-            'phone_num3' => ['nullable', 'string', 'max:16', 'regex:/^\+?[0-9]+(?:-[0-9]+)*$/'],
-            'telegram_link' => ['nullable', 'string', 'max:255'],
-            'wechat_link' => ['nullable', 'string', 'max:255'],
-            'viber_link' => ['nullable', 'string', 'max:255'],
+            'phone_num1' => ['required', 'string', 'max:16', 'regex:/^(?:\+?95-?9|09)-?[2-9](?:-?[0-9]){7,10}$/'],
+            'phone_num2' => ['nullable', 'string', 'max:16', 'regex:/^(?:\+?95-?9|09)-?[2-9](?:-?[0-9]){7,10}$/'],
+            'phone_num3' => ['nullable', 'string', 'max:16', 'regex:/^(?:\+?95-?9|09)-?[2-9](?:-?[0-9]){7,10}$/'],
+            'telegram_link' => ['nullable', 'url:http,https', 'max:255'],
+            'wechat_link' => ['nullable', 'url:http,https,weixin', 'max:255'],
+            'viber_link' => ['nullable', 'url:http,https,viber', 'max:255'],
         ];
     }
 

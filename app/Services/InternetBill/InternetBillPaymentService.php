@@ -39,14 +39,14 @@ use Throwable;
 
 class InternetBillPaymentService
 {
-    private const RECHARGE_REJECTED_MESSAGE = 'CG-Net rejected the recharge request.';
-    private const RECHARGE_UNKNOWN_MESSAGE = 'CG-Net did not confirm the recharge.';
+    private const RECHARGE_REJECTED_MESSAGE = 'Chen Guang rejected the recharge request.';
+    private const RECHARGE_UNKNOWN_MESSAGE = 'Chen Guang did not confirm the recharge.';
     private const RECONCILIATION_DETAILS_INCOMPLETE_MESSAGE = 'Stored recharge details are incomplete and cannot be reconciled.';
     private const RECONCILIATION_DETAILS_CHANGED_MESSAGE = 'Account recharge details changed or are unavailable during reconciliation.';
     private const RECONCILIATION_STATUS_UNAVAILABLE_MESSAGE = 'Payment status could not be checked during reconciliation.';
     private const PAYMENT_TIMEOUT_MESSAGE = 'Payment timed out waiting for billing confirmation.';
-    private const RECHARGE_NO_RESPONSE_MESSAGE = 'CG-Net recharge request did not receive a response.';
-    private const RECHARGE_INVALID_RESPONSE_MESSAGE = 'CG-Net returned an invalid recharge response.';
+    private const RECHARGE_NO_RESPONSE_MESSAGE = 'Chen Guang recharge request did not receive a response.';
+    private const RECHARGE_INVALID_RESPONSE_MESSAGE = 'Chen Guang returned an invalid recharge response.';
 
     public function __construct(
         protected CgNetApiClient $cgNet,

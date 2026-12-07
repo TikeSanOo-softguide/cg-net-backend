@@ -70,7 +70,7 @@ class CategoryController extends Controller
 
         activity(ActivityLogName::Category->value)->causedBy($request->user())->performedOn($category)->event(ActivityLogEvent::Updated->value)->log('category_updated');
 
-        return redirect()->route('cms.categories.index')->with('success', 'cms.category.updated');
+        return redirect()->back()->with('success', 'cms.category.updated');
     }
 
     public function destroy(Request $request, Category $category): RedirectResponse

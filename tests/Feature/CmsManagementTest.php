@@ -12,6 +12,7 @@ use App\Models\Announcement;
 use App\Models\Banner;
 use App\Models\Category;
 use App\Models\Contact;
+use App\Models\Gallery;
 use App\Models\News;
 use App\Models\Promotion;
 use App\Models\PushSchedule;
@@ -172,6 +173,7 @@ class CmsManagementTest extends TestCase
         $admin = Admin::factory()->create();
 
         $this->actingAs($admin, 'web')
+            ->from('/cms/promotions?search=Summer&status=inactive')
             ->post('/cms/promotions', [
                 'title_en' => 'Summer promo',
                 'title_my' => 'Summer promo',
@@ -185,13 +187,14 @@ class CmsManagementTest extends TestCase
                 'is_active' => '1',
                 'image' => $this->fakeImage('promo.jpg'),
             ])
-            ->assertRedirect('/cms/promotions');
+            ->assertRedirect('/cms/promotions?search=Summer&status=inactive');
 
         $promotion = Promotion::query()->firstOrFail();
         $this->assertSame('Summer promo', $promotion->title_en);
         Storage::disk('public')->assertExists($promotion->image_path);
 
         $this->actingAs($admin, 'web')
+            ->from('/cms/promotions?search=Summer&status=inactive')
             ->put('/cms/promotions/' . $promotion->id, [
                 'title_en' => 'Summer promo updated',
                 'title_my' => 'Summer promo updated',
@@ -204,16 +207,103 @@ class CmsManagementTest extends TestCase
                 'end_date' => '2026-08-31',
                 'is_active' => '0',
             ])
-            ->assertRedirect('/cms/promotions');
+            ->assertRedirect('/cms/promotions?search=Summer&status=inactive');
 
         $this->assertSame('Summer promo updated', $promotion->fresh()->title_en);
         $this->assertFalse($promotion->fresh()->is_active);
 
         $this->actingAs($admin, 'web')
+            ->from('/cms/promotions?search=Summer&status=inactive')
             ->delete('/cms/promotions/' . $promotion->id)
-            ->assertRedirect('/cms/promotions');
+            ->assertRedirect('/cms/promotions?search=Summer&status=inactive');
 
         $this->assertSoftDeleted($promotion);
+    }
+
+    public function test_promotion_update_keeps_its_position_when_created_at_values_match(): void
+    {
+        $admin = Admin::factory()->create();
+        $createdAt = now()->subMinute();
+        $promotion = Promotion::factory()->create([
+            'title_en' => 'Target promotion',
+            'created_at' => $createdAt,
+            'updated_at' => $createdAt,
+        ]);
+        Promotion::factory()->count(15)->create([
+            'created_at' => $createdAt,
+            'updated_at' => $createdAt,
+        ]);
+        $listingUrl = '/cms/promotions?page=2';
+
+        $this->from($listingUrl)
+            ->actingAs($admin, 'web')
+            ->put('/cms/promotions/'.$promotion->id, [
+                'title_en' => 'Updated target promotion',
+                'title_my' => 'Updated target promotion',
+                'title_zh' => 'Updated target promotion',
+                'description_en' => 'Promotion description',
+                'description_my' => 'Promotion description',
+                'description_zh' => 'Promotion description',
+                'slug' => $promotion->slug,
+                'start_date' => now()->toDateString(),
+                'end_date' => now()->addMonth()->toDateString(),
+                'is_active' => '1',
+            ])
+            ->assertRedirect($listingUrl);
+
+        $this->actingAs($admin, 'web')
+            ->get($listingUrl)
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('items.current_page', 2)
+                    ->where('items.data.0.id', $promotion->id)
+                    ->where('items.data.0.title_en', 'Updated target promotion'),
+            );
+    }
+
+    public function test_news_update_returns_to_its_current_page(): void
+    {
+        $admin = Admin::factory()->create();
+        $category = Category::factory()->create();
+        $createdAt = now()->subDays(2);
+        $news = News::factory()->create([
+            'category_id' => $category->id,
+            'title_en' => 'Target news',
+            'created_at' => $createdAt,
+            'updated_at' => $createdAt,
+        ]);
+        News::factory()->count(15)->create([
+            'category_id' => $category->id,
+            'created_at' => now()->subDay(),
+        ]);
+        $listingUrl = '/cms/news?page=2';
+
+        $this->from($listingUrl)
+            ->actingAs($admin, 'web')
+            ->put('/cms/news/'.$news->id, [
+                'category_id' => $category->id,
+                'title_en' => 'Updated target news',
+                'title_zh' => 'Updated target news',
+                'title_my' => 'Updated target news',
+                'description_en' => 'Updated news description',
+                'description_zh' => 'Updated news description',
+                'description_my' => 'Updated news description',
+                'slug' => $news->slug,
+                'status' => NewsStatus::Draft->value,
+                'image_url' => $news->image_url,
+            ])
+            ->assertRedirect($listingUrl);
+
+        $this->actingAs($admin, 'web')
+            ->get($listingUrl)
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('items.current_page', 2)
+                    ->where('items.data.0.id', $news->id)
+                    ->where('items.data.0.title_en', 'Updated target news'),
+            );
     }
 
     public function test_existing_banners_are_managed_under_cms(): void
@@ -256,6 +346,7 @@ class CmsManagementTest extends TestCase
         $banner = Banner::factory()->create(['type' => 'app_entry']);
 
         $this->actingAs($admin, 'web')
+            ->from('/cms/banners')
             ->put('/cms/banners/' . $banner->id, [
                 'type' => 'app_entry',
                 'sort_order' => $banner->sort_order,
@@ -266,6 +357,40 @@ class CmsManagementTest extends TestCase
             ->assertRedirect('/cms/banners');
 
         $this->assertSame('app_entry', $banner->fresh()->type->value);
+    }
+
+    public function test_banner_update_returns_to_its_current_page_when_sort_order_is_unchanged(): void
+    {
+        $admin = Admin::factory()->create();
+        $banner = Banner::factory()->create([
+            'type' => 'web_background',
+            'sort_order' => 0,
+        ]);
+        Banner::factory()->count(15)->create([
+            'type' => 'web_background',
+            'sort_order' => 100,
+        ]);
+        $listingUrl = '/cms/banners?page=2';
+
+        $this->from($listingUrl)
+            ->actingAs($admin, 'web')
+            ->put('/cms/banners/'.$banner->id, [
+                'type' => 'web_background',
+                'sort_order' => 0,
+                'start_date' => null,
+                'end_date' => null,
+                'is_active' => true,
+            ])
+            ->assertRedirect($listingUrl);
+
+        $this->actingAs($admin, 'web')
+            ->get($listingUrl)
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('items.current_page', 2)
+                    ->where('items.data.0.id', $banner->id),
+            );
     }
 
     public function test_news_can_be_created_with_category(): void
@@ -320,6 +445,7 @@ class CmsManagementTest extends TestCase
         Storage::disk('public')->assertExists($service->image_path);
 
         $this->actingAs($admin, 'web')
+            ->from('/cms/services')
             ->put('/cms/services/' . $service->id, [
                 'title_en' => 'Business Internet Plus',
                 'title_zh' => '商业宽带增强版',
@@ -342,6 +468,45 @@ class CmsManagementTest extends TestCase
         $this->assertSoftDeleted($service);
     }
 
+    public function test_service_update_returns_to_its_current_page(): void
+    {
+        $admin = Admin::factory()->create();
+        $createdAt = now()->subDays(2);
+        $service = Service::factory()->create([
+            'title_en' => 'Target service',
+            'created_at' => $createdAt,
+            'updated_at' => $createdAt,
+        ]);
+        Service::factory()->count(15)->create([
+            'created_at' => now()->subDay(),
+        ]);
+        $listingUrl = '/cms/services?page=2';
+
+        $this->from($listingUrl)
+            ->actingAs($admin, 'web')
+            ->put('/cms/services/'.$service->id, [
+                'title_en' => 'Updated target service',
+                'title_zh' => 'Updated target service',
+                'title_my' => 'Updated target service',
+                'description_en' => 'Updated service description',
+                'description_zh' => 'Updated service description',
+                'description_my' => 'Updated service description',
+                'slug' => $service->slug,
+                'status' => 'draft',
+            ])
+            ->assertRedirect($listingUrl);
+
+        $this->actingAs($admin, 'web')
+            ->get($listingUrl)
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('items.current_page', 2)
+                    ->where('items.data.0.id', $service->id)
+                    ->where('items.data.0.title_en', 'Updated target service'),
+            );
+    }
+
     public function test_category_with_news_cannot_be_deleted(): void
     {
         $admin = Admin::factory()->create();
@@ -355,6 +520,41 @@ class CmsManagementTest extends TestCase
             ->assertSessionHasErrors('delete');
 
         $this->assertDatabaseHas('categories', ['id' => $category->id, 'deleted_at' => null]);
+    }
+
+    public function test_category_update_keeps_the_edited_record_on_its_current_page(): void
+    {
+        $admin = Admin::factory()->create();
+        $createdAt = now()->subMinute();
+        $category = Category::factory()->create([
+            'created_at' => $createdAt,
+            'updated_at' => $createdAt,
+        ]);
+        Category::factory()->count(15)->create([
+            'created_at' => $createdAt,
+            'updated_at' => $createdAt,
+        ]);
+        $listingUrl = '/cms/categories?page=2';
+
+        $this->from($listingUrl)
+            ->actingAs($admin, 'web')
+            ->put('/cms/categories/'.$category->id, [
+                'name_en' => 'Updated category name',
+                'name_zh' => '更新分类名称',
+                'name_my' => 'အမျိုးအစားအမည်ကို ပြင်ဆင်ပြီး',
+                'slug' => 'updated-category-name',
+            ])
+            ->assertRedirect($listingUrl);
+
+        $this->actingAs($admin, 'web')
+            ->get($listingUrl)
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('items.current_page', 2)
+                    ->where('items.data.0.id', $category->id)
+                    ->where('items.data.0.name_en', 'Updated category name'),
+            );
     }
 
     public function test_category_names_must_be_unique_among_non_deleted_categories(): void
@@ -407,6 +607,7 @@ class CmsManagementTest extends TestCase
 
         $contact = Contact::query()->firstOrFail();
         $this->actingAs($admin, 'web')
+            ->from('/cms/contacts')
             ->put('/cms/contacts/' . $contact->id, ['contact_point' => 'support@cg-net.test'])
             ->assertRedirect('/cms/contacts');
 
@@ -421,6 +622,70 @@ class CmsManagementTest extends TestCase
         $this->assertDatabaseCount('gallery', 1);
     }
 
+    public function test_contact_update_returns_to_its_current_page(): void
+    {
+        $admin = Admin::factory()->create();
+        $createdAt = now()->subDays(2);
+        $contact = Contact::factory()->create([
+            'contact_point' => '+959222222222',
+            'created_at' => $createdAt,
+            'updated_at' => $createdAt,
+        ]);
+        Contact::factory()->count(15)->create([
+            'created_at' => now()->subDay(),
+        ]);
+        $listingUrl = '/cms/contacts?page=2';
+
+        $this->from($listingUrl)
+            ->actingAs($admin, 'web')
+            ->put('/cms/contacts/'.$contact->id, ['contact_point' => '+959333333333'])
+            ->assertRedirect($listingUrl);
+
+        $this->actingAs($admin, 'web')
+            ->get($listingUrl)
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('items.current_page', 2)
+                    ->where('items.data.0.id', $contact->id)
+                    ->where('items.data.0.contact_point', '+959333333333'),
+            );
+    }
+
+    public function test_gallery_update_returns_to_its_current_page(): void
+    {
+        $admin = Admin::factory()->create();
+        $createdAt = now()->subDays(2);
+        $gallery = Gallery::factory()->create([
+            'label_en' => 'Target gallery',
+            'created_at' => $createdAt,
+            'updated_at' => $createdAt,
+        ]);
+        Gallery::factory()->count(15)->create([
+            'created_at' => now()->subDay(),
+        ]);
+        $listingUrl = '/cms/gallery?page=2';
+
+        $this->from($listingUrl)
+            ->actingAs($admin, 'web')
+            ->put('/cms/gallery/'.$gallery->id, [
+                'label_en' => 'Updated target gallery',
+                'label_my' => 'Updated target gallery',
+                'label_zh' => 'Updated target gallery',
+            ])
+            ->assertRedirect($listingUrl);
+
+        $this->actingAs($admin, 'web')
+            ->get($listingUrl)
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('items.current_page', 2)
+                    ->where('items.data.0.id', $gallery->id)
+                    ->where('items.data.0.label_en', 'Updated target gallery'),
+            );
+    }
+
     public function test_admins_can_bulk_delete_promotions(): void
     {
         $admin = Admin::factory()->create();
@@ -428,9 +693,9 @@ class CmsManagementTest extends TestCase
         $second = Promotion::factory()->create(['title_en' => 'Second promo']);
 
         $this->actingAs($admin, 'web')
-            ->from('/cms/promotions')
+            ->from('/cms/promotions?search=promo&status=active')
             ->delete('/cms/promotions/bulk-destroy', ['ids' => [$first->id, $second->id]])
-            ->assertRedirect('/cms/promotions')
+            ->assertRedirect('/cms/promotions?search=promo&status=active')
             ->assertSessionHas('success', 'common.bulk_deleted');
 
         $this->assertSoftDeleted($first);

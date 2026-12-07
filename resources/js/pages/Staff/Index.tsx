@@ -21,6 +21,7 @@ import { toolbarInputClass } from '@/components/data-table/styles';
 import { useCan } from '@/hooks/useCan';
 import { useTranslation } from '@/hooks/useTranslation';
 import { visitBulkDelete } from '@/lib/bulk-delete';
+import { formatDate } from '@/lib/utils';
 
 type StaffRow = StaffDetailMember;
 
@@ -38,16 +39,20 @@ type StaffIndexProps = {
 };
 
 function visitIndex(filters: Filters) {
-    router.get('/staff', {
-        search: filters.search || undefined,
-        status: filters.status || undefined,
-        sort: filters.sort,
-        direction: filters.direction,
-    }, {
-        preserveState: true,
-        preserveScroll: true,
-        replace: true,
-    });
+    router.get(
+        '/staff',
+        {
+            search: filters.search || undefined,
+            status: filters.status || undefined,
+            sort: filters.sort,
+            direction: filters.direction,
+        },
+        {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+        },
+    );
 }
 
 export default function StaffIndex({ staff, roles = [], filters }: StaffIndexProps) {
@@ -88,13 +93,19 @@ export default function StaffIndex({ staff, roles = [], filters }: StaffIndexPro
                         setViewingStaff(row);
                         setDetailOpen(true);
                     }}
-                    onCreate={can('staff.create') ? () => {
-                        setEditingStaff(null);
-                        setFormOpen(true);
-                    } : undefined}
+                    onCreate={
+                        can('staff.create')
+                            ? () => {
+                                  setEditingStaff(null);
+                                  setFormOpen(true);
+                              }
+                            : undefined
+                    }
                     createLabel={t('staff.create')}
                     pagination={staff}
-                    onBulkDelete={canDelete ? (ids) => visitBulkDelete('/staff/bulk-destroy', ids.map(Number)) : undefined}
+                    onBulkDelete={
+                        canDelete ? (ids) => visitBulkDelete('/staff/bulk-destroy', ids.map(Number)) : undefined
+                    }
                     bulkDeleteTitle={t('staff.bulk_delete_title')}
                     isRowSelectable={(row) => row.id !== auth.user?.id}
                     actions={(row) => (
@@ -216,9 +227,9 @@ export default function StaffIndex({ staff, roles = [], filters }: StaffIndexPro
                             mobile: 'meta',
                             cell: (row) => (
                                 <span className="flex flex-wrap gap-1">
-                                    {row.roles.length === 0 ? '—' : row.roles.map((role) => (
-                                        <StaffRoleChip key={role.id} name={role.name} />
-                                    ))}
+                                    {row.roles.length === 0
+                                        ? '—'
+                                        : row.roles.map((role) => <StaffRoleChip key={role.id} name={role.name} />)}
                                 </span>
                             ),
                         },
@@ -226,7 +237,6 @@ export default function StaffIndex({ staff, roles = [], filters }: StaffIndexPro
                             id: 'status',
                             header: t('common.status'),
                             mobile: 'badge',
-                            sortable: true,
                             cell: (row) => <StatusBadge status={row.status} />,
                         },
                         {
@@ -234,7 +244,11 @@ export default function StaffIndex({ staff, roles = [], filters }: StaffIndexPro
                             header: t('customers.joined'),
                             className: 'text-muted-foreground',
                             sortable: true,
-                            cell: (row) => row.created_at,
+                            cell: (row) => (
+                                <span className=" text-[12px]">
+                                    {row.created_at ? formatDate(row.created_at) : '—'}
+                                </span>
+                            ),
                         },
                     ]}
                 />
@@ -244,7 +258,7 @@ export default function StaffIndex({ staff, roles = [], filters }: StaffIndexPro
                 onOpenChange={(open) => {
                     setDetailOpen(open);
 
-                    if (! open) {
+                    if (!open) {
                         setViewingStaff(null);
                     }
                 }}
@@ -261,18 +275,17 @@ export default function StaffIndex({ staff, roles = [], filters }: StaffIndexPro
                 onOpenChange={(open) => {
                     setFormOpen(open);
 
-                    if (! open) {
+                    if (!open) {
                         setEditingStaff(null);
                     }
                 }}
                 roles={roles}
                 staff={editingStaff}
-                existingUsernames={staff.data.map((member) => member.username)}
             />
             <ConfirmDialog
                 open={pendingIds.length === 1}
                 onOpenChange={(open) => {
-                    if (! open) {
+                    if (!open) {
                         setPendingIds([]);
                     }
                 }}

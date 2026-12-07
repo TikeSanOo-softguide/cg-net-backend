@@ -3,6 +3,8 @@
 namespace App\Http\Requests\Staff;
 
 use App\Enums\AdminStatus;
+use App\Support\AppPermissions;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -19,6 +21,8 @@ class StoreStaffRequest extends FormRequest
      */
     public function rules(): array
     {
+        $actorIsSuperAdmin = $this->user()?->hasRole(AppPermissions::SuperAdmin) ?? false;
+
         return [
             'username' => [
                 'required',
@@ -32,7 +36,16 @@ class StoreStaffRequest extends FormRequest
             'password_confirmation' => ['required', 'string'],
             'status' => ['required', Rule::enum(AdminStatus::class)],
             'role_ids' => ['required', 'array', 'min:1'],
-            'role_ids.*' => ['integer', Rule::exists('roles', 'id')->where('guard_name', 'web')],
+            'role_ids.*' => [
+                'integer',
+                Rule::exists('roles', 'id')->where(function (Builder $query) use ($actorIsSuperAdmin): void {
+                    $query->where('guard_name', 'web');
+
+                    if (! $actorIsSuperAdmin) {
+                        $query->where('name', '!=', AppPermissions::SuperAdmin);
+                    }
+                }),
+            ],
         ];
     }
 

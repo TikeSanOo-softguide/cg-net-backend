@@ -25,7 +25,9 @@ class ChangePlanRequestController extends Controller
             $serviceType = '';
         }
         $status = $request->has('status')
-            ? $request->string('status')->toString()
+            ? ($request->string('status')->toString() === 'all'
+                ? ''
+                : $request->string('status')->toString())
             : RequestStatus::UnderReview->value;
         $openRequestId = $request->integer('open_request');
 
