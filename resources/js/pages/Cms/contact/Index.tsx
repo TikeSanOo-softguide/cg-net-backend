@@ -27,6 +27,10 @@ export default function ContactsIndex({ items, filters }: Props) {
                 destroyBase="/cms/contacts"
                 items={items}
                 filters={filters}
+                deleteTitleKey="cms.contact.delete_title"
+                deleteDescriptionKey="cms.contact.delete_description"
+                bulkDeleteTitleKey="cms.contact.bulk_delete_title"
+                bulkDeleteDescriptionKey="cms.contact.bulk_delete_description"
                 onCreate={() => {
                     setEditingItem(null);
                     setFormOpen(true);
@@ -59,7 +63,7 @@ export default function ContactsIndex({ items, filters }: Props) {
                         header: t('cms.contact_point'),
                         mobile: 'title',
                         className: 'font-medium',
-                        cell: (row) => truncateText(row.contact_point, 60),
+                        cell: (row) => truncateText(row.contact_point, 30),
                     },
                 ]}
             />

@@ -22,6 +22,8 @@ type RegionDataTableProps<T extends { id: number }> = {
     searchLabelKey: string;
     deleteTitleKey: string;
     deleteDescriptionKey: string;
+    bulkDeleteTitleKey: string;
+    bulkDeleteDescriptionKey: string;
 
     /**
      * Query parameter used only by this table.
@@ -52,6 +54,8 @@ export function RegionDataTable<T extends { id: number }>({
     searchLabelKey,
     deleteTitleKey,
     deleteDescriptionKey,
+    bulkDeleteTitleKey,
+    bulkDeleteDescriptionKey,
     searchParam,
     items,
     filters,
@@ -136,6 +140,8 @@ export function RegionDataTable<T extends { id: number }>({
                             ? (ids) => visitBulkDelete(`${destroyBase}/bulk-destroy`, ids.map(Number))
                             : undefined
                     }
+                    bulkDeleteTitle={t(bulkDeleteTitleKey)}
+                    bulkDeleteDescription={t(bulkDeleteDescriptionKey)}
                     actions={(row) => (
                         <>
                             {can('regions.update') ? (
