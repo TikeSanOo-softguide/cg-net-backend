@@ -69,7 +69,7 @@ function RoleFormDialogBody({
 }) {
     const isEdit = role !== null;
     const selectablePermissions = new Set([
-        ...matrix.flatMap((group) => group.permissions.map((permission) => permission.name)),
+        ...matrix.flatMap((group) => [group.menuPermission, ...group.permissions.map((permission) => permission.name)]),
         'system.export',
     ]);
     const form = useForm<RoleFormValues>(

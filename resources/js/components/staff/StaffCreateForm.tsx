@@ -1,6 +1,6 @@
 import { FormEvent, useState } from 'react';
 import type { InertiaFormProps } from '@inertiajs/react';
-import { LockIcon, AtSignIcon, ShieldIcon } from 'lucide-react';
+import { AtSignIcon, EyeIcon, EyeOffIcon, LockIcon, ShieldIcon } from 'lucide-react';
 
 import { FormActionBar } from '@/components/FormActionBar';
 import { MultiSelect } from '@/components/MultiSelect';
@@ -10,8 +10,9 @@ import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/hooks/useTranslation';
 import { formControlStateClass } from '@/lib/form-control';
-import { staffCreateSuccessMessage, validateStaffCreate, validateStaffCreateField, validateStaffUsernameUnique } from '@/lib/staff-create-validation';
+import { validateStaff, validateStaffField } from '@/lib/staff-validation';
 import { staffRoleCard } from '@/lib/staff-roles';
+import { cn } from '@/lib/utils';
 
 const autocompleteOff = {
     autoComplete: 'off',
@@ -36,8 +37,7 @@ const untouched: TouchedFields = {
 type StaffCreateFormProps = {
     form: InertiaFormProps<StaffFormValues>;
     roles: StaffRoleOption[];
-    existingUsernames: string[];
-    currentUsername?: string;
+    passwordRequired?: boolean;
     onSubmit: (event: FormEvent) => void;
     onCancel?: () => void;
     mode?: 'create' | 'edit';
@@ -46,8 +46,7 @@ type StaffCreateFormProps = {
 export function StaffCreateForm({
     form,
     roles,
-    existingUsernames,
-    currentUsername,
+    passwordRequired = true,
     onSubmit,
     onCancel,
     mode = 'create',
@@ -55,6 +54,8 @@ export function StaffCreateForm({
     const { t } = useTranslation();
     const [touched, setTouched] = useState<TouchedFields>(untouched);
     const [submitted, setSubmitted] = useState(false);
+    const [showPassword, setShowPassword] = useState(false);
+    const [showPasswordConfirmation, setShowPasswordConfirmation] = useState(false);
 
     const markTouched = (field: keyof StaffFormValues) => {
         setTouched((current) => ({ ...current, [field]: true }));
@@ -79,38 +80,29 @@ export function StaffCreateForm({
         if (field === 'password' && touched.password_confirmation) {
             form.clearErrors('password_confirmation');
         }
-    };
+    }
 
-    const fieldState = (field: keyof StaffFormValues): 'idle' | 'error' | 'success' => {
-        if (! touched[field] && ! submitted) {
+    const fieldState = (field: keyof StaffFormValues): 'idle' | 'error' => {
+        if (!touched[field] && !submitted) {
             return 'idle';
         }
 
         const serverError = form.errors[field];
-        const clientError = validateStaffCreateField(field, form.data, t);
-        const uniqueError = field === 'username'
-            ? validateStaffUsernameUnique(form.data.username, existingUsernames, currentUsername, t)
-            : undefined;
+        const clientError = validateStaffField(field, form.data, t, { passwordRequired });
 
-        if (serverError || clientError || uniqueError) {
+        if (serverError || clientError) {
             return 'error';
         }
 
-        return 'success';
+        return 'idle';
     };
 
     const fieldError = (field: keyof StaffFormValues): string | undefined => {
-        if (! touched[field] && ! submitted) {
+        if (!touched[field] && !submitted) {
             return undefined;
         }
 
-        return form.errors[field]
-            || (field === 'username' ? validateStaffUsernameUnique(form.data.username, existingUsernames, currentUsername, t) : undefined)
-            || validateStaffCreateField(field, form.data, t);
-    };
-
-    const fieldSuccess = (field: keyof StaffFormValues): string | undefined => {
-        return fieldState(field) === 'success' ? staffCreateSuccessMessage(field, t) : undefined;
+        return form.errors[field] || validateStaffField(field, form.data, t, { passwordRequired });
     };
 
     const submit = (event: FormEvent) => {
@@ -124,12 +116,7 @@ export function StaffCreateForm({
             role_ids: true,
         });
 
-        const errors = validateStaffCreate(form.data, t);
-        const usernameError = validateStaffUsernameUnique(form.data.username, existingUsernames, currentUsername, t);
-
-        if (usernameError) {
-            errors.username = usernameError;
-        }
+        const errors = validateStaff(form.data, t, { passwordRequired });
 
         if (Object.keys(errors).length > 0) {
             form.setError(errors);
@@ -147,7 +134,6 @@ export function StaffCreateForm({
                 label={t('staff.username')}
                 htmlFor="staff-create-username"
                 error={fieldError('username')}
-                success={fieldSuccess('username')}
                 icon={AtSignIcon}
                 required
             >
@@ -167,13 +153,7 @@ export function StaffCreateForm({
                     {...autocompleteOff}
                 />
             </FormField>
-            <FormField
-                label={t('staff.roles')}
-                htmlFor="staff-create-role-ids"
-                error={fieldError('role_ids')}
-                success={fieldSuccess('role_ids')}
-                required
-            >
+            <FormField label={t('staff.roles')} htmlFor="staff-create-role-ids" error={fieldError('role_ids')} required>
                 <MultiSelect
                     id="staff-create-role-ids"
                     icon={ShieldIcon}
@@ -192,49 +172,70 @@ export function StaffCreateForm({
                 label={t('staff.password')}
                 htmlFor="staff-create-password"
                 error={fieldError('password')}
-                success={fieldSuccess('password')}
                 icon={LockIcon}
-                required
+                required={passwordRequired}
             >
-                <Input
-                    id="staff-create-password"
-                    name="staff_create_password"
-                    type="password"
-                    value={form.data.password}
-                    required
-                    aria-invalid={fieldState('password') === 'error'}
-                    className={formControlStateClass(fieldState('password'))}
-                    onBlur={() => markTouched('password')}
-                    onChange={(event) => setField('password', event.target.value)}
-                    {...autocompleteOff}
-                />
+                <div className="relative">
+                    <Input
+                        id="staff-create-password"
+                        name="staff_create_password"
+                        type={showPassword ? 'text' : 'password'}
+                        value={form.data.password}
+                        required={passwordRequired}
+                        placeholder={passwordRequired ? undefined : t('staff.password_optional')}
+                        aria-invalid={fieldState('password') === 'error'}
+                        className={`${formControlStateClass(fieldState('password'))} pe-10`}
+                        onBlur={() => markTouched('password')}
+                        onChange={(event) => setField('password', event.target.value)}
+                        {...autocompleteOff}
+                    />
+                    <button
+                        type="button"
+                        className="absolute inset-y-0 end-1 my-auto inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        onClick={() => setShowPassword((visible) => !visible)}
+                        aria-label={showPassword ? t('auth.hide_password') : t('auth.show_password')}
+                        aria-pressed={showPassword}
+                    >
+                        {showPassword ? <EyeOffIcon className="size-4" /> : <EyeIcon className="size-4" />}
+                    </button>
+                </div>
             </FormField>
             <FormField
                 label={t('staff.password_confirmation')}
                 htmlFor="staff-create-password-confirmation"
                 error={fieldError('password_confirmation')}
-                success={fieldSuccess('password_confirmation')}
                 icon={LockIcon}
-                required
+                required={passwordRequired || form.data.password !== ''}
             >
-                <Input
-                    id="staff-create-password-confirmation"
-                    name="staff_create_password_confirmation"
-                    type="password"
-                    value={form.data.password_confirmation}
-                    required
-                    aria-invalid={fieldState('password_confirmation') === 'error'}
-                    className={formControlStateClass(fieldState('password_confirmation'))}
-                    onBlur={() => markTouched('password_confirmation')}
-                    onChange={(event) => setField('password_confirmation', event.target.value)}
-                    {...autocompleteOff}
-                />
+                <div className="relative">
+                    <Input
+                        id="staff-create-password-confirmation"
+                        name="staff_create_password_confirmation"
+                        type={showPasswordConfirmation ? 'text' : 'password'}
+                        value={form.data.password_confirmation}
+                        required={passwordRequired || form.data.password !== ''}
+                        placeholder={passwordRequired ? undefined : t('staff.password_optional')}
+                        aria-invalid={fieldState('password_confirmation') === 'error'}
+                        className={`${formControlStateClass(fieldState('password_confirmation'))} pe-10`}
+                        onBlur={() => markTouched('password_confirmation')}
+                        onChange={(event) => setField('password_confirmation', event.target.value)}
+                        {...autocompleteOff}
+                    />
+                    <button
+                        type="button"
+                        className="absolute inset-y-0 end-1 my-auto inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        onClick={() => setShowPasswordConfirmation((visible) => !visible)}
+                        aria-label={showPasswordConfirmation ? t('auth.hide_password') : t('auth.show_password')}
+                        aria-pressed={showPasswordConfirmation}
+                    >
+                        {showPasswordConfirmation ? <EyeOffIcon className="size-4" /> : <EyeIcon className="size-4" />}
+                    </button>
+                </div>
             </FormField>
             <FormField
                 label={t('common.status')}
                 htmlFor="staff-create-status"
                 error={fieldError('status')}
-                success={fieldSuccess('status')}
                 required
                 className="sm:col-span-2"
             >
@@ -246,9 +247,15 @@ export function StaffCreateForm({
                         markTouched('status');
                     }}
                 />
-                {form.data.status === 'inactive' ? (
-                    <p className="mt-1.5 text-[12px] font-medium leading-4 text-danger">{t('staff.inactive_login_hint')}</p>
-                ) : null}
+                <p
+                    className={cn(
+                        'mt-1.5 h-4 text-[12px] font-medium leading-4 text-danger',
+                        form.data.status !== 'inactive' && 'invisible',
+                    )}
+                    aria-live="polite"
+                >
+                    {form.data.status === 'inactive' ? t('staff.inactive_login_hint') : '\u00a0'}
+                </p>
             </FormField>
         </>
     );

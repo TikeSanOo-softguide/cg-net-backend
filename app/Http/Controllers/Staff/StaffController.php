@@ -50,7 +50,7 @@ class StaffController extends Controller
 
         return Inertia::render('Staff/Index', [
             'staff' => $staff,
-            'roles' => $this->roleOptions(),
+            'roles' => $this->roleOptions($request->user()?->hasRole(AppPermissions::SuperAdmin) ?? false),
             'filters' => [
                 'search' => $search,
                 'status' => $status,
@@ -79,13 +79,13 @@ class StaffController extends Controller
         return redirect()->route('staff.index')->with('success', 'staff.created');
     }
 
-    public function show(Admin $admin): Response
+    public function show(Request $request, Admin $admin): Response
     {
         $admin->load('roles:id,name');
 
         return Inertia::render('Staff/Show', [
             'staffMember' => $this->payload($admin),
-            'roles' => $this->roleOptions(),
+            'roles' => $this->roleOptions($request->user()?->hasRole(AppPermissions::SuperAdmin) ?? false),
         ]);
     }
 
@@ -195,10 +195,11 @@ class StaffController extends Controller
     /**
      * @return list<array{id: int, name: string}>
      */
-    private function roleOptions(): array
+    private function roleOptions(bool $includeSuperAdmin): array
     {
         return Role::query()
             ->where('guard_name', 'web')
+            ->when(! $includeSuperAdmin, fn ($query) => $query->where('name', '!=', AppPermissions::SuperAdmin))
             ->orderBy('name')
             ->get(['id', 'name'])
             ->map(fn (Role $role) => [

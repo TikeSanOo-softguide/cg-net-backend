@@ -208,7 +208,7 @@ class NotificationTemplateTest extends TestCase
                 'description_my' => '{account_number} အကောင့်ကို {endtime} မတိုင်မီ ပေးချေပါ။',
                 'description_zh' => '请在 {endtime} 前支付账户 {account_number}。',
             ])
-            ->assertRedirect();
+            ->assertForbidden();
 
         $updateRole = Role::findOrCreate('Notification Template Updater', 'web');
         $updateRole->syncPermissions([$updatePermission]);

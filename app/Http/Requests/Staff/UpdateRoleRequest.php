@@ -44,6 +44,7 @@ class UpdateRoleRequest extends FormRequest
             'name.required' => __('staff.validation.name_required'),
             'name.min' => __('staff.validation.name_min'),
             'name.max' => __('staff.validation.name_max'),
+            'name.unique' => __('staff.validation.role_name_taken'),
             'permissions.required' => __('staff.validation.permissions_required'),
             'permissions.min' => __('staff.validation.permissions_required'),
         ];

@@ -4,33 +4,15 @@ type Translate = (key: string) => string;
 
 const usernamePattern = /^[A-Za-z][A-Za-z0-9]*(?:[ ._ -][A-Za-z0-9]+)*$/;
 
-export function validateStaffUsernameUnique(
-    username: string,
-    existingUsernames: string[],
-    currentUsername: string | undefined,
-    t: Translate,
-): string | undefined {
-    const normalizedUsername = username.trim().toLocaleLowerCase();
-    const normalizedCurrentUsername = currentUsername?.trim().toLocaleLowerCase();
+type StaffValidationOptions = {
+    passwordRequired?: boolean;
+};
 
-    if (
-        normalizedUsername !== '' &&
-        existingUsernames.some((existingUsername) => {
-            const normalizedExistingUsername = existingUsername.trim().toLocaleLowerCase();
-
-            return normalizedExistingUsername === normalizedUsername && normalizedExistingUsername !== normalizedCurrentUsername;
-        })
-    ) {
-        return t('staff.validation.username_taken');
-    }
-
-    return undefined;
-}
-
-export function validateStaffCreateField(
+export function validateStaffField(
     field: keyof StaffFormValues,
     data: StaffFormValues,
     t: Translate,
+    { passwordRequired = true }: StaffValidationOptions = {},
 ): string | undefined {
     const username = data.username.trim();
 
@@ -44,7 +26,11 @@ export function validateStaffCreateField(
                 return t('staff.validation.username_min');
             }
 
-            if (username.length > 50 || ! usernamePattern.test(username)) {
+            if (username.length > 30) {
+                return t('staff.validation.name_max');
+            }
+
+            if (!usernamePattern.test(username)) {
                 return t('staff.validation.username_invalid');
             }
 
@@ -57,7 +43,7 @@ export function validateStaffCreateField(
             return undefined;
         case 'password':
             if (data.password === '') {
-                return t('staff.validation.password_required');
+                return passwordRequired ? t('staff.validation.password_required') : undefined;
             }
 
             if (data.password.length < 8) {
@@ -67,7 +53,9 @@ export function validateStaffCreateField(
             return undefined;
         case 'password_confirmation':
             if (data.password_confirmation === '') {
-                return t('staff.validation.password_confirmation_required');
+                return passwordRequired || data.password !== ''
+                    ? t('staff.validation.password_confirmation_required')
+                    : undefined;
             }
 
             if (data.password_confirmation !== data.password) {
@@ -86,11 +74,15 @@ export function validateStaffCreateField(
     }
 }
 
-export function validateStaffCreate(data: StaffFormValues, t: Translate): Partial<Record<keyof StaffFormValues, string>> {
+export function validateStaff(
+    data: StaffFormValues,
+    t: Translate,
+    options: StaffValidationOptions = {},
+): Partial<Record<keyof StaffFormValues, string>> {
     const errors: Partial<Record<keyof StaffFormValues, string>> = {};
 
     (Object.keys(data) as (keyof StaffFormValues)[]).forEach((field) => {
-        const message = validateStaffCreateField(field, data, t);
+        const message = validateStaffField(field, data, t, options);
 
         if (message) {
             errors[field] = message;
@@ -98,21 +90,4 @@ export function validateStaffCreate(data: StaffFormValues, t: Translate): Partia
     });
 
     return errors;
-}
-
-export function staffCreateSuccessMessage(field: keyof StaffFormValues, t: Translate): string {
-    switch (field) {
-        case 'username':
-            return t('staff.validation.username_ok');
-        case 'status':
-            return t('staff.validation.status_ok');
-        case 'password':
-            return t('staff.validation.password_ok');
-        case 'password_confirmation':
-            return t('staff.validation.password_confirmation_ok');
-        case 'role_ids':
-            return t('staff.validation.roles_ok');
-        default:
-            return '';
-    }
 }

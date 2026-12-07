@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import type { LucideIcon } from 'lucide-react';
 import {
     ArrowDownIcon,
@@ -30,7 +30,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { TableCheckbox } from '@/components/ui/table-checkbox';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { markDataTableVisitInitiator, useDataTableVisitLoading } from '@/hooks/useDataTableVisitLoading';
+import { useCan } from '@/hooks/useCan';
 import { useTranslation } from '@/hooks/useTranslation';
+import { viewPermissionForHref } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 
 export type DataTableColumn<T> = {
@@ -136,6 +138,13 @@ export function DataTable<T>({
     showSearch = true,
 }: DataTableProps<T>) {
     const { t } = useTranslation();
+    const can = useCan();
+    const pageUrl = usePage().url.split('?')[0];
+    const viewPermission = viewPermissionForHref(pageUrl);
+    const canViewAction = !viewPermission || can(viewPermission);
+    const actionModule = viewPermission?.replace(/\.view$/, '');
+    const canUseRowActions =
+        !actionModule || can(`${actionModule}.view`) || can(`${actionModule}.update`) || can(`${actionModule}.delete`);
     const tableId = useId();
     const visitLoading = useDataTableVisitLoading(tableId);
     const [query, setQuery] = useState('');
@@ -237,7 +246,7 @@ export function DataTable<T>({
     const selectedOnPage = selectableIds.filter((id) => selectedIds.includes(id));
     const allSelected = selectableIds.length > 0 && selectedOnPage.length === selectableIds.length;
     const someSelected = selectedOnPage.length > 0 && !allSelected;
-    const showActions = Boolean(actions) || Boolean(href) || Boolean(onView);
+    const showActions = (Boolean(actions) && canUseRowActions) || ((Boolean(href) || Boolean(onView)) && canViewAction);
     const columnCount = columns.length + Number(canSelect) + Number(numbered) + Number(showActions);
     const hasSelection = selectedIds.length > 0;
     const showDelete = hasSelection && Boolean(bulkActions || onBulkDelete);
@@ -245,7 +254,7 @@ export function DataTable<T>({
 
     const renderActions = (row: T) => {
         const to = href?.(row);
-        const canView = Boolean(onView) || Boolean(to);
+        const canView = (Boolean(onView) || Boolean(to)) && canViewAction;
 
         if (!canView && !actions) {
             return null;
