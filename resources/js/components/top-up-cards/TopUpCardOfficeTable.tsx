@@ -41,7 +41,13 @@ function socialLink(href: string | null, label: string, Icon: typeof SendIcon) {
         return null;
     }
 
-    const isSafeLink = /^(https?:\/\/|tg:\/\/|viber:\/\/|weixin:\/\/)/i.test(href);
+    let isSafeLink = false;
+    try {
+        const protocol = new URL(href).protocol;
+        isSafeLink = ['http:', 'https:', 'viber:', 'weixin:'].includes(protocol);
+    } catch {
+        isSafeLink = false;
+    }
     const content = (
         <>
             <Icon className="size-3.5" aria-hidden="true" />

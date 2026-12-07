@@ -1677,7 +1677,9 @@
                 "release_notes_my_required": "မြန်မာ ဗားရှင်းမှတ်စု ထည့်ပါ။",
                 "release_notes_zh_required": "တရုတ် ဗားရှင်းမှတ်စု ထည့်ပါ။",
                 "status_required": "အခြေအနေ ရွေးပါ။",
-                "version_required": "ဗားရှင်း ထည့်ပါ။"
+                "version_invalid": "မှန်ကန်သော ဗားရှင်းကို ထည့်ပါ (ဥပမာ၊ 1.0.0)။",
+                "version_required": "ဗားရှင်း ထည့်ပါ။",
+                "minimum_exceeds_version": "အနည်းဆုံး ဗားရှင်းသည် အက်ပ်ဗားရှင်းထက် ကြီး၍မရပါ။"
             },
             "version": "ဗားရှင်း"
         },
@@ -2101,19 +2103,19 @@
             "amount_points": ":amount ပွိုင့်",
             "browse_csv": "CSV ရွေးရန်",
             "check": "CSV စစ်ဆေးရန်",
-            "checked": "CSV မှန်ကန်ပါသည်။ အတန်း :count ခု စစ်ဆေးပြီးပါပြီ။",
+            "checked": "CSV မှန်ကန်ပါသည်။ လိုင်း :count ခု စစ်ဆေးပြီးပါပြီ။",
             "checking": "စစ်ဆေးနေသည်…",
             "csv_file": "CSV ဖိုင် (30 MB အထိ)",
             "csv_only": "CSV ဖိုင်များသာ",
             "csv_import_title": "CSV မှ ကတ်များ တင်သွင်းရန်",
             "description": "SerialNumber, PIN_Code, PointValue နှင့် GenerateDate ကော်လံများပါသော CSV ကို တင်သွင်းပါ။ တင်သွင်းမှုကို နောက်ကွယ်တွင် လုပ်ဆောင်မည်။",
-            "drag_drop_csv": "CSV ဖိုင်ကို ဆွဲယူ၍ ချထားပါ",
+            "drag_drop_csv": "CSV ဖိုင်ကို ဤနေရာတွင် ဆွဲထည့်ပါ",
             "drop_csv_here": "CSV ဖိုင်ကို ဤနေရာတွင် ချထားပါ",
             "import": "တင်သွင်းမည်။",
             "importing": "တင်သွင်းနေသည်…",
             "importing_csv": "CSV တင်သွင်းနေသည်…",
             "label": "CSV တင်သွင်းရန်",
-            "preview_limit": "အတန်း :total ခုအနက် :shown ခုကို ပြသထားသည်။"
+            "preview_limit": "လိုင်း :total ခုအနက် :shown ခုကို ပြသထားသည်။"
         },
         "imported": "ငွေဖြည့်ကတ် :count ကတ် တင်သွင်းပြီး။",
         "increase": "အရေအတွက် တိုးရန်",

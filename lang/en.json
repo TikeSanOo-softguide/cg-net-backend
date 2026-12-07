@@ -1677,7 +1677,9 @@
                 "release_notes_my_required": "Please enter the Burmese release notes.",
                 "release_notes_zh_required": "Please enter the Chinese release notes.",
                 "status_required": "Please select a status.",
-                "version_required": "Please enter a version."
+                "version_invalid": "Please enter a valid version (for example, 1.0.0).",
+                "version_required": "Please enter a version.",
+                "minimum_exceeds_version": "Minimum version cannot be greater than the app version."
             },
             "version": "Version"
         },
