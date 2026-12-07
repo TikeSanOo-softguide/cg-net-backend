@@ -142,6 +142,9 @@ export function DataTable<T>({
     const pageUrl = usePage().url.split('?')[0];
     const viewPermission = viewPermissionForHref(pageUrl);
     const canViewAction = !viewPermission || can(viewPermission);
+    const actionModule = viewPermission?.replace(/\.view$/, '');
+    const canUseRowActions =
+        !actionModule || can(`${actionModule}.view`) || can(`${actionModule}.update`) || can(`${actionModule}.delete`);
     const tableId = useId();
     const visitLoading = useDataTableVisitLoading(tableId);
     const [query, setQuery] = useState('');
@@ -243,7 +246,7 @@ export function DataTable<T>({
     const selectedOnPage = selectableIds.filter((id) => selectedIds.includes(id));
     const allSelected = selectableIds.length > 0 && selectedOnPage.length === selectableIds.length;
     const someSelected = selectedOnPage.length > 0 && !allSelected;
-    const showActions = Boolean(actions) || ((Boolean(href) || Boolean(onView)) && canViewAction);
+    const showActions = (Boolean(actions) && canUseRowActions) || ((Boolean(href) || Boolean(onView)) && canViewAction);
     const columnCount = columns.length + Number(canSelect) + Number(numbered) + Number(showActions);
     const hasSelection = selectedIds.length > 0;
     const showDelete = hasSelection && Boolean(bulkActions || onBulkDelete);
