@@ -40,11 +40,18 @@ type TopUpCardHistoryProps = {
     loading?: boolean;
     onSearchChange: (value: string) => void;
     onFilter: (next: CardHistoryFilters) => void;
+    onExportStatusChange: (status: CardHistoryExportStatus | null) => void;
 };
 
 type CardHistoryExportJob = {
     id: string;
     status: 'queued' | 'processing' | 'completed' | 'failed';
+    processed: number;
+    total: number | null;
+};
+
+export type CardHistoryExportStatus = {
+    processing: boolean;
     processed: number;
     total: number | null;
 };
@@ -79,6 +86,7 @@ export function TopUpCardHistoryTable({
     loading = false,
     onSearchChange,
     onFilter,
+    onExportStatusChange,
 }: TopUpCardHistoryProps) {
     const { t } = useTranslation();
     const can = useCan();
@@ -235,6 +243,20 @@ export function TopUpCardHistoryTable({
 
     const exportInProgress = exportStarting || exportJob?.status === 'queued' || exportJob?.status === 'processing';
 
+    useEffect(() => {
+        onExportStatusChange(
+            exportInProgress
+                ? {
+                      processing: exportJob?.status === 'processing',
+                      processed: exportJob?.processed ?? 0,
+                      total: exportJob?.total ?? null,
+                  }
+                : null,
+        );
+    }, [exportInProgress, exportJob?.processed, exportJob?.status, exportJob?.total, onExportStatusChange]);
+
+    useEffect(() => () => onExportStatusChange(null), [onExportStatusChange]);
+
     const batchOptions = React.useMemo(
         () => [
             {
@@ -273,15 +295,6 @@ export function TopUpCardHistoryTable({
 
     return (
         <>
-            {exportInProgress ? (
-                <p className="mb-2 text-sm text-muted-foreground" role="status" aria-live="polite">
-                    {exportJob?.status === 'processing' && exportJob.total !== null
-                        ? t('top_up_cards.history_export_progress')
-                              .replace(':processed', exportJob.processed.toLocaleString())
-                              .replace(':total', exportJob.total.toLocaleString())
-                        : t('top_up_cards.history_export_processing')}
-                </p>
-            ) : null}
             <DataTable
                 data={cards.data}
                 getRowId={(row) => String(row.id)}
