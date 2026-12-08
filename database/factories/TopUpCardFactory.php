@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Support\GeneratesTopUpCards;
 use App\Support\TopUpCardPin;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Facades\Crypt;
 use RuntimeException;
 
 /**
@@ -25,6 +26,7 @@ class TopUpCardFactory extends Factory
         return [
             'serial_no' => $serialNo,
             'pin' => TopUpCardPin::hash($pin),
+            'pin_encrypted' => Crypt::encryptString($pin),
             'amount' => (int) $amount,
             'generate_date' => now()->toDateString(),
             'activated_at' => now()->toDateString(),

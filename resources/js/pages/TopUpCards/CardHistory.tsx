@@ -13,6 +13,7 @@ import { TopUpCardHistoryTable } from '@/components/top-up-cards/TopUpCardHistor
 type Props = {
     cards: Paginated<TopUpCardRow>;
     generated: TopUpCardRow[];
+    canViewPins: boolean;
     amounts: number[];
     batches: {
         id: number;
@@ -58,7 +59,16 @@ function visitIndex(filters: CardHistoryFilters, onStart?: () => void, onFinish?
     );
 }
 
-export default function CardHistory({ cards, batches, generated = [], amounts, offices, stats, filters }: Props) {
+export default function CardHistory({
+    cards,
+    batches,
+    generated = [],
+    canViewPins,
+    amounts,
+    offices,
+    stats,
+    filters,
+}: Props) {
     const { t } = useTranslation();
     const [search, setSearch] = useState(filters.search);
     const [tableLoading, setTableLoading] = useState(false);
@@ -131,6 +141,7 @@ export default function CardHistory({ cards, batches, generated = [], amounts, o
                 <div className="print:hidden">
                     <TopUpCardHistoryTable
                         cards={cards}
+                        canViewPins={canViewPins}
                         amounts={amounts}
                         batches={batches}
                         offices={offices}
