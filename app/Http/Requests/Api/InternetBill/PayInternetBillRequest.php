@@ -18,6 +18,7 @@ class PayInternetBillRequest extends FormRequest
             'service_type' => ['required', 'string', 'in:FTTH,CG'],
             'idempotency_key' => ['required', 'string', 'min:8', 'max:93', 'not_regex:/^refund:/i'],
             'password' => ['required', 'string', 'regex:/^\d{6}$/'],
+            'product_id' => ['nullable', 'string', 'max:64'],
             'remark' => ['nullable', 'string', 'max:100'],
         ];
     }

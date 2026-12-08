@@ -108,6 +108,7 @@ Route::middleware(['auth:sanctum', 'throttle:60,1'])->group(function () {
             'packageCredentials',
         ])->whereNumber('customerPackageId');
         Route::get('/transactions', TransactionHistoryController::class);
+        Route::get('/transactions/summary', [TransactionHistoryController::class, 'summary']);
         Route::get('/transactions/{transaction}', [TransactionHistoryController::class, 'show'])->whereNumber(
             'transaction',
         );

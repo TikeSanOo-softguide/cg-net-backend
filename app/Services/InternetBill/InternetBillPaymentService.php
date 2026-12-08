@@ -26,6 +26,7 @@ use App\Services\BroarbandAccount\BroadbandAccountService;
 use App\Services\CgApiTokenException;
 use App\Services\CgNetApiClient;
 use App\Services\Ledger\LedgerPoster;
+use App\Services\Package\CgNetProductCatalog;
 use App\Services\Order\OrderNumberGenerator;
 use App\Support\ApiMessage;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -56,6 +57,7 @@ class InternetBillPaymentService
         protected OrderNumberGenerator $orderNumbers,
         protected BroadbandAccountService $broadbandAccounts,
         protected AdminNotificationDelivery $adminNotificationDelivery,
+        protected CgNetProductCatalog $catalog,
     ) {}
 
     /**
@@ -72,6 +74,7 @@ class InternetBillPaymentService
         ?string $remark = null,
         ?string $ipAddress = null,
         ?string $userAgent = null,
+        ?string $productId = null,
     ): array {
         $wallet = $user->wallet;
 
@@ -112,14 +115,14 @@ class InternetBillPaymentService
             return $this->accountMissing();
         }
 
-        $productId = $accountInfo['productID'] ?? null;
-        $productPrice = $accountInfo['productPrice'] ?? null;
-        $product = $this->normalizeProductDetails($productId, $productPrice);
+        $resolved = $this->payableProduct($serviceType, $accountInfo, $productId);
 
-        if ($product === null) {
-            return $this->coded(502, MessageCode::FtthBillingFailed);
+        if (isset($resolved['error'])) {
+            return $resolved['error'];
         }
 
+        $product = $resolved['product'];
+        $snapshot = $resolved['snapshot'];
         $productId = $product['product_id'];
         $amount = $product['product_price'];
 
@@ -139,7 +142,7 @@ class InternetBillPaymentService
                 serviceType: $serviceType,
                 productId: $productId,
                 productPrice: $amount,
-                snapshot: $this->productSnapshot($accountInfo),
+                snapshot: $snapshot,
                 remark: $remark,
                 idempotencyKey: $idempotencyKey,
                 accountNumber: $accountNumber,
@@ -343,8 +346,7 @@ class InternetBillPaymentService
                 if (
                     $accountInfo === null ||
                     $currentProduct === null ||
-                    $currentProduct['product_id'] !== $payment->product_id ||
-                    $currentProduct['product_price'] !== (float) $payment->product_price
+                    ! $this->rechargeDetailsStillValid($accountInfo, $payment, $currentProduct)
                 ) {
                     $status = [
                         'outcome' => 'unknown',
@@ -434,6 +436,100 @@ class InternetBillPaymentService
         ];
 
         $this->markPaymentForReview($transaction, $accountNumber, $status);
+    }
+
+    /**
+     * @param  array<string, mixed>  $accountInfo
+     * @return array{
+     *     product: array{product_id: string, product_price: float},
+     *     snapshot: array<string, mixed>
+     * }|array{error: array{http_status: int, body: array<string, mixed>}}
+     */
+    protected function payableProduct(string $serviceType, array $accountInfo, ?string $requestedProductId): array
+    {
+        $current = $this->normalizeProductDetails(
+            $accountInfo['productID'] ?? null,
+            $accountInfo['productPrice'] ?? null,
+        );
+
+        if ($current === null) {
+            return ['error' => $this->coded(502, MessageCode::FtthBillingFailed)];
+        }
+
+        $requested = trim((string) $requestedProductId);
+
+        if ($requested === '' || $requested === $current['product_id']) {
+            return [
+                'product' => $current,
+                'snapshot' => $this->productSnapshot($accountInfo),
+            ];
+        }
+
+        $line = trim((string) ($accountInfo['productLine'] ?? $accountInfo['product_line'] ?? ''));
+        $speed = trim((string) ($accountInfo['productSpeed'] ?? ''));
+
+        try {
+            $catalogProduct = $this->catalog->findForServiceType($serviceType, $requested);
+        } catch (RuntimeException) {
+            return ['error' => $this->coded(502, MessageCode::FtthBillingFailed)];
+        }
+
+        if (
+            $catalogProduct === null
+            || $line === ''
+            || $speed === ''
+            || ! $this->catalog->isMatchingBillTerm($catalogProduct, $line, $speed)
+        ) {
+            return [
+                'error' => $this->coded(422, MessageCode::FtthProductUnavailable, [
+                    'errors' => [
+                        'product_id' => [MessageCode::FtthProductUnavailable->message()],
+                    ],
+                ]),
+            ];
+        }
+
+        $product = $this->normalizeProductDetails(
+            $catalogProduct['productID'],
+            $catalogProduct['productPrice'],
+        );
+
+        if ($product === null) {
+            return ['error' => $this->coded(502, MessageCode::FtthBillingFailed)];
+        }
+
+        return [
+            'product' => $product,
+            'snapshot' => $this->productSnapshot($catalogProduct),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $accountInfo
+     * @param  array{product_id: string, product_price: float}  $currentProduct
+     */
+    protected function rechargeDetailsStillValid(
+        array $accountInfo,
+        BillPayment $payment,
+        array $currentProduct,
+    ): bool {
+        if (
+            $currentProduct['product_id'] === $payment->product_id
+            && $currentProduct['product_price'] === (float) $payment->product_price
+        ) {
+            return true;
+        }
+
+        $snapshot = is_array($payment->snapshot) ? $payment->snapshot : [];
+        $accountLine = trim((string) ($accountInfo['productLine'] ?? $accountInfo['product_line'] ?? ''));
+        $accountSpeed = trim((string) ($accountInfo['productSpeed'] ?? ''));
+        $paidLine = trim((string) ($snapshot['product_line'] ?? ''));
+        $paidSpeed = trim((string) ($snapshot['product_speed'] ?? ''));
+
+        return $accountLine !== ''
+            && $accountSpeed !== ''
+            && $accountLine === $paidLine
+            && $accountSpeed === $paidSpeed;
     }
 
     /**

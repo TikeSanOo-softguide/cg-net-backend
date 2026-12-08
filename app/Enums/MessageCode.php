@@ -112,6 +112,7 @@ enum MessageCode: string
     case FtthCannotReplay = 'MSG-FTTH-013';
     case FtthAccountChecked = 'MSG-FTTH-014';
     case FtthManualReview = 'MSG-FTTH-015';
+    case FtthProductUnavailable = 'MSG-FTTH-016';
 
     case ChatStaleOption = 'MSG-CHAT-001';
     case ChatInvalidStart = 'MSG-CHAT-002';
@@ -272,6 +273,7 @@ enum MessageCode: string
             self::FtthCannotReplay => 'This payment request cannot be replayed.',
             self::FtthAccountChecked => 'Account checked.',
             self::FtthManualReview => 'Internet bill payment requires manual review. The wallet debit remains on hold.',
+            self::FtthProductUnavailable => 'That billing period is not available for this line and speed.',
             self::ChatStaleOption => 'This option is no longer available. The current conversation has been refreshed.',
             self::ChatInvalidStart => 'The chat flow start step is not configured correctly.',
             self::ChatNoActive => 'No active conversation. Please start a new conversation.',

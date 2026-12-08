@@ -21,6 +21,7 @@ use App\Services\BroarbandAccount\AccountInfoService;
 use App\Services\CgNetApiClient;
 use App\Services\InternetBill\InternetBillPaymentService;
 use App\Services\Ledger\TransactionIdGenerator;
+use App\Services\Package\CgNetProductCatalog;
 use App\Services\Order\OrderNumberGenerator;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -628,6 +629,98 @@ class InternetBillPaymentTest extends TestCase
         );
     }
 
+    public function test_user_can_pay_a_matching_line_and_speed_term_product(): void
+    {
+        Http::fake();
+
+        $catalog = Mockery::mock(CgNetProductCatalog::class);
+        $catalog
+            ->shouldReceive('findForServiceType')
+            ->once()
+            ->with('FTTH', 'ftth-product-3')
+            ->andReturn([
+                'productID' => 'ftth-product-3',
+                'productName' => 'FTTH 100M 3 months',
+                'productPrice' => 2700.0,
+                'monthCycle' => 3,
+                'monthCycleUnit' => '月',
+                'productLine' => 'FTTH',
+                'productSpeed' => '100M',
+            ]);
+        $catalog
+            ->shouldReceive('isMatchingBillTerm')
+            ->once()
+            ->andReturn(true);
+        $this->app->instance(CgNetProductCatalog::class, $catalog);
+
+        [$user, $wallet] = $this->makePayer(balance: 4000);
+
+        $this->withToken($user->createToken('test')->plainTextToken, 'Bearer')
+            ->postJson('/api/internet-bills/pay', [
+                'broadband_account_number' => $user->broadband_account_number,
+                'service_type' => 'FTTH',
+                'idempotency_key' => 'ftth-pay-term-3',
+                'password' => '123456',
+                'product_id' => 'ftth-product-3',
+            ])
+            ->assertSuccessful();
+
+        $wallet->refresh();
+        $this->assertEquals(1300, $wallet->balance);
+
+        $billPayment = BillPayment::query()
+            ->where('broadband_account_number', $user->broadband_account_number)
+            ->latest('id')
+            ->firstOrFail();
+
+        $this->assertSame('ftth-product-3', $billPayment->product_id);
+        $this->assertSame('2700.00', $billPayment->product_price);
+        $this->assertSame('FTTH 100M 3 months', $billPayment->snapshot['product_name']);
+        $this->assertSame(3, $billPayment->snapshot['month_cycle']);
+    }
+
+    public function test_pay_rejects_a_product_that_does_not_match_the_account_line_and_speed(): void
+    {
+        Http::fake();
+
+        $catalog = Mockery::mock(CgNetProductCatalog::class);
+        $catalog
+            ->shouldReceive('findForServiceType')
+            ->once()
+            ->with('FTTH', 'other-line-3')
+            ->andReturn([
+                'productID' => 'other-line-3',
+                'productName' => 'Other 50M 3 months',
+                'productPrice' => 900.0,
+                'monthCycle' => 3,
+                'monthCycleUnit' => '月',
+                'productLine' => 'Other',
+                'productSpeed' => '50M',
+            ]);
+        $catalog
+            ->shouldReceive('isMatchingBillTerm')
+            ->once()
+            ->andReturn(false);
+        $this->app->instance(CgNetProductCatalog::class, $catalog);
+
+        [$user, $wallet] = $this->makePayer(balance: 4000);
+
+        $this->withToken($user->createToken('test')->plainTextToken, 'Bearer')
+            ->postJson('/api/internet-bills/pay', [
+                'broadband_account_number' => $user->broadband_account_number,
+                'service_type' => 'FTTH',
+                'idempotency_key' => 'ftth-pay-wrong-term',
+                'password' => '123456',
+                'product_id' => 'other-line-3',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonPath('code', 'MSG-FTTH-016');
+
+        $wallet->refresh();
+        $this->assertEquals(4000, $wallet->balance);
+        $this->assertDatabaseCount('ledger_transactions', 0);
+    }
+
     public function test_user_can_pay_cg_bill_with_pbcg_transaction_id(): void
     {
         Http::fake();
@@ -1151,6 +1244,59 @@ class InternetBillPaymentTest extends TestCase
         (new ReconcileStuckInternetBillPaymentsJob($transaction->id))->handle(app(InternetBillPaymentService::class));
 
         Notification::assertSentToTimes($user, InternetBillPaymentStatusNotification::class, 1);
+    }
+
+    public function test_reconcile_retries_a_term_product_when_live_account_sku_still_matches_line_and_speed(): void
+    {
+        Notification::fake();
+        Http::fake();
+        $this->rechargeResponse = [
+            'ErrCode' => 0,
+            'Message' => 'success',
+            'billing_ref' => 'BILL-RECON-TERM',
+        ];
+
+        [$user, $wallet] = $this->makePayer(balance: 500);
+
+        $transaction = LedgerTransaction::factory()->create([
+            'wallet_id' => $wallet->id,
+            'type' => LedgerTransactionType::FtthBill,
+            'status' => LedgerTransactionStatus::Processing,
+            'amount' => 2700,
+            'idempotency_key' => 'ftth-stuck-term-3',
+            'transaction_no' => 'FTTH-STUCK-TERM-3',
+            'created_at' => now()->subMinutes(5),
+            'updated_at' => now()->subMinutes(5),
+        ]);
+
+        BillPayment::query()->create([
+            'ledger_transaction_id' => $transaction->id,
+            'broadband_account_number' => $user->broadband_account_number,
+            'order_no' => 'FTTH-RECON-TERM-3',
+            'service_type' => 'FTTH',
+            'product_id' => 'ftth-product-3',
+            'product_price' => 2700,
+            'snapshot' => [
+                'product_id' => 'ftth-product-3',
+                'product_name' => 'FTTH 100M 3 months',
+                'product_price' => 2700,
+                'month_cycle' => 3,
+                'month_cycle_unit' => '月',
+                'product_line' => 'FTTH',
+                'product_speed' => '100M',
+            ],
+            'status' => BillPaymentStatus::Processing,
+            'external_response' => [
+                'broadband_account_number' => $user->broadband_account_number,
+            ],
+        ]);
+
+        (new ReconcileStuckInternetBillPaymentsJob($transaction->id))->handle(app(InternetBillPaymentService::class));
+
+        $transaction->refresh();
+        $this->assertSame(LedgerTransactionStatus::Completed, $transaction->status);
+        $this->assertSame('ftth-product-3', $this->rechargeRequests[0]['payload']['ProductID']);
+        $this->assertSame(2700.0, $this->rechargeRequests[0]['payload']['ProductPrice']);
     }
 
     public function test_reconcile_job_refunds_when_billing_reports_not_found(): void

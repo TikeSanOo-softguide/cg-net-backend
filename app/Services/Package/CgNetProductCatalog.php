@@ -84,6 +84,17 @@ class CgNetProductCatalog
     }
 
     /**
+     * @param  array<string, mixed>  $product
+     */
+    public function isMatchingBillTerm(array $product, string $productLine, string $productSpeed): bool
+    {
+        return trim((string) ($product['productLine'] ?? '')) === trim($productLine)
+            && trim((string) ($product['productSpeed'] ?? '')) === trim($productSpeed)
+            && in_array($product['monthCycleUnit'] ?? null, ['月', '天'], true)
+            && (int) ($product['monthCycle'] ?? 0) > 0;
+    }
+
+    /**
      * @return list<array{
      *     productID: string,
      *     productName: string,

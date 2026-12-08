@@ -80,18 +80,24 @@ class InternetBillController extends Controller
         }
 
         $price = round((float) $productPrice, 2);
+        $currentId = (string) $productId;
+        $monthCycle = $this->accountMonthCycle($account);
+        $monthCycleUnit = $this->accountText($account, ['monthCycleUnit'])
+            ?? $this->durationUnit($this->accountDuration($account));
 
         return response()->json(ApiMessage::attach(MessageCode::FtthAccountChecked, [
             'success' => true,
             'data' => [
                 'account' => $accountNumber,
                 'service_type' => $serviceType,
-                'product_id' => (string) $productId,
+                'product_id' => $currentId,
                 'product_name' => $this->accountText($account, ['productName']),
                 'product_line' => $this->accountText($account, ['productLine', 'product_line']),
                 'product_price' => $price,
                 'product_speed' => $this->accountText($account, ['productSpeed']),
                 'duration' => $this->accountDuration($account),
+                'month_cycle' => $monthCycle,
+                'month_cycle_unit' => $monthCycleUnit,
                 'end_time' => $this->accountText($account, ['endtime', 'endTime', 'end_time']),
                 'customer_name' => $this->accountText($account, ['name', 'customerName', 'customer_name']),
                 'phone' => $this->accountText($account, ['mobile', 'phone']),
@@ -117,6 +123,7 @@ class InternetBillController extends Controller
             remark: isset($validated['remark']) ? (string) $validated['remark'] : null,
             ipAddress: $request->ip(),
             userAgent: $request->userAgent(),
+            productId: isset($validated['product_id']) ? (string) $validated['product_id'] : null,
         );
 
         return response()->json($result['body'], $result['http_status']);
@@ -224,6 +231,40 @@ class InternetBillController extends Controller
         $name = $this->accountText($account, ['productName']);
         if ($name !== null && preg_match('/_(\d*个?月)$/u', $name, $match) === 1) {
             return $match[1];
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $account
+     */
+    private function accountMonthCycle(array $account): ?int
+    {
+        if (is_numeric($account['monthCycle'] ?? null) && (int) $account['monthCycle'] > 0) {
+            return (int) $account['monthCycle'];
+        }
+
+        $duration = $this->accountDuration($account);
+        if ($duration !== null && preg_match('/(\d+)/', $duration, $match) === 1) {
+            $cycle = (int) $match[1];
+
+            return $cycle > 0 ? $cycle : null;
+        }
+
+        return null;
+    }
+
+    private function durationUnit(?string $duration): ?string
+    {
+        if ($duration === null) {
+            return null;
+        }
+        if (str_contains($duration, '天')) {
+            return '天';
+        }
+        if (str_contains($duration, '月')) {
+            return '月';
         }
 
         return null;
