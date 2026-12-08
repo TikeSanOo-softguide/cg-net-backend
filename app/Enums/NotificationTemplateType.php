@@ -11,6 +11,9 @@ enum NotificationTemplateType: string
     case PackageOrderProcessing = 'package_order_processing';
     case PackageOrderCompleted = 'package_order_completed';
     case PackageOrderRefunded = 'package_order_refunded';
+    case InstallationApplicationUnderReview = 'installation_application_under_review';
+    case InstallationApplicationApproved = 'installation_application_approved';
+    case InstallationApplicationCancelled = 'installation_application_cancelled';
 
     public static function forBillPaymentEvent(BillPaymentNotificationEvent $event): self
     {

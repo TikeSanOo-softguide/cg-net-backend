@@ -9,6 +9,7 @@ use App\Enums\RequestStatus;
 use App\Http\Controllers\Controller;
 use App\Models\InstallationApplication;
 use App\Services\AdminNotification\AdminNotificationReadStatus;
+use App\Services\ServiceRequest\InstallationApplicationStatusNotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rules\Enum;
@@ -93,10 +94,21 @@ class BroadbandApplicationRequestController extends Controller
         ]);
     }
 
-    public function updateStatus(Request $request, InstallationApplication $installationApplication): RedirectResponse
+    public function updateStatus(
+        Request $request,
+        InstallationApplication $installationApplication,
+        InstallationApplicationStatusNotificationService $statusNotifications,
+    ): RedirectResponse
     {
         $validated = $request->validate([
             'status' => ['required', new Enum(RequestStatus::class)],
+        ]);
+
+        $oldStatus = $installationApplication->status;
+
+        $installationApplication->update([
+            'status' => $validated['status'],
+            'admin_id' => $request->user()->id,
         ]);
 
         activity(ActivityLogName::InstallationApplication->value)
@@ -105,10 +117,9 @@ class BroadbandApplicationRequestController extends Controller
             ->event(ActivityLogEvent::StatusUpdated->value)
             ->log($validated['status']);
 
-        $installationApplication->update([
-            'status' => $validated['status'],
-            'admin_id' => $request->user()->id,
-        ]);
+        if ($oldStatus !== $installationApplication->status) {
+            $statusNotifications->notify($installationApplication->refresh());
+        }
 
         return back()->with('success', 'requests.status_updated');
     }

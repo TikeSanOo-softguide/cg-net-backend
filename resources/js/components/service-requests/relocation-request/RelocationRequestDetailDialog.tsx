@@ -247,7 +247,7 @@ export function RelocationRequestDetailDialog({
                             <StatusBadge status={request.status} />
                         </div>
 
-                        {canUpdate && request?.status !== 'cancelled' && (
+                        {canUpdate && request.status !== 'cancelled' && nextStatus !== REQUEST_STATUS.UNDER_REVIEW && (
                             <Button
                                 type="button"
                                 size="sm"

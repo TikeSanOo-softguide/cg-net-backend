@@ -3,20 +3,97 @@
 namespace Tests\Feature;
 
 use App\Enums\RequestStatus;
+use App\Events\InstallationApplicationStatusChanged;
 use App\Models\Admin;
 use App\Models\ChangePasswordRequest;
 use App\Models\ChangePlanRequest;
 use App\Models\FailureReport;
 use App\Models\InstallationApplication;
+use App\Models\Notification;
 use App\Models\RelocationRequest;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Event;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class ServiceRequestIndexTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_admin_can_approve_or_cancel_broadband_application_and_customer_is_notified(): void
+    {
+        Event::fake([InstallationApplicationStatusChanged::class]);
+
+        $admin = Admin::factory()->create();
+        $user = User::factory()->create();
+        $application = InstallationApplication::factory()->create([
+            'user_id' => $user->id,
+            'status' => RequestStatus::UnderReview,
+            'ticket_number' => 'INT-TEST-001',
+        ]);
+
+        $this->actingAs($admin, 'web')
+            ->patch('/service-requests/installations/'.$application->id.'/status', [
+                'status' => RequestStatus::Approved->value,
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('installation_applications', [
+            'id' => $application->id,
+            'status' => RequestStatus::Approved->value,
+            'admin_id' => $admin->id,
+        ]);
+        $this->assertDatabaseHas('notifications', [
+            'user_id' => $user->id,
+            'action_type' => 'installation_application',
+            'action_id' => (string) $application->id,
+            'is_read' => false,
+        ]);
+        Event::assertDispatched(InstallationApplicationStatusChanged::class);
+        Notification::query()
+            ->where('user_id', $user->id)
+            ->where('action_type', 'installation_application')
+            ->where('action_id', (string) $application->id)
+            ->firstOrFail()
+            ->update(['is_read' => true]);
+
+        $this->actingAs($admin, 'web')
+            ->patch('/service-requests/installations/'.$application->id.'/status', [
+                'status' => RequestStatus::Cancelled->value,
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('installation_applications', [
+            'id' => $application->id,
+            'status' => RequestStatus::Cancelled->value,
+        ]);
+        $this->assertSame(
+            1,
+            Notification::query()
+                ->where('user_id', $user->id)
+                ->where('action_type', 'installation_application')
+                ->where('action_id', (string) $application->id)
+                ->count(),
+        );
+        $notification = Notification::query()
+            ->where('user_id', $user->id)
+            ->where('action_type', 'installation_application')
+            ->where('action_id', (string) $application->id)
+            ->firstOrFail();
+        $this->assertSame(RequestStatus::Cancelled->value, $notification->template_data['status']);
+        $this->assertFalse($notification->is_read);
+
+        Auth::forgetGuards();
+
+        $this->withToken($user->createToken('test')->plainTextToken, 'Bearer')
+            ->getJson('/api/notifications')
+            ->assertOk()
+            ->assertJsonPath('data.0.action_type', 'installation_application')
+            ->assertJsonPath('data.0.action_id', (string) $application->id)
+            ->assertJsonPath('data.0.is_read', false);
+    }
 
     public function test_request_type_pages_ignore_date_range_query_parameters(): void
     {

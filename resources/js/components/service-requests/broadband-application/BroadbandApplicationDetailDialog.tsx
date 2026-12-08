@@ -11,7 +11,7 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/useTranslation';
 import { CopyValueButton } from '@/components/CopyValueButton';
-import { REQUEST_STATUS } from '@/lib/CommonNameConst';
+import { REQUEST_STATUS, type RequestStatus } from '@/lib/CommonNameConst';
 import { formatPhoneInternational } from '@/lib/phone';
 import { cn, formatDate } from '@/lib/utils';
 
@@ -112,8 +112,7 @@ export function BroadbandApplicationDetailDialog({
     const { t } = useTranslation();
     const nextStatus =
         request?.status === REQUEST_STATUS.UNDER_REVIEW ? REQUEST_STATUS.APPROVED : REQUEST_STATUS.UNDER_REVIEW;
-    const { data, setData, patch } = useForm({ status: nextStatus });
-    const nextButton = request?.status === REQUEST_STATUS.UNDER_REVIEW ? 'approve' : 'review';
+    const { setData, patch, transform } = useForm<{ status: RequestStatus }>({ status: nextStatus });
 
     useEffect(() => {
         if (request) {
@@ -125,11 +124,13 @@ export function BroadbandApplicationDetailDialog({
         return null;
     }
 
-    const handleStatusUpdate = () => {
-        if (!request || !data.status) {
+    const handleStatusUpdate = (status: RequestStatus) => {
+        if (!request || !status) {
             return;
         }
 
+        setData('status', status);
+        transform(() => ({ status }));
         patch(`/service-requests/installations/${request.id}/status`, {
             preserveScroll: true,
             onSuccess: () => onOpenChange(false),
@@ -262,14 +263,38 @@ export function BroadbandApplicationDetailDialog({
                     </div>
 
                     {canUpdate && request.status !== 'cancelled' && (
-                        <Button
-                            type="button"
-                            size="sm"
-                            onClick={handleStatusUpdate}
-                            className="h-9 px-4 text-xs font-semibold"
-                        >
-                            {t(`status.${nextButton}`)}
-                        </Button>
+                        <div className="flex flex-wrap gap-2">
+                            {request.status === 'under_review' && (
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    onClick={() => handleStatusUpdate(REQUEST_STATUS.APPROVED)}
+                                    className="h-9 px-4 text-xs font-semibold"
+                                >
+                                    {t('status.approve')}
+                                </Button>
+                            )}
+                            {request.status === 'approved' && nextStatus !== REQUEST_STATUS.UNDER_REVIEW && (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => handleStatusUpdate(REQUEST_STATUS.UNDER_REVIEW)}
+                                    className="h-9 px-4 text-xs font-semibold"
+                                >
+                                    {t('status.review')}
+                                </Button>
+                            )}
+                            <Button
+                                type="button"
+                                variant="destructive"
+                                size="sm"
+                                onClick={() => handleStatusUpdate(REQUEST_STATUS.CANCELLED)}
+                                className="h-9 px-4 text-xs font-semibold"
+                            >
+                                {t('status.cancel')}
+                            </Button>
+                        </div>
                     )}
                 </div>
             </div>
