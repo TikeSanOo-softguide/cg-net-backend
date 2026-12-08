@@ -11,7 +11,6 @@ use App\Models\Admin;
 use App\Models\Batch;
 use App\Models\Office;
 use App\Models\TopUpCard;
-use App\Models\User;
 use App\Support\AppPermissions;
 use App\Support\CsvImportException;
 use App\Support\TopUpCardHistoryQuery;
@@ -95,7 +94,7 @@ class TopUpCardManagementTest extends TestCase
             ->get('/top-up-cards/card-import')
             ->assertOk()
             ->assertInertia(
-                fn (Assert $page) => $page
+                fn(Assert $page) => $page
                     ->component('TopUpCards/CardImport')
                     ->where('batchPage.data.0.id', $card->batch_id)
                     ->where('batchPage.data.0.batch_no', $card->batch->batch_no),
@@ -188,15 +187,17 @@ class TopUpCardManagementTest extends TestCase
             'status' => 'pending',
             'expires_at' => null,
         ]);
-        $cards = TopUpCard::factory()->count(2)->create([
-            'batch_id' => $batch->id,
-            'status' => TopUpCardStatus::Pending,
-            'activated_at' => null,
-            'expires_at' => null,
-        ]);
+        $cards = TopUpCard::factory()
+            ->count(2)
+            ->create([
+                'batch_id' => $batch->id,
+                'status' => TopUpCardStatus::Pending,
+                'activated_at' => null,
+                'expires_at' => null,
+            ]);
 
         $this->actingAs($actor, 'web')
-            ->patch('/top-up-cards/batches/'.$batch->id.'/activate')
+            ->patch('/top-up-cards/batches/' . $batch->id . '/activate')
             ->assertRedirect();
 
         $this->assertDatabaseHas('activity_log', [
@@ -223,7 +224,7 @@ class TopUpCardManagementTest extends TestCase
         }
 
         $this->actingAs($actor, 'web')
-            ->patch('/top-up-cards/batches/'.$batch->id.'/activate')
+            ->patch('/top-up-cards/batches/' . $batch->id . '/activate')
             ->assertRedirect();
     }
 
@@ -234,7 +235,7 @@ class TopUpCardManagementTest extends TestCase
         $batch = Batch::factory()->create(['status' => 'blocked']);
 
         $this->actingAs($actor, 'web')
-            ->patch('/top-up-cards/batches/'.$batch->id.'/activate')
+            ->patch('/top-up-cards/batches/' . $batch->id . '/activate')
             ->assertStatus(409);
     }
 
@@ -350,9 +351,9 @@ class TopUpCardManagementTest extends TestCase
         $this->assertSame($initialBatchCount, Batch::query()->count());
         $this->assertSame(
             'csv.import_errors.duplicate_pin',
-            Cache::get('top_up_card_generation:'.$job->token)['message'],
+            Cache::get('top_up_card_generation:' . $job->token)['message'],
         );
-        $this->assertSame(['line' => 2], Cache::get('top_up_card_generation:'.$job->token)['message_replace']);
+        $this->assertSame(['line' => 2], Cache::get('top_up_card_generation:' . $job->token)['message_replace']);
     }
 
     public function test_csv_import_rejects_blank_values_in_any_column_before_creating_a_batch(): void
@@ -482,7 +483,7 @@ class TopUpCardManagementTest extends TestCase
             ->get('/top-up-cards/offices')
             ->assertOk()
             ->assertInertia(
-                fn (Assert $page) => $page
+                fn(Assert $page) => $page
                     ->component('TopUpCards/Office')
                     ->where('offices.data.0.name_en', 'Old office')
                     ->where('offices.data.0.address_en', 'Old street')
@@ -548,6 +549,83 @@ class TopUpCardManagementTest extends TestCase
         ]);
     }
 
+    public function test_office_mutations_require_their_specific_permissions(): void
+    {
+        $this->autoGrantPermissions = false;
+        $deniedAdmin = Admin::factory()->create();
+        $office = $this->makeOffice('Permission Office', 'Main Street', '47');
+        $payload = [
+            'name_en' => 'Authorized Office',
+            'name_mm' => 'အတည်ပြုရုံး',
+            'name_zh' => '授权办公室',
+            'cd' => '48',
+            'address_en' => 'Main Street',
+            'address_mm' => 'လိပ်စာ',
+            'address_zh' => '地址',
+            'phone_num1' => '09223456789',
+        ];
+
+        $this->actingAs($deniedAdmin, 'web')->post('/top-up-cards/offices', $payload)->assertForbidden();
+        $this->actingAs($deniedAdmin, 'web')
+            ->put("/top-up-cards/offices/{$office->id}", $payload)
+            ->assertForbidden();
+        $this->actingAs($deniedAdmin, 'web')
+            ->delete("/top-up-cards/offices/{$office->id}")
+            ->assertForbidden();
+
+        $authorizedAdmin = Admin::factory()->create();
+        $authorizedAdmin->givePermissionTo(['top-up-cards.create', 'top-up-cards.update', 'top-up-cards.delete']);
+
+        $this->actingAs($authorizedAdmin, 'web')->post('/top-up-cards/offices', $payload)->assertSessionHasNoErrors();
+
+        $createdOffice = Office::query()->where('cd', '48')->firstOrFail();
+        $payload['cd'] = '49';
+
+        $this->actingAs($authorizedAdmin, 'web')
+            ->put("/top-up-cards/offices/{$createdOffice->id}", $payload)
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($authorizedAdmin, 'web')
+            ->delete("/top-up-cards/offices/{$createdOffice->id}")
+            ->assertSessionHasNoErrors();
+
+        $this->assertSoftDeleted('offices', ['id' => $createdOffice->id]);
+    }
+
+    public function test_office_social_links_reject_unsafe_schemes_and_accept_supported_service_schemes(): void
+    {
+        $actor = Admin::factory()->create();
+        $actor->assignRole(AppPermissions::SuperAdmin);
+        $payload = [
+            'name_en' => 'Social Link Office',
+            'name_mm' => 'လူမှုကွန်ရက်ရုံး',
+            'name_zh' => '社交链接办公室',
+            'cd' => '50',
+            'address_en' => 'Main Street',
+            'address_mm' => 'လိပ်စာ',
+            'address_zh' => '地址',
+            'phone_num1' => '09223456789',
+            'telegram_link' => 'https://t.me/office',
+            'wechat_link' => 'weixin://dl/chat?wechatid=office',
+            'viber_link' => 'viber://chat?number=09223456789',
+        ];
+
+        $this->actingAs($actor, 'web')->post('/top-up-cards/offices', $payload)->assertSessionHasNoErrors();
+
+        $office = Office::query()->where('cd', '50')->firstOrFail();
+        $payload['telegram_link'] = 'javascript:alert(1)';
+
+        $this->actingAs($actor, 'web')
+            ->put("/top-up-cards/offices/{$office->id}", $payload)
+            ->assertSessionHasErrors('telegram_link');
+
+        $this->assertDatabaseHas('offices', [
+            'id' => $office->id,
+            'wechat_link' => 'weixin://dl/chat?wechatid=office',
+            'viber_link' => 'viber://chat?number=09223456789',
+        ]);
+    }
+
     public function test_office_phone_numbers_allow_valid_myanmar_numbers_with_plus_and_hyphens(): void
     {
         $actor = Admin::factory()->create();
@@ -571,7 +649,7 @@ class TopUpCardManagementTest extends TestCase
         $office = Office::query()->where('cd', '23')->firstOrFail();
 
         $this->actingAs($actor, 'web')
-            ->put('/top-up-cards/offices/'.$office->id, [
+            ->put('/top-up-cards/offices/' . $office->id, [
                 'name_en' => 'Phone Format Office',
                 'name_mm' => 'ဖုန်းပုံစံရုံး',
                 'name_zh' => '电话格式网点',
@@ -619,11 +697,7 @@ class TopUpCardManagementTest extends TestCase
 
         $office = $this->makeOffice('Existing office', 'Main Street', '27');
         $this->actingAs($actor, 'web')
-            ->put("/top-up-cards/offices/{$office->id}", [
-                ...$payload,
-                'cd' => '27',
-                'phone_num2' => '0988',
-            ])
+            ->put("/top-up-cards/offices/{$office->id}", [...$payload, 'cd' => '27', 'phone_num2' => '0988'])
             ->assertSessionHasErrors('phone_num2');
     }
 
@@ -645,15 +719,10 @@ class TopUpCardManagementTest extends TestCase
             'phone_num3' => null,
         ];
 
-        $this->actingAs($actor, 'web')
-            ->post('/top-up-cards/offices', $payload)
-            ->assertSessionHasErrors('cd');
+        $this->actingAs($actor, 'web')->post('/top-up-cards/offices', $payload)->assertSessionHasErrors('cd');
 
         $this->actingAs($actor, 'web')
-            ->put("/top-up-cards/offices/{$existing->id}", [
-                ...$payload,
-                'cd' => '29',
-            ])
+            ->put("/top-up-cards/offices/{$existing->id}", [...$payload, 'cd' => '29'])
             ->assertSessionHasNoErrors();
 
         $this->makeOffice('Another existing office', 'Main Street', '28');
@@ -669,7 +738,7 @@ class TopUpCardManagementTest extends TestCase
         $card = TopUpCard::factory()->create();
 
         $this->actingAs($actor, 'web')
-            ->patch('/top-up-cards/'.$card->id.'/block')
+            ->patch('/top-up-cards/' . $card->id . '/block')
             ->assertRedirect();
 
         $this->assertSame(TopUpCardStatus::Blocked, $card->fresh()->status);
@@ -692,7 +761,7 @@ class TopUpCardManagementTest extends TestCase
             ->get('/top-up-cards/card-import')
             ->assertOk()
             ->assertInertia(
-                fn (Assert $page) => $page
+                fn(Assert $page) => $page
                     ->component('TopUpCards/CardImport')
                     ->has('batchPage.data', 2)
                     ->where('batchPage.per_page', 15)
@@ -715,7 +784,7 @@ class TopUpCardManagementTest extends TestCase
             ->get('/top-up-cards/card-import?status=blocked')
             ->assertOk()
             ->assertInertia(
-                fn (Assert $page) => $page
+                fn(Assert $page) => $page
                     ->component('TopUpCards/CardImport')
                     ->has('batchPage.data', 1)
                     ->where('batchPage.data.0.id', $blockedBatch->id)
@@ -730,7 +799,7 @@ class TopUpCardManagementTest extends TestCase
         $batch = Batch::factory()->create(['status' => 'active']);
 
         $this->actingAs($actor, 'web')
-            ->patch('/top-up-cards/batches/'.$batch->id.'/block')
+            ->patch('/top-up-cards/batches/' . $batch->id . '/block')
             ->assertRedirect();
 
         $this->assertDatabaseHas('batches', [
@@ -746,7 +815,7 @@ class TopUpCardManagementTest extends TestCase
         ]);
 
         $this->actingAs($actor, 'web')
-            ->patch('/top-up-cards/batches/'.$batch->id.'/block')
+            ->patch('/top-up-cards/batches/' . $batch->id . '/block')
             ->assertRedirect();
     }
 
@@ -807,10 +876,10 @@ class TopUpCardManagementTest extends TestCase
         TopUpCard::factory()->create(['office_id' => $otherOffice->id]);
 
         $this->actingAs($actor, 'web')
-            ->get('/top-up-cards/card-history?office='.$office->id)
+            ->get('/top-up-cards/card-history?office=' . $office->id)
             ->assertOk()
             ->assertInertia(
-                fn (Assert $page) => $page
+                fn(Assert $page) => $page
                     ->component('TopUpCards/CardHistory')
                     ->has('cards.data', 1)
                     ->where('cards.data.0.id', $matchingCard->id)
@@ -1033,16 +1102,18 @@ class TopUpCardManagementTest extends TestCase
         TopUpCard::factory()->create(['batch_id' => $olderImport->id, 'office_id' => $office->id]);
         TopUpCard::factory()->create(['batch_id' => $latestImport->id, 'office_id' => $office->id]);
         TopUpCard::factory()->create(['batch_id' => $generatedBatch->id, 'office_id' => $office->id]);
-        TopUpCard::factory()->count(101)->create([
-            'batch_id' => $latestImport->id,
-            'office_id' => $office->id,
-        ]);
+        TopUpCard::factory()
+            ->count(101)
+            ->create([
+                'batch_id' => $latestImport->id,
+                'office_id' => $office->id,
+            ]);
 
         $this->actingAs($actor, 'web')
             ->get('/top-up-cards/card-history')
             ->assertOk()
             ->assertInertia(
-                fn (Assert $page) => $page
+                fn(Assert $page) => $page
                     ->component('TopUpCards/CardHistory')
                     ->where('filters.batch', (string) $latestImport->id)
                     ->has('cards.data', 100)
@@ -1050,9 +1121,9 @@ class TopUpCardManagementTest extends TestCase
                     ->where('cards.data.0.batch_no', '202611120001')
                     ->where(
                         'cards.links',
-                        fn ($links) => collect($links)->contains(
-                            fn ($link) => str_contains((string) ($link['url'] ?? ''), 'batch='.$latestImport->id)
-                                && str_contains((string) ($link['url'] ?? ''), 'page=2'),
+                        fn($links) => collect($links)->contains(
+                            fn($link) => str_contains((string) ($link['url'] ?? ''), 'batch=' . $latestImport->id) &&
+                                str_contains((string) ($link['url'] ?? ''), 'page=2'),
                         ),
                     ),
             );
@@ -1061,15 +1132,15 @@ class TopUpCardManagementTest extends TestCase
             ->get('/top-up-cards/card-history?batch=')
             ->assertOk()
             ->assertInertia(
-                fn (Assert $page) => $page
+                fn(Assert $page) => $page
                     ->component('TopUpCards/CardHistory')
                     ->where('filters.batch', '')
                     ->has('cards.data', 100)
                     ->where(
                         'cards.links',
-                        fn ($links) => collect($links)->contains(
-                            fn ($link) => str_contains((string) ($link['url'] ?? ''), 'batch=all')
-                                && str_contains((string) ($link['url'] ?? ''), 'page=2'),
+                        fn($links) => collect($links)->contains(
+                            fn($link) => str_contains((string) ($link['url'] ?? ''), 'batch=all') &&
+                                str_contains((string) ($link['url'] ?? ''), 'page=2'),
                         ),
                     ),
             );
@@ -1078,7 +1149,7 @@ class TopUpCardManagementTest extends TestCase
             ->get('/top-up-cards/card-history?batch=all&page=2')
             ->assertOk()
             ->assertInertia(
-                fn (Assert $page) => $page
+                fn(Assert $page) => $page
                     ->component('TopUpCards/CardHistory')
                     ->where('filters.batch', '')
                     ->where('cards.current_page', 2)
@@ -1120,10 +1191,16 @@ class TopUpCardManagementTest extends TestCase
         ]);
 
         $this->actingAs($actor, 'web')
-            ->get('/top-up-cards/card-history?amount=100&batch='.$batch->id.'&office='.$office->id.'&status=active&from=2050-01-01')
+            ->get(
+                '/top-up-cards/card-history?amount=100&batch=' .
+                    $batch->id .
+                    '&office=' .
+                    $office->id .
+                    '&status=active&from=2050-01-01',
+            )
             ->assertOk()
             ->assertInertia(
-                fn (Assert $page) => $page
+                fn(Assert $page) => $page
                     ->component('TopUpCards/CardHistory')
                     ->has('cards.data', 0)
                     ->where('stats', [
@@ -1144,24 +1221,21 @@ class TopUpCardManagementTest extends TestCase
         TopUpCard::factory()->create(['status' => TopUpCardStatus::Active]);
         $pending = TopUpCard::factory()->create(['status' => TopUpCardStatus::Pending]);
 
-        $this->actingAs($actor, 'web')
-            ->get('/top-up-cards/card-history?status=pending')
-            ->assertOk()
-            ->assertInertia(
-                fn (Assert $page) => $page
-                    ->component('TopUpCards/CardHistory')
-                    ->where('filters.status', 'pending')
-                    ->has('cards.data', 1)
-                    ->where('cards.data.0.id', $pending->id)
-                    ->where('stats', [
-                        'total' => 1,
-                        'pending' => 1,
-                        'active' => 0,
-                        'used' => 0,
-                        'expired' => 0,
-                        'blocked' => 0,
-                    ]),
-            );
+        $this->actingAs($actor, 'web')->get('/top-up-cards/card-history?status=pending')->assertOk()->assertInertia(
+            fn(Assert $page) => $page
+                ->component('TopUpCards/CardHistory')
+                ->where('filters.status', 'pending')
+                ->has('cards.data', 1)
+                ->where('cards.data.0.id', $pending->id)
+                ->where('stats', [
+                    'total' => 1,
+                    'pending' => 1,
+                    'active' => 0,
+                    'used' => 0,
+                    'expired' => 0,
+                    'blocked' => 0,
+                ]),
+        );
     }
 
     /**

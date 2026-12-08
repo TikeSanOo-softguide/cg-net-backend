@@ -934,7 +934,7 @@ class PackagePurchaseTest extends TestCase
         Notification::fake();
         RolePermissionSeeder::sync();
         $admin = Admin::factory()->create();
-        $admin->givePermissionTo(['billing.view', 'billing.update']);
+        $admin->givePermissionTo(['billing.menu', 'billing.view', 'billing.update']);
         [$user, $wallet, $order] = $this->makeReviewPackageOrder();
         $user->deviceTokens()->create([
             'token' => 'manual-review-complete-device',
@@ -980,7 +980,7 @@ class PackagePurchaseTest extends TestCase
         Notification::fake();
         RolePermissionSeeder::sync();
         $admin = Admin::factory()->create();
-        $admin->givePermissionTo(['billing.view', 'billing.update']);
+        $admin->givePermissionTo(['billing.menu', 'billing.view', 'billing.update']);
         [$user, $wallet, $order] = $this->makeReviewPackageOrder();
         $user->deviceTokens()->create([
             'token' => 'manual-review-refund-device',
@@ -1026,7 +1026,7 @@ class PackagePurchaseTest extends TestCase
     {
         RolePermissionSeeder::sync();
         $admin = Admin::factory()->create();
-        $admin->givePermissionTo(['billing.view', 'billing.update']);
+        $admin->givePermissionTo(['billing.menu', 'billing.view', 'billing.update']);
         [, , $order] = $this->makeReviewPackageOrder();
         $order->update(['status' => PackageOrderStatus::Completed]);
         $order->ledgerTransaction()->update(['status' => LedgerTransactionStatus::Completed]);
@@ -1046,7 +1046,7 @@ class PackagePurchaseTest extends TestCase
     {
         RolePermissionSeeder::sync();
         $admin = Admin::factory()->create();
-        $admin->givePermissionTo(['billing.view', 'billing.update']);
+        $admin->givePermissionTo(['billing.menu', 'billing.view', 'billing.update']);
         [, , $order] = $this->makeReviewPackageOrder();
         $order->update(['status' => PackageOrderStatus::Completed]);
         $order->ledgerTransaction()->update(['status' => LedgerTransactionStatus::Completed]);
@@ -1063,7 +1063,7 @@ class PackagePurchaseTest extends TestCase
     {
         RolePermissionSeeder::sync();
         $admin = Admin::factory()->create();
-        $admin->givePermissionTo(['billing.view']);
+        $admin->givePermissionTo(['billing.menu', 'billing.view']);
         [, , $order] = $this->makeReviewPackageOrder();
 
         $this->actingAs($admin, 'web')

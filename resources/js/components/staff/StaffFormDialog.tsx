@@ -4,10 +4,8 @@ import { UserCogIcon, UserPlusIcon } from 'lucide-react';
 
 import { FormDialog } from '@/components/FormDialog';
 import { StaffCreateForm } from '@/components/staff/StaffCreateForm';
-import { StaffForm, emptyStaffForm, type StaffFormValues, type StaffRoleOption } from '@/components/staff/StaffForm';
-import { toast } from '@/hooks/use-toast';
+import { emptyStaffForm, type StaffFormValues, type StaffRoleOption } from '@/components/staff/StaffForm';
 import { useTranslation } from '@/hooks/useTranslation';
-import { backendErrorMessages, translateFlash } from '@/lib/flash';
 
 export type StaffFormMember = {
     id: number;
@@ -22,7 +20,6 @@ type StaffFormDialogProps = {
     onOpenChange: (open: boolean) => void;
     roles: StaffRoleOption[];
     staff: StaffFormMember | null;
-    existingUsernames?: string[];
 };
 
 const modalVisit = {
@@ -30,7 +27,7 @@ const modalVisit = {
     preserveScroll: true,
 };
 
-export function StaffFormDialog({ open, onOpenChange, roles, staff, existingUsernames = [] }: StaffFormDialogProps) {
+export function StaffFormDialog({ open, onOpenChange, roles, staff }: StaffFormDialogProps) {
     const { t } = useTranslation();
     const isEdit = staff !== null;
 
@@ -48,7 +45,6 @@ export function StaffFormDialog({ open, onOpenChange, roles, staff, existingUser
                     key={staff ? `edit-${staff.id}` : 'create'}
                     roles={roles}
                     staff={staff}
-                    existingUsernames={existingUsernames}
                     onClose={() => onOpenChange(false)}
                 />
             ) : null}
@@ -59,12 +55,10 @@ export function StaffFormDialog({ open, onOpenChange, roles, staff, existingUser
 function StaffFormDialogBody({
     roles,
     staff,
-    existingUsernames,
     onClose,
 }: {
     roles: StaffRoleOption[];
     staff: StaffFormMember | null;
-    existingUsernames: string[];
     onClose: () => void;
 }) {
     const isEdit = staff !== null;
@@ -87,21 +81,6 @@ function StaffFormDialogBody({
         const options = {
             ...modalVisit,
             onSuccess: onClose,
-            onError: (errors: Record<string, string>) => {
-                backendErrorMessages(errors).forEach((message) => {
-                    const description = translateFlash(t, message);
-
-                    if (! description) {
-                        return;
-                    }
-
-                    toast({
-                        variant: 'error',
-                        title: t('toast.error'),
-                        description,
-                    });
-                });
-            },
         };
 
         if (isEdit && staff) {
@@ -113,23 +92,14 @@ function StaffFormDialogBody({
         form.post('/staff', options);
     };
 
-    return isEdit ? (
-        <StaffForm
-            form={form}
-            roles={roles}
-            onSubmit={submit}
-            onCancel={onClose}
-            passwordRequired={false}
-            mode="edit"
-        />
-    ) : (
+    return (
         <StaffCreateForm
             form={form}
             roles={roles}
-            existingUsernames={existingUsernames}
+            passwordRequired={!isEdit}
             onSubmit={submit}
             onCancel={onClose}
-            mode="create"
+            mode={isEdit ? 'edit' : 'create'}
         />
     );
 }

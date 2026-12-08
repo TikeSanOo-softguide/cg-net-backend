@@ -12,15 +12,15 @@ export function validateRoleFormField(
             const name = data.name.trim();
 
             if (name === '') {
-                return t('staff.validation.name_required');
+                return t('staff.validation.role_name_required');
             }
 
             if (name.length < 2) {
-                return t('staff.validation.name_min');
+                return t('staff.validation.role_name_min');
             }
 
             if (name.length > 80) {
-                return t('staff.validation.name_max');
+                return t('staff.validation.role_name_max');
             }
 
             return undefined;
@@ -48,15 +48,4 @@ export function validateRoleForm(data: RoleFormValues, t: Translate): Partial<Re
     });
 
     return errors;
-}
-
-export function roleFormSuccessMessage(field: keyof RoleFormValues, t: Translate): string {
-    switch (field) {
-        case 'name':
-            return t('staff.validation.name_ok');
-        case 'permissions':
-            return t('staff.validation.permissions_ok');
-        default:
-            return '';
-    }
 }

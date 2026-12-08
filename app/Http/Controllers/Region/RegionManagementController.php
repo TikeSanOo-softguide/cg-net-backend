@@ -89,6 +89,7 @@ class RegionManagementController extends Controller
                         });
                 });
             })
+            ->orderBy('areas.id')
             ->paginate(15, ['*'], 'area_page')
             ->withQueryString();
 
@@ -310,7 +311,7 @@ class RegionManagementController extends Controller
 
         activity(ActivityLogName::Area->value)->causedBy($request->user())->performedOn($area)->event(ActivityLogEvent::Updated->value)->log('area_updated');
 
-        return redirect()->route('regions.index')->with('success', 'regions.area_updated');
+        return redirect()->back()->with('success', 'regions.area_updated');
     }
 
     /**

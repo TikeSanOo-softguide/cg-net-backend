@@ -57,9 +57,9 @@ class ChatConversationSupportTest extends TestCase
     {
         RolePermissionSeeder::sync();
         $admin = Admin::factory()->create();
-        $admin->givePermissionTo(['notifications.view', 'support.view']);
+        $admin->givePermissionTo(['notifications.view', 'support.menu', 'support.view']);
         $otherAdmin = Admin::factory()->create();
-        $otherAdmin->givePermissionTo(['notifications.view', 'support.view']);
+        $otherAdmin->givePermissionTo(['notifications.view', 'support.menu', 'support.view']);
         $user = User::factory()->create();
         $conversation = ChatConversation::query()->create([
             'user_id' => $user->id,

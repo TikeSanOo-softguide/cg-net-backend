@@ -528,18 +528,24 @@ export function viewPermissionForHref(href: string): string | undefined {
     return undefined;
 }
 
+export function menuPermissionForHref(href: string): string | undefined {
+    const permission = viewPermissionForHref(href);
+
+    return permission?.replace(/\.view$/, '.menu');
+}
+
 export function filterNavigation(groups: NavGroup[], can: (permission: string) => boolean): NavGroup[] {
     return groups.flatMap((group) => {
         if (group.children?.length) {
             const children = group.children.filter((child) => {
-                const permission = viewPermissionForHref(child.href);
+                const permission = menuPermissionForHref(child.href);
                 return !permission || can(permission);
             });
 
             return children.length > 0 ? [{ ...group, children }] : [];
         }
 
-        const permission = group.href ? viewPermissionForHref(group.href) : undefined;
+        const permission = group.href ? menuPermissionForHref(group.href) : undefined;
         return !permission || can(permission) ? [group] : [];
     });
 }

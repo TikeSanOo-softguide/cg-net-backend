@@ -61,6 +61,10 @@ export default function BannersIndex({ items, filters, bannerTypes, bannerTypeCo
                 filters={filters}
                 statusFilter="active"
                 showSearch={false}
+                deleteTitleKey="cms.banner.delete_title"
+                deleteDescriptionKey="cms.banner.delete_description"
+                bulkDeleteTitleKey="cms.banner.bulk_delete_title"
+                bulkDeleteDescriptionKey="cms.banner.bulk_delete_description"
                 extraFilters={
                     <FormField
                         label={t('cms.banner.type')}

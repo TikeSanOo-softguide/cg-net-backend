@@ -300,7 +300,7 @@ class FinancialSummaryTest extends TestCase
         RolePermissionSeeder::sync();
 
         $admin = Admin::factory()->create();
-        $admin->givePermissionTo(['notifications.view', 'reports.view']);
+        $admin->givePermissionTo(['notifications.view', 'reports.menu', 'reports.view']);
 
         return $admin;
     }

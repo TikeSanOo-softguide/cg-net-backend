@@ -16,12 +16,17 @@ import { cn } from '@/lib/utils';
 export type PermissionMatrixGroup = {
     module: string;
     labelKey: string;
+    menuPermission: string;
     permissions: {
         name: string;
         action: string;
         labelKey: string;
     }[];
 };
+
+export function isMenuOnlyPermissionGroup(group: PermissionMatrixGroup): boolean {
+    return group.permissions.length === 1 && group.permissions[0].action === 'view';
+}
 
 type PermissionMatrixProps = {
     groups: PermissionMatrixGroup[];
@@ -103,6 +108,12 @@ export function PermissionMatrix({ groups, value, onChange, locked = false }: Pe
             return;
         }
 
+        const group = groups.find((item) => item.permissions.some((permission) => permission.name === name));
+
+        if (group && !value.includes(group.menuPermission)) {
+            return;
+        }
+
         if (value.includes(name)) {
             onChange(value.filter((item) => item !== name));
 
@@ -117,24 +128,30 @@ export function PermissionMatrix({ groups, value, onChange, locked = false }: Pe
             return;
         }
 
-        const names = group.permissions.map((permission) => permission.name);
-        const allSelected = names.every((name) => value.includes(name));
-
-        if (allSelected) {
-            onChange(value.filter((item) => !names.includes(item)));
+        if (value.includes(group.menuPermission)) {
+            onChange(
+                value.filter(
+                    (item) =>
+                        item !== group.menuPermission &&
+                        !group.permissions.some((permission) => permission.name === item),
+                ),
+            );
 
             return;
         }
 
-        onChange([...new Set([...value, ...names])]);
+        const viewPermissions = isMenuOnlyPermissionGroup(group) ? group.permissions.map(({ name }) => name) : [];
+
+        onChange([...new Set([...value, group.menuPermission, ...viewPermissions])]);
     };
 
     return (
         <div className="flex flex-col gap-2 sm:col-span-2">
             {groups.map((group) => {
+                const menuOnly = isMenuOnlyPermissionGroup(group);
                 const names = group.permissions.map((permission) => permission.name);
                 const selectedCount = names.filter((name) => value.includes(name)).length;
-                const allSelected = selectedCount === names.length && names.length > 0;
+                const menuEnabled = value.includes(group.menuPermission);
                 const Icon = permissionModuleIcon(group.module);
 
                 return (
@@ -150,82 +167,88 @@ export function PermissionMatrix({ groups, value, onChange, locked = false }: Pe
                                 <h3 className="min-w-0 text-[13px] font-semibold leading-[1.75] text-primary">
                                     {t(group.labelKey)}
                                 </h3>
-                                <p className="text-[10px] leading-3.5 text-muted-foreground">
-                                    {selectedCount}/{names.length}
-                                </p>
+                                {!menuOnly ? (
+                                    <p className="text-[10px] leading-3.5 text-muted-foreground">
+                                        {selectedCount}/{names.length}
+                                    </p>
+                                ) : null}
                             </div>
                             <PermSwitch
-                                checked={allSelected}
+                                checked={menuEnabled}
                                 disabled={locked}
-                                label={allSelected ? t('permissions.clear') : t('permissions.select_all')}
+                                label={`${menuEnabled ? t('permissions.hide_menu') : t('permissions.show_menu')}: ${t(group.labelKey)}`}
                                 onToggle={() => toggleGroup(group)}
                             />
                         </div>
-                        <div className="grid grid-cols-2 gap-1.5 px-2.5 pb-2.5 sm:grid-cols-4 sm:px-3">
-                            {group.permissions.map((permission) => {
-                                const checked = value.includes(permission.name);
-                                const meta = PERMISSION_ACTION_META[permission.action];
-                                const ActionIcon = meta?.icon;
-                                const danger = Boolean(meta?.danger);
+                        {!menuOnly ? (
+                            <div className="grid grid-cols-2 gap-1.5 px-2.5 pb-2.5 sm:grid-cols-4 sm:px-3">
+                                {group.permissions.map((permission) => {
+                                    const checked = value.includes(permission.name);
+                                    const meta = PERMISSION_ACTION_META[permission.action];
+                                    const ActionIcon = meta?.icon;
+                                    const danger = Boolean(meta?.danger);
 
-                                return (
-                                    <button
-                                        key={permission.name}
-                                        type="button"
-                                        role="checkbox"
-                                        aria-checked={checked}
-                                        disabled={locked}
-                                        onClick={() => toggle(permission.name)}
-                                        className={cn(
-                                            'flex items-center gap-1.5 rounded-[8px] border px-1.5 py-1.5 text-left transition-colors',
-                                            checked
-                                                ? danger
-                                                    ? 'border-danger/35 bg-danger/[0.08]'
-                                                    : 'border-primary/45 bg-white shadow-[0_1px_2px_rgb(23_50_54/0.06)] dark:bg-card'
-                                                : 'border-transparent bg-white/80 hover:border-primary/20 hover:bg-white dark:bg-card/70 dark:hover:bg-card',
-                                            locked && 'cursor-not-allowed opacity-70',
-                                        )}
-                                    >
-                                        <span
+                                    return (
+                                        <button
+                                            key={permission.name}
+                                            type="button"
+                                            role="checkbox"
+                                            aria-checked={checked}
+                                            disabled={locked || !menuEnabled}
+                                            onClick={() => toggle(permission.name)}
                                             className={cn(
-                                                'flex size-[16px] shrink-0 items-center justify-center rounded-[4px] border transition-colors',
+                                                'flex items-center gap-1.5 rounded-[8px] border px-1.5 py-1.5 text-left transition-colors',
                                                 checked
                                                     ? danger
-                                                        ? 'border-danger bg-danger text-danger-foreground'
-                                                        : 'border-primary bg-primary text-primary-foreground'
-                                                    : 'border-input bg-white dark:bg-card',
+                                                        ? 'border-danger/35 bg-danger/[0.08]'
+                                                        : 'border-primary/45 bg-white shadow-[0_1px_2px_rgb(23_50_54/0.06)] dark:bg-card'
+                                                    : 'border-transparent bg-white/80 hover:border-primary/20 hover:bg-white dark:bg-card/70 dark:hover:bg-card',
+                                                locked && 'cursor-not-allowed opacity-70',
                                             )}
                                         >
-                                            {checked ? <CheckIcon className="size-2.5" strokeWidth={3} /> : null}
-                                        </span>
-                                        <span
-                                            className={cn(
-                                                'flex size-6 shrink-0 items-center justify-center rounded-[6px]',
-                                                checked
-                                                    ? danger
-                                                        ? 'bg-danger/12 text-danger'
-                                                        : 'bg-primary/12 text-primary'
-                                                    : 'bg-muted text-muted-foreground',
-                                            )}
-                                        >
-                                            {ActionIcon ? <ActionIcon className="size-3" strokeWidth={1.9} /> : null}
-                                        </span>
-                                        <span
-                                            className={cn(
-                                                'min-w-0 text-[11px] font-medium leading-[1.75]',
-                                                checked
-                                                    ? danger
-                                                        ? 'text-danger'
-                                                        : 'text-primary'
-                                                    : 'text-muted-foreground',
-                                            )}
-                                        >
-                                            {t(permission.labelKey)}
-                                        </span>
-                                    </button>
-                                );
-                            })}
-                        </div>
+                                            <span
+                                                className={cn(
+                                                    'flex size-[16px] shrink-0 items-center justify-center rounded-[4px] border transition-colors',
+                                                    checked
+                                                        ? danger
+                                                            ? 'border-danger bg-danger text-danger-foreground'
+                                                            : 'border-primary bg-primary text-primary-foreground'
+                                                        : 'border-input bg-white dark:bg-card',
+                                                )}
+                                            >
+                                                {checked ? <CheckIcon className="size-2.5" strokeWidth={3} /> : null}
+                                            </span>
+                                            <span
+                                                className={cn(
+                                                    'flex size-6 shrink-0 items-center justify-center rounded-[6px]',
+                                                    checked
+                                                        ? danger
+                                                            ? 'bg-danger/12 text-danger'
+                                                            : 'bg-primary/12 text-primary'
+                                                        : 'bg-muted text-muted-foreground',
+                                                )}
+                                            >
+                                                {ActionIcon ? (
+                                                    <ActionIcon className="size-3" strokeWidth={1.9} />
+                                                ) : null}
+                                            </span>
+                                            <span
+                                                className={cn(
+                                                    'min-w-0 text-[11px] font-medium leading-[1.75]',
+                                                    checked
+                                                        ? danger
+                                                            ? 'text-danger'
+                                                            : 'text-primary'
+                                                        : 'text-muted-foreground',
+                                                )}
+                                            >
+                                                {t(permission.labelKey)}
+                                            </span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        ) : null}
                     </section>
                 );
             })}

@@ -3,10 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\Admin;
+use App\Models\User;
 use App\Support\AppPermissions;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
@@ -81,6 +83,136 @@ class StaffManagementTest extends TestCase
                     ->where('staffMember.username', 'ops')
                     ->has('staffMember.roles', 2),
             );
+    }
+
+    public function test_only_super_admins_can_assign_super_admin_role_to_staff(): void
+    {
+        $this->autoGrantPermissions = false;
+        $superRole = Role::query()->where('name', AppPermissions::SuperAdmin)->firstOrFail();
+        $staffRole = Role::query()->where('name', AppPermissions::StaffOfficer)->firstOrFail();
+        $limitedActor = Admin::factory()->create();
+        $limitedActor->givePermissionTo(['staff.menu', 'staff.view', 'staff.create', 'staff.update']);
+
+        $this->actingAs($limitedActor, 'web')
+            ->get('/staff')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where(
+                'roles',
+                fn ($roles): bool => $roles->doesntContain(
+                    fn (array $role): bool => $role['id'] === $superRole->id,
+                ),
+            ));
+
+        $this->actingAs($limitedActor, 'web')
+            ->from('/staff')
+            ->post('/staff', [
+                'username' => 'restricted',
+                'password' => 'password',
+                'password_confirmation' => 'password',
+                'status' => 'active',
+                'role_ids' => [$superRole->id],
+            ])
+            ->assertRedirect('/staff')
+            ->assertSessionHasErrors('role_ids.0');
+
+        $target = Admin::factory()->create();
+        $target->assignRole($staffRole);
+
+        $this->actingAs($limitedActor, 'web')
+            ->from('/staff')
+            ->put('/staff/'.$target->id, [
+                'username' => $target->username,
+                'password' => '',
+                'status' => 'active',
+                'role_ids' => [$superRole->id],
+            ])
+            ->assertRedirect('/staff')
+            ->assertSessionHasErrors('role_ids.0');
+
+        $this->assertTrue($target->fresh()->hasRole(AppPermissions::StaffOfficer));
+        $this->assertDatabaseMissing('admins', ['username' => 'restricted']);
+
+        $superActor = Admin::factory()->create();
+        $superActor->assignRole(AppPermissions::SuperAdmin);
+
+        $this->actingAs($superActor, 'web')
+            ->get('/staff')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where(
+                'roles',
+                fn ($roles): bool => $roles->contains(
+                    fn (array $role): bool => $role['id'] === $superRole->id,
+                ),
+            ));
+
+        $this->actingAs($superActor, 'web')
+            ->post('/staff', [
+                'username' => 'privileged',
+                'password' => 'password',
+                'password_confirmation' => 'password',
+                'status' => 'active',
+                'role_ids' => [$superRole->id],
+            ])
+            ->assertRedirect('/staff');
+
+        $this->assertTrue(Admin::query()->where('username', 'privileged')->firstOrFail()->hasRole(AppPermissions::SuperAdmin));
+    }
+
+    public function test_menu_permission_is_separate_from_view_action_permission(): void
+    {
+        $this->autoGrantPermissions = false;
+        $admin = Admin::factory()->create();
+        $admin->givePermissionTo(['customers.menu', 'roles.menu']);
+        $customer = User::factory()->create();
+
+        $this->actingAs($admin, 'web')
+            ->get('/customers')
+            ->assertOk();
+
+        $this->actingAs($admin, 'web')
+            ->withHeader('Accept', 'application/json')
+            ->get('/customers/' . $customer->id)
+            ->assertForbidden();
+
+        $this->actingAs($admin, 'web')
+            ->get('/roles')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('matrix.1.menuPermission', 'customers.menu')
+                ->where('matrix.1.permissions.0.name', 'customers.view')
+                ->has('matrix.1.permissions', 3)
+                ->where('matrix.3.module', 'service-requests')
+                ->has('matrix.3.permissions', 2)
+                ->where('matrix.3.permissions.1.name', 'service-requests.update'));
+    }
+
+    public function test_role_permission_seeder_removes_retired_permissions(): void
+    {
+        $role = Role::query()->create([
+            'name' => 'Legacy Customer Manager',
+            'guard_name' => 'web',
+        ]);
+        $retiredPermissions = [
+            'billing.create',
+            'billing.delete',
+            'customers.delete',
+            'service-requests.create',
+            'service-requests.delete',
+        ];
+
+        foreach ($retiredPermissions as $name) {
+            $role->givePermissionTo(Permission::query()->create([
+                'name' => $name,
+                'guard_name' => 'web',
+            ]));
+        }
+
+        RolePermissionSeeder::sync();
+
+        foreach ($retiredPermissions as $name) {
+            $this->assertDatabaseMissing('permissions', ['name' => $name, 'guard_name' => 'web']);
+            $this->assertFalse($role->fresh()->permissions()->where('name', $name)->exists());
+        }
     }
 
     public function test_staff_create_validates_required_fields(): void
@@ -207,7 +339,7 @@ class StaffManagementTest extends TestCase
     {
         $this->autoGrantPermissions = false;
         $admin = Admin::factory()->create();
-        $admin->givePermissionTo(['dashboard.view', 'staff.view']);
+        $admin->givePermissionTo(['dashboard.view', 'staff.menu', 'staff.view']);
 
         $this->actingAs($admin, 'web')->get('/cms/promotions')->assertRedirect();
 

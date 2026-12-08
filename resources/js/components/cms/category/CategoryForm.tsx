@@ -112,8 +112,10 @@ export function CategoryForm({ form, onSubmit, onCancel, mode = 'create', create
                     onBlur={() => markTouched('name_en')}
                     onChange={(event) => {
                         setField('name_en', event.target.value);
+                        markTouched('name_en');
                         if (!slugTouched) {
                             setField('slug', toSlug(event.target.value));
+                            markTouched('slug');
                         }
                     }}
                 />
@@ -134,6 +136,7 @@ export function CategoryForm({ form, onSubmit, onCancel, mode = 'create', create
                     onBlur={() => markTouched('name_zh')}
                     onChange={(event) => {
                         setField('name_zh', event.target.value);
+                        markTouched('name_zh');
                     }}
                 />
             </FormField>
@@ -153,6 +156,7 @@ export function CategoryForm({ form, onSubmit, onCancel, mode = 'create', create
                     onBlur={() => markTouched('name_my')}
                     onChange={(event) => {
                         setField('name_my', event.target.value);
+                        markTouched('name_my');
                     }}
                 />
             </FormField>
@@ -173,6 +177,7 @@ export function CategoryForm({ form, onSubmit, onCancel, mode = 'create', create
                     onChange={(event) => {
                         setSlugTouched(true);
                         setField('slug', event.target.value);
+                        markTouched('slug');
                     }}
                 />
             </FormField>
