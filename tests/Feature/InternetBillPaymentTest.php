@@ -445,7 +445,7 @@ class InternetBillPaymentTest extends TestCase
             ->assertJsonPath('data.0.account', $user->broadband_account_number);
 
         $this->withToken($token, 'Bearer')
-            ->getJson('/api/internet-bills/history/'.$boundBillPayment->id)
+            ->getJson('/api/internet-bills/history/' . $boundBillPayment->id)
             ->assertOk()
             ->assertJsonPath('data.id', $boundBillPayment->id)
             ->assertJsonPath('data.transaction_no', $boundAccountTransaction->transaction_no)
@@ -461,7 +461,7 @@ class InternetBillPaymentTest extends TestCase
             ->assertJsonPath('data.description_code', 'MSG-FTTH-008');
 
         $this->withToken($token, 'Bearer')
-            ->getJson('/api/internet-bills/history/'.$otherAccountTransaction->billPayment->id)
+            ->getJson('/api/internet-bills/history/' . $otherAccountTransaction->billPayment->id)
             ->assertNotFound();
     }
 
@@ -532,12 +532,14 @@ class InternetBillPaymentTest extends TestCase
             ->assertJsonPath('data.billing_status', 'completed')
             ->assertJsonPath(
                 'data.transaction_no',
-                fn (string $transactionNo) => app(TransactionIdGenerator::class)
-                    ->matches($transactionNo, TransactionIdPrefix::PayBillFtth),
+                fn(string $transactionNo) => app(TransactionIdGenerator::class)->matches(
+                    $transactionNo,
+                    TransactionIdPrefix::PayBillFtth,
+                ),
             )
             ->assertJsonPath(
                 'data.order_no',
-                fn (string $orderNo) => app(OrderNumberGenerator::class)->matches($orderNo),
+                fn(string $orderNo) => app(OrderNumberGenerator::class)->matches($orderNo),
             )
             ->assertJsonPath('data.account', $user->broadband_account_number)
             ->assertJsonPath('data.service_type', 'FTTH')
@@ -738,8 +740,10 @@ class InternetBillPaymentTest extends TestCase
             ->assertJsonPath('data.service_type', 'CG')
             ->assertJsonPath(
                 'data.transaction_no',
-                fn (string $transactionNo) => app(TransactionIdGenerator::class)
-                    ->matches($transactionNo, TransactionIdPrefix::PayBillCg),
+                fn(string $transactionNo) => app(TransactionIdGenerator::class)->matches(
+                    $transactionNo,
+                    TransactionIdPrefix::PayBillCg,
+                ),
             );
 
         $this->assertEquals(500, $wallet->fresh()->balance);
@@ -1456,7 +1460,9 @@ class InternetBillPaymentTest extends TestCase
         ]);
 
         $this->actingAs($admin, 'web')
-            ->post('/billing/bill-payments/'.$billPayment->id.'/review/refund')
+            ->post('/billing/bill-payments/' . $billPayment->id . '/review/refund', [
+                'note' => 'Payment is no longer under review.',
+            ])
             ->assertRedirect()
             ->assertSessionHas('error', 'transactions.review_unavailable');
 
@@ -1490,17 +1496,36 @@ class InternetBillPaymentTest extends TestCase
             'product_price' => 1000,
             'status' => BillPaymentStatus::Review,
         ]);
+        $cgRouterTransaction = LedgerTransaction::factory()->create([
+            'wallet_id' => $wallet->id,
+            'type' => LedgerTransactionType::CgBill,
+            'status' => LedgerTransactionStatus::Review,
+            'amount' => 1000,
+            'idempotency_key' => fake()->unique()->uuid(),
+            'transaction_no' => fake()->unique()->bothify('CG-ROUTER-########'),
+        ]);
+        $cgRouterPayment = BillPayment::query()->create([
+            'ledger_transaction_id' => $cgRouterTransaction->id,
+            'broadband_account_number' => $user->broadband_account_number,
+            'order_no' => fake()->unique()->bothify('CG-ROUTER-ORDER-########'),
+            'service_type' => 'CG Router',
+            'product_id' => 'cg-router-product-1',
+            'product_price' => 1000,
+            'status' => BillPaymentStatus::Review,
+        ]);
 
         $this->actingAs($admin, 'web')
             ->get('/billing/bill-payments?service_type=CG')
             ->assertOk()
-            ->assertInertia(fn(Assert $page) => $page
-                ->component('BillPayment/BillPayment/Index')
-                ->where('filters.service_type', 'CG')
-                ->has('payments.data', 1)
-                ->where('payments.data.0.id', $cgPayment->id));
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->component('BillPayment/BillPayment/Index')
+                    ->where('filters.service_type', 'CG')
+                    ->has('payments.data', 2),
+            );
 
         $this->assertNotSame($ftthPayment->id, $cgPayment->id);
+        $this->assertNotSame($ftthPayment->id, $cgRouterPayment->id);
     }
 
     public function test_admin_successfully_completes_bill_payment_review_and_logs_activity(): void
@@ -1511,10 +1536,14 @@ class InternetBillPaymentTest extends TestCase
         [$user, , $transaction, $billPayment] = $this->makeReviewBillPayment();
 
         $this->actingAs($admin, 'web')
-            ->post('/billing/bill-payments/'.$billPayment->id.'/review/complete')
+            ->post('/billing/bill-payments/' . $billPayment->id . '/review/complete', [
+                'note' => 'Verified the provider completed the payment.',
+            ])
             ->assertRedirect();
 
-        $this->assertSame(LedgerTransactionStatus::Completed, $transaction->fresh()->status);
+        $completed = $transaction->fresh();
+        $this->assertSame(LedgerTransactionStatus::Completed, $completed->status);
+        $this->assertSame('Verified the provider completed the payment.', $completed->note);
         $this->assertDatabaseHas('activity_log', [
             'log_name' => ActivityLogName::BillPayments->value,
             'description' => 'bill_payment_completed',
@@ -1534,10 +1563,19 @@ class InternetBillPaymentTest extends TestCase
         [$user, , $transaction, $billPayment] = $this->makeReviewBillPayment();
 
         $this->actingAs($admin, 'web')
-            ->post('/billing/bill-payments/'.$billPayment->id.'/review/refund')
+            ->post('/billing/bill-payments/' . $billPayment->id . '/review/refund', [
+                'note' => 'Provider confirmed the payment failed.',
+            ])
             ->assertRedirect();
 
-        $this->assertSame(LedgerTransactionStatus::Failed, $transaction->fresh()->status);
+        $failed = $transaction->fresh();
+        $this->assertSame(LedgerTransactionStatus::Failed, $failed->status);
+        $this->assertSame('Provider confirmed the payment failed.', $failed->note);
+        $refund = $failed->reversals()->where('type', LedgerTransactionType::Refund)->first();
+        $this->assertNotNull($refund);
+        $this->assertNull($refund->note);
+        $this->assertNull($refund->resolved_by);
+        $this->assertNull($refund->resolved_at);
         $this->assertDatabaseHas('activity_log', [
             'log_name' => ActivityLogName::BillPayments->value,
             'description' => 'bill_payment_refunded',

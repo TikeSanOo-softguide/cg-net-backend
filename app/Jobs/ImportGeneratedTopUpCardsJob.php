@@ -923,6 +923,7 @@ class ImportGeneratedTopUpCardsJob implements ShouldQueue
                 $insertRows[] = [
                     'serial_no' => $row['serial_no'],
                     'pin' => $pinHashes[$index],
+                    'pin_encrypted' => Crypt::encryptString($row['pin']),
                     'amount' => $row['amount'],
                     'generate_date' => $row['generate_date'] ?? $now->toDateString(),
                     'activated_at' => null,

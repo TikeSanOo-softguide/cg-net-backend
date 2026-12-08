@@ -46,6 +46,8 @@ class CustomerManagementTest extends TestCase
             'name' => 'Aung Aung',
             'phone' => '09111111111',
             'status' => UserStatus::Active,
+            'service_type' => 'CG',
+            'broadband_account_number' => 'CG12345678',
         ]);
         User::factory()
             ->suspended()
@@ -64,7 +66,9 @@ class CustomerManagementTest extends TestCase
                     ->where('filters.sort', 'name')
                     ->has('customers.data', 1)
                     ->where('customers.data.0.id', $match->id)
-                    ->where('customers.data.0.name', 'Aung Aung'),
+                    ->where('customers.data.0.name', 'Aung Aung')
+                    ->where('customers.data.0.service_type', 'CG')
+                    ->where('customers.data.0.broadband_account_number', 'CG12345678'),
             );
 
         $this->actingAs($admin, 'web')
@@ -74,7 +78,57 @@ class CustomerManagementTest extends TestCase
                 fn(Assert $page) => $page
                     ->where('filters.status', 'suspended')
                     ->has('customers.data', 1)
-                    ->where('customers.data.0.status', 'suspended'),
+                    ->where('customers.data.0.status', 'suspended')
+                    ->where('customers.data.0.service_type', null)
+                    ->where('customers.data.0.broadband_account_number', null),
+            );
+
+        $this->actingAs($admin, 'web')
+            ->get('/customers?search=12345678')
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('filters.search', '12345678')
+                    ->has('customers.data', 1)
+                    ->where('customers.data.0.id', $match->id)
+                    ->where('customers.data.0.broadband_account_number', 'CG12345678'),
+            );
+    }
+
+    public function test_admins_can_filter_customers_by_service_type(): void
+    {
+        $admin = Admin::factory()->create();
+        $ftth = User::factory()->create([
+            'name' => 'FTTH Customer',
+            'service_type' => 'FTTH',
+        ]);
+        $cg = User::factory()->create([
+            'name' => 'CG Customer',
+            'service_type' => 'CG Router',
+        ]);
+        User::factory()->create([
+            'name' => 'Unbound Customer',
+            'service_type' => null,
+        ]);
+
+        $this->actingAs($admin, 'web')
+            ->get('/customers?service_type=FTTH')
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('filters.service_type', 'FTTH')
+                    ->has('customers.data', 1)
+                    ->where('customers.data.0.id', $ftth->id),
+            );
+
+        $this->actingAs($admin, 'web')
+            ->get('/customers?service_type=CG')
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('filters.service_type', 'CG')
+                    ->has('customers.data', 1)
+                    ->where('customers.data.0.id', $cg->id),
             );
     }
 

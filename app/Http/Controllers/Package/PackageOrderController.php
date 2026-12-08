@@ -62,6 +62,8 @@ class PackageOrderController extends Controller
                 'id' => $order->id,
                 'notification_unread' => in_array($order->id, $unreadOrderIds, true),
                 'order_no' => $order->order_no,
+                'cg_net_account' => $order->account,
+                'activation_password' => $order->activation_password,
                 'customer' => [
                     'id' => $order->user?->id,
                     'name' => $order->user?->name,
@@ -77,6 +79,10 @@ class PackageOrderController extends Controller
                 'completed_at' => $order->completed_at,
                 'snapshot' => $order->snapshot,
                 'external_response' => $order->external_response,
+                'ledger_note' => $order->ledgerTransaction?->note,
+                'resolved_by' => $order->ledgerTransaction?->resolved_by,
+                'resolved_by_name' => $order->ledgerTransaction?->resolvedBy?->username,
+                'resolved_at' => $order->ledgerTransaction?->resolved_at?->toISOString(),
                 'customer_package' => $customerPackageData,
             ];
         });
@@ -129,8 +135,16 @@ class PackageOrderController extends Controller
         PackageOrder $packageOrder,
         BuyPackageService $packages,
     ): RedirectResponse {
+        $validated = $request->validate([
+            'note' => ['required', 'string', 'max:500'],
+        ]);
+
         try {
-            $packages->resolveReviewSuccessfully($packageOrder, (int) $request->user()->getAuthIdentifier());
+            $packages->resolveReviewSuccessfully(
+                $packageOrder,
+                (int) $request->user()->getAuthIdentifier(),
+                $validated['note'],
+            );
         } catch (PackageOrderReviewConflict) {
             return back()->with('error', 'package_orders.review_unavailable');
         }
@@ -153,8 +167,18 @@ class PackageOrderController extends Controller
         PackageOrder $packageOrder,
         BuyPackageService $packages,
     ): RedirectResponse {
+        $validated = $request->validate([
+            'note' => ['required', 'string', 'max:500'],
+        ]);
+
         try {
-            $packages->refundReview($packageOrder, (int) $request->user()->getAuthIdentifier());
+            $packages->refundReview(
+                $packageOrder,
+                (int) $request->user()->getAuthIdentifier(),
+                $validated['note'],
+                $request->ip(),
+                $request->userAgent(),
+            );
         } catch (PackageOrderReviewConflict) {
             return back()->with('error', 'package_orders.review_unavailable');
         }
@@ -197,7 +221,8 @@ class PackageOrderController extends Controller
         return PackageOrder::query()
             ->with([
                 'user:id,name,phone',
-                'ledgerTransaction:id,transaction_no,amount',
+                'ledgerTransaction:id,transaction_no,amount,note,resolved_by,resolved_at',
+                'ledgerTransaction.resolvedBy:id,username',
                 'customerPackage:id,package_order_id,status,starts_at,expires_at',
             ])
             ->when($openOrderId, fn(Builder $query) => $query->whereKey($openOrderId))
@@ -223,7 +248,7 @@ class PackageOrderController extends Controller
                     $searchQuery
                         ->where('package_orders.id', is_numeric($search) ? (int) $search : -1)
                         ->orWhereLike('package_orders.order_no', "%{$search}%")
-                        ->orWhere('package_orders.status', 'like', "%{$search}%")
+                        ->orWhereLike('package_orders.account', "%{$search}%")
                         ->orWhereHas('user', function (Builder $userQuery) use ($search): void {
                             $userQuery->where('name', 'like', "%{$search}%")->orWhere('phone', 'like', "%{$search}%");
                         })

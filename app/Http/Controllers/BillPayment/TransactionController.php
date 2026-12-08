@@ -24,6 +24,7 @@ class TransactionController extends Controller
         $props = [
             'transactions' => $transactions->paginate($filters),
             'filters' => $filters,
+            'type_totals' => $transactions->totalsByType($filters),
             'filterOptions' => [
                 'actor_types' => array_column(WalletActorType::cases(), 'value'),
                 'types' => array_column(LedgerTransactionType::cases(), 'value'),

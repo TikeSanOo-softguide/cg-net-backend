@@ -7,7 +7,7 @@ function Textarea({ className, ...props }: React.ComponentProps<'textarea'>) {
     return (
         <textarea
             data-slot="textarea"
-            className={cn('flex min-h-20 field-sizing-content py-2', formControlClass, className)}
+            className={cn('flex min-h-20 resize-y py-2', formControlClass, className)}
             {...props}
         />
     );

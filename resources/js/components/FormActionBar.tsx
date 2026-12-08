@@ -10,7 +10,7 @@ export const formActionBarClass =
     'flex w-full shrink-0 flex-wrap items-center justify-center gap-2 border-t border-border/70 bg-[#e8eef0] px-4 py-3 sm:px-5 sm:py-4 dark:bg-[#1a2e31]';
 
 const formActionButtonBase =
-    'h-7 min-h-7 w-[148px] shrink-0 rounded-[6px] border-transparent px-2.5 text-[12px] font-medium transition-all duration-200 ease-out hover:shadow-sm active:scale-[0.98]';
+    'h-8 min-h-8 w-auto max-w-full shrink-0 whitespace-nowrap rounded-[6px] border-transparent px-3 text-[12px] font-medium transition-all duration-200 ease-out hover:shadow-sm active:scale-[0.98]';
 
 export const formActionButtonClass = cn(
     formActionButtonBase,
@@ -63,8 +63,18 @@ export function FormActionBar({
                 {cancelLabel}
             </Button>
             {children ?? (
-                <Button type="submit" size="sm" variant="primary" disabled={processing} className={formActionSubmitClass}>
-                    {processing ? <Spinner size="xs" className="text-current" /> : <SubmitIcon className="size-3.5" strokeWidth={1.85} />}
+                <Button
+                    type="submit"
+                    size="sm"
+                    variant="primary"
+                    disabled={processing}
+                    className={formActionSubmitClass}
+                >
+                    {processing ? (
+                        <Spinner size="xs" className="text-current" />
+                    ) : (
+                        <SubmitIcon className="size-3.5" strokeWidth={1.85} />
+                    )}
                     {actionLabel}
                 </Button>
             )}

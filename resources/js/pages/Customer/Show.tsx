@@ -141,6 +141,7 @@ type CustomersShowProps = {
     };
     topUpHistory: Paginated<TopUpRow>;
     transactionPage: Paginated<TransactionRow> | null;
+    transactionTypeTotals: { type: string; amount: string }[];
     transactionFilters: TransactionFilters;
     transactionFilterOptions: {
         actor_types: string[];
@@ -158,6 +159,7 @@ export default function CustomersShow({
     wallet,
     topUpHistory,
     transactionPage,
+    transactionTypeTotals,
     transactionFilters,
     transactionFilterOptions,
 }: CustomersShowProps) {
@@ -622,20 +624,15 @@ export default function CustomersShow({
                 ) : null}
 
                 {showAllTransactions && transactionPage ? (
-                    <DetailSection
-                        icon={WalletIcon}
-                        title={t('customers.transactions')}
-                        description={t('transactions.description')}
-                    >
-                        <TransactionsTable
-                            transactions={transactionPage}
-                            filters={transactionFilters}
-                            filterOptions={transactionFilterOptions}
-                            scope="customer"
-                            baseUrl={`/customers/${customer.id}`}
-                            embeddedCustomer
-                        />
-                    </DetailSection>
+                    <TransactionsTable
+                        transactions={transactionPage}
+                        filters={transactionFilters}
+                        type_totals={transactionTypeTotals}
+                        filterOptions={transactionFilterOptions}
+                        scope="customer"
+                        baseUrl={`/customers/${customer.id}`}
+                        embeddedCustomer
+                    />
                 ) : null}
             </PageContent>
 

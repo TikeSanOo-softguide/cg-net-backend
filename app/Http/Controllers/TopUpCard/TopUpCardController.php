@@ -6,13 +6,23 @@ use App\Enums\ActivityLogEvent;
 use App\Enums\ActivityLogName;
 use App\Enums\TopUpCardStatus;
 use App\Http\Controllers\Controller;
+use App\Jobs\ExportTopUpCardHistoryJob;
+use App\Models\Admin;
 use App\Models\Batch;
 use App\Models\Office;
 use App\Models\TopUpCard;
+use App\Support\AppPermissions;
+use App\Support\TopUpCardHistoryQuery;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class TopUpCardController extends Controller
 {
@@ -35,36 +45,16 @@ class TopUpCardController extends Controller
 
     public function cardHistory(Request $request): Response
     {
-        $search = trim($request->string('search')->toString());
-        $status = $request->string('status')->toString();
-        $amount = $request->string('amount')->toString();
-        $office = $request->string('office')->toString();
-        $batch = $request->string('batch')->toString();
-        if ($batch === 'all') {
-            $batch = '';
-        }
-        $from = $request->string('from')->toString();
-        $to = $request->string('to')->toString();
-        $sort = $request->string('sort')->toString();
-        $direction = $request->string('direction')->toString() === 'asc' ? 'asc' : 'desc';
-        $sortable = ['serial_no', 'amount', 'status', 'created_at'];
-
-        if (! in_array($sort, $sortable, true)) {
-            $sort = 'created_at';
-        }
-
-        $validStatuses = array_column(TopUpCardStatus::cases(), 'value');
-        if (! in_array($status, $validStatuses, true)) {
-            $status = '';
-        }
+        $filters = $this->historyFilters($request);
+        $canViewPins = $this->canViewPins($request);
 
         $batches = Batch::query()
             ->select(['id', 'batch_no'])
             ->orderByDesc('id')
             ->get();
 
-        if ($batch === '' && ! $request->query->has('batch')) {
-            $batch = (string) (
+        if ($filters['batch'] === '' && ! $request->query->has('batch')) {
+            $filters['batch'] = (string) (
                 Batch::query()
                     ->where('metadata->import_status', 'completed')
                     ->orderByDesc('id')
@@ -72,71 +62,149 @@ class TopUpCardController extends Controller
             );
         }
 
-        $cards = TopUpCard::query()
-            ->with([
-                'redeemedBy:id,name,phone',
-                'batch:id,batch_no,status',
-                'office:id,name_en,name_mm,name_zh,cd',
-                'ledgerTransaction:id,transaction_no',
-            ])
-            ->when($search !== '', function ($query) use ($search): void {
-                $query->whereLike('serial_no', "%{$search}%");
-            })
-            ->when($status !== '', function ($query) use ($status): void {
-                $query->where('status', $status);
-            })
-            ->when($amount !== '' && is_numeric($amount), function ($query) use ($amount): void {
-                $query->where('amount', $amount);
-            })
-            ->when(ctype_digit($office), function ($query) use ($office): void {
-                $query->where('office_id', (int) $office);
-            })
-            ->when($batch !== '', function ($query) use ($batch): void {
-                if (ctype_digit($batch)) {
-                    $query->where('batch_id', (int) $batch);
-                } else {
-                    $query->whereHas('batch', function ($query) use ($batch): void {
-                        $query->where('batch_no', $batch);
-                    });
-                }
-            })
-            ->when($from !== '', function ($query) use ($from): void {
-                $query->whereDate('created_at', '>=', $from);
-            })
-            ->when($to !== '', function ($query) use ($to): void {
-                $query->whereDate('created_at', '<=', $to);
-            })
-            ->orderBy($sort, $direction)
+        $cards = app(TopUpCardHistoryQuery::class)->build($filters)
             ->paginate(100)
             ->withQueryString()
-            ->appends(['batch' => $batch === '' ? 'all' : $batch])
-            ->through(fn (TopUpCard $card) => $this->payload($card));
+            ->appends(['batch' => $filters['batch'] === '' ? 'all' : $filters['batch']])
+            ->through(fn (TopUpCard $card) => $this->payload($card, $canViewPins));
 
         return Inertia::render('TopUpCards/CardHistory', [
             'cards' => $cards,
-            'generated' => $request->session()->get('top_up_card_export_batch', []),
+            'generated' => $canViewPins ? $request->session()->get('top_up_card_export_batch', []) : [],
+            'canViewPins' => $canViewPins,
             'amounts' => $this->amountOptions(),
             'offices' => $this->officeOptions(),
             'batches' => $batches,
-            'stats' => $this->stats($status, $amount, $batch, $office),
-            'filters' => [
-                'search' => $search,
-                'status' => $status,
-                'amount' => $amount,
-                'batch' => $batch,
-                'office' => $office,
-                'from' => $from,
-                'to' => $to,
-                'sort' => $sort,
-                'direction' => $direction,
-            ],
+            'stats' => $this->stats($filters['status'], $filters['amount'], $filters['batch'], $filters['office']),
+            'filters' => $filters,
         ]);
+    }
+
+    public function queueCardHistoryExport(Request $request): JsonResponse
+    {
+        $filters = $this->historyFilters($request);
+
+        if ($filters['batch'] === '' && ! $request->has('batch')) {
+            $filters['batch'] = (string) (
+                Batch::query()
+                    ->where('metadata->import_status', 'completed')
+                    ->orderByDesc('id')
+                    ->value('id') ?? ''
+            );
+        }
+
+        $exportId = (string) Str::uuid();
+        $filename = 'top_up_card_history_'.now()->format('Ymd_His').'.csv';
+        Cache::put(
+            ExportTopUpCardHistoryJob::cacheKey($exportId),
+            [
+                'user_id' => (int) $request->user()->getAuthIdentifier(),
+                'status' => 'queued',
+                'processed' => 0,
+                'total' => null,
+                'filename' => $filename,
+            ],
+            now()->addDay(),
+        );
+
+        ExportTopUpCardHistoryJob::dispatch(
+            $exportId,
+            (int) $request->user()->getAuthIdentifier(),
+            $filters,
+            $this->canViewPins($request),
+            $filename,
+        );
+
+        return response()->json([
+            'id' => $exportId,
+            'status' => 'queued',
+            'processed' => 0,
+            'total' => null,
+        ], 202);
+    }
+
+    public function cardHistoryExportStatus(Request $request, string $exportId): JsonResponse
+    {
+        $state = $this->ownedCardHistoryExport($request, $exportId);
+
+        return response()->json([
+            'id' => $exportId,
+            'status' => $state['status'] ?? 'queued',
+            'processed' => (int) ($state['processed'] ?? 0),
+            'total' => isset($state['total']) ? (int) $state['total'] : null,
+            'message' => $state['message'] ?? null,
+        ]);
+    }
+
+    public function downloadCardHistoryExport(Request $request, string $exportId): BinaryFileResponse
+    {
+        $state = $this->ownedCardHistoryExport($request, $exportId);
+        $path = $state['path'] ?? null;
+
+        abort_unless(
+            ($state['status'] ?? null) === 'completed' &&
+                is_string($path) &&
+                Storage::disk('local')->exists($path),
+            404,
+        );
+
+        return response()
+            ->download(
+                Storage::disk('local')->path($path),
+                (string) ($state['filename'] ?? 'top_up_card_history.csv'),
+                ['Content-Type' => 'text/csv; charset=UTF-8'],
+            )
+            ->deleteFileAfterSend(true);
+    }
+
+    private function ownedCardHistoryExport(Request $request, string $exportId): array
+    {
+        abort_unless(Str::isUuid($exportId), 404);
+
+        $state = Cache::get(ExportTopUpCardHistoryJob::cacheKey($exportId));
+
+        abort_unless(
+            is_array($state) &&
+                (int) ($state['user_id'] ?? 0) === (int) $request->user()->getAuthIdentifier(),
+            404,
+        );
+
+        return $state;
+    }
+
+    private function canViewPins(Request $request): bool
+    {
+        $admin = $request->user();
+
+        return $admin instanceof Admin && $admin->hasRole(AppPermissions::SuperAdmin);
+    }
+
+    /**
+     * @return array{search: string, status: string, amount: string, office: string, batch: string, from: string, to: string, sort: string, direction: string}
+     */
+    private function historyFilters(Request $request): array
+    {
+        $status = $request->string('status')->toString();
+        $sort = $request->string('sort')->toString();
+        $batch = $request->string('batch')->toString();
+
+        return [
+            'search' => trim($request->string('search')->toString()),
+            'status' => in_array($status, array_column(TopUpCardStatus::cases(), 'value'), true) ? $status : '',
+            'amount' => $request->string('amount')->toString(),
+            'office' => $request->string('office')->toString(),
+            'batch' => $batch === 'all' ? '' : $batch,
+            'from' => $request->string('from')->toString(),
+            'to' => $request->string('to')->toString(),
+            'sort' => in_array($sort, ['serial_no', 'amount', 'status', 'created_at'], true) ? $sort : 'created_at',
+            'direction' => $request->string('direction')->toString() === 'asc' ? 'asc' : 'desc',
+        ];
     }
 
     /**
      * @return array<string, mixed>
      */
-    private function payload(TopUpCard $card): array
+    private function payload(TopUpCard $card, bool $canViewPins): array
     {
         $status = $card->status;
 
@@ -147,6 +215,7 @@ class TopUpCardController extends Controller
         return [
             'id' => $card->id,
             'serial_no' => $card->serial_no,
+            'pin' => $canViewPins && $card->pin_encrypted !== null ? Crypt::decryptString($card->pin_encrypted) : null,
             'amount' => $card->amount,
             'status' => $status->value,
             'activated_at' => $card->activated_at?->toDateString(),

@@ -2,9 +2,11 @@
 
 namespace App\Services\Transaction;
 
+use BackedEnum;
 use App\Enums\LedgerTransactionStatus;
 use App\Enums\LedgerTransactionType;
 use App\Enums\WalletActorType;
+use App\Models\Admin;
 use App\Models\LedgerTransaction;
 use App\Models\Wallet;
 use Carbon\Carbon;
@@ -35,94 +37,163 @@ class TransactionService
 
     public function query(array $filters): Builder
     {
-        return LedgerTransaction::query()
-            ->with([
-                'wallet.user:id,name,phone',
-                'entries.ledgerAccount',
-                'packageOrder:id,ledger_transaction_id,status',
-                'topUpCard',
-                'billPayment',
-                'reversalOf:id,transaction_no',
-                'relatedTransaction:id,transaction_no',
-            ])
+        $query = LedgerTransaction::query()->with([
+            'wallet.user:id,name,phone',
+            'resolvedBy:id,username',
+            'entries.ledgerAccount',
+            'packageOrder:id,ledger_transaction_id,status,order_no',
+            'topUpCard',
+            'billPayment',
+            'reversalOf:id,transaction_no,note',
+            'reversalOf.billPayment',
+            'reversalOf.packageOrder',
+            'relatedTransaction:id,transaction_no',
+        ]);
+
+        return $this->applyFilters($query, $filters)->latest('created_at')->latest('id');
+    }
+
+    private function applyFilters(Builder $query, array $filters): Builder
+    {
+        return $query
             ->when(
                 $filters['customer_id'],
-                fn ($query) => $query->whereIn(
+                fn($query) => $query->whereIn(
                     'wallet_id',
                     Wallet::query()->select('id')->where('user_id', $filters['customer_id']),
                 ),
             )
             ->when(
                 $filters['open_transaction'] !== '',
-                fn ($query) => $query->where('transaction_no', $filters['open_transaction']),
+                fn($query) => $query->where('transaction_no', $filters['open_transaction']),
             )
             ->when($filters['search'] !== '', function ($query) use ($filters): void {
                 $query->where(function ($query) use ($filters): void {
                     $query
-                        ->whereLike('transaction_no', '%'.$filters['search'].'%')
-                        ->orWhereLike('idempotency_key', '%'.$filters['search'].'%')
-                        ->orWhereLike('type', '%'.$filters['search'].'%')
-                        ->orWhereLike('ip_address', '%'.$filters['search'].'%')
-                        ->orWhereLike('user_agent', '%'.$filters['search'].'%')
+                        ->whereLike('transaction_no', '%' . $filters['search'] . '%')
+                        ->orWhereLike('idempotency_key', '%' . $filters['search'] . '%')
+                        ->orWhereLike('note', '%' . $filters['search'] . '%')
+                        ->orWhereLike('ip_address', '%' . $filters['search'] . '%')
+                        ->orWhereLike('user_agent', '%' . $filters['search'] . '%')
+                        ->orWhereHas('billPayment', function ($billPayment) use ($filters): void {
+                            $billPayment->whereLike('order_no', '%' . $filters['search'] . '%');
+                        })
+                        ->orWhereHas('packageOrder', function ($packageOrder) use ($filters): void {
+                            $packageOrder->whereLike('order_no', '%' . $filters['search'] . '%');
+                        })
                         ->orWhereHas('wallet.user', function ($user) use ($filters): void {
                             $user
-                                ->whereLike('name', '%'.$filters['search'].'%')
-                                ->orWhereLike('phone', '%'.$filters['search'].'%');
+                                ->whereLike('name', '%' . $filters['search'] . '%')
+                                ->orWhereLike('phone', '%' . $filters['search'] . '%');
                         });
                 });
             })
             ->when(
                 in_array($filters['actor_type'], array_column(WalletActorType::cases(), 'value'), true),
-                fn ($query) => $query->where('actor_type', $filters['actor_type']),
+                fn($query) => $query->where('actor_type', $filters['actor_type']),
             )
             ->when(
                 in_array($filters['type'], array_column(LedgerTransactionType::cases(), 'value'), true),
-                fn ($query) => $query->where('type', $filters['type']),
+                fn($query) => $query->where('type', $filters['type']),
             )
             ->when(
                 in_array($filters['status'], array_column(LedgerTransactionStatus::cases(), 'value'), true),
-                fn ($query) => $query->where('status', $filters['status']),
+                fn($query) => $query->where('status', $filters['status']),
             )
             ->when(
                 $filters['from'],
-                fn ($query) => $query->where('created_at', '>=', Carbon::parse($filters['from'])->startOfDay()),
+                fn($query) => $query->where('created_at', '>=', Carbon::parse($filters['from'])->startOfDay()),
             )
             ->when(
                 $filters['to'],
-                fn ($query) => $query->where('created_at', '<', Carbon::parse($filters['to'])->addDay()->startOfDay()),
+                fn($query) => $query->where('created_at', '<', Carbon::parse($filters['to'])->addDay()->startOfDay()),
             )
             ->when(in_array($filters['direction'], ['credit', 'debit'], true), function ($query) use ($filters): void {
                 $column = $filters['direction'];
 
                 $query->whereExists(
-                    fn ($entry) => $entry
+                    fn($entry) => $entry
                         ->selectRaw('1')
                         ->from('ledger_entries')
                         ->whereColumn('ledger_entries.ledger_transaction_id', 'ledger_transactions.id')
                         ->whereNotNull('ledger_entries.wallet_id')
                         ->where("ledger_entries.{$column}", '>', 0),
                 );
-            })
-            ->latest('created_at')
-            ->latest('id');
+            });
     }
 
     public function paginate(array $filters, string $pageName = 'page'): LengthAwarePaginator
     {
-        return $this->query($filters)
+        $paginator = $this->query($filters)
             ->paginate(15, ['*'], $pageName)
-            ->withQueryString()
-            ->through(fn (LedgerTransaction $transaction) => $this->payload($transaction));
+            ->withQueryString();
+
+        $adminIds = $paginator
+            ->getCollection()
+            ->where('actor_type', WalletActorType::Admin)
+            ->pluck('actor_id')
+            ->filter()
+            ->unique()
+            ->values();
+
+        $adminNames = $adminIds->isEmpty() ? collect() : Admin::query()->whereKey($adminIds)->pluck('username', 'id');
+
+        return $paginator->through(
+            fn(LedgerTransaction $transaction) => $this->payload(
+                $transaction,
+                $adminNames->get($transaction->actor_id),
+                $transaction->resolvedBy?->username,
+            ),
+        );
     }
 
-    public function payload(LedgerTransaction $transaction): array
+    /** @return list<array{type: string, amount: string}> */
+    public function totalsByType(array $filters): array
     {
+        return $this->applyFilters(LedgerTransaction::query(), $filters)
+            ->select('type')
+            ->selectRaw('SUM(amount) as total_amount')
+            ->groupBy('type')
+            ->orderBy('type')
+            ->get()
+            ->map(function ($row): array {
+                $type = $row->type;
+
+                return [
+                    'type' => $type instanceof BackedEnum ? (string) $type->value : (string) $type,
+                    'amount' => (string) ($row->total_amount ?? '0'),
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    private function resolvedById(LedgerTransaction $transaction): ?int
+    {
+        return $transaction->resolved_by !== null ? (int) $transaction->resolved_by : null;
+    }
+
+    private function resolvedAt(LedgerTransaction $transaction): ?string
+    {
+        return $transaction->resolved_at?->toISOString();
+    }
+
+    public function payload(
+        LedgerTransaction $transaction,
+        ?string $adminName = null,
+        ?string $resolvedByName = null,
+    ): array {
         $liabilityEntry = $transaction->walletLiabilityEntry();
         $direction = $liabilityEntry ? ($liabilityEntry->isCredit() ? 'credit' : 'debit') : null;
+
+        $orderNo = $transaction->billPayment?->order_no ?? $transaction->packageOrder?->order_no;
+        $resolvedBy = $this->resolvedById($transaction);
+        $resolvedAt = $this->resolvedAt($transaction);
 
         return [
             'id' => $transaction->id,
             'transaction_no' => $transaction->transaction_no,
+            'order_no' => $orderNo,
             'type' => $transaction->type->value,
             'status' => $transaction->status->value,
             'direction' => $direction,
@@ -137,11 +208,13 @@ class TransactionService
                 ]
                 : null,
             'actor_type' => $transaction->actor_type?->value,
-            'actor_id' => $transaction->actor_id,
+            'actor_id' => $transaction->actor_type === WalletActorType::System ? null : $transaction->actor_id,
+            'actor_name' => $transaction->actor_type === WalletActorType::Admin ? $adminName : null,
             'ip_address' => $transaction->ip_address,
             'user_agent' => $transaction->user_agent,
             'idempotency_key' => $transaction->idempotency_key,
             'reversal_of' => $transaction->reversalOf?->transaction_no,
+            'reversal_of_note' => $transaction->reversalOf?->note,
             'related_transaction' => $transaction->relatedTransaction
                 ? [
                     'id' => $transaction->relatedTransaction->id,
@@ -149,6 +222,9 @@ class TransactionService
                 ]
                 : null,
             'note' => $transaction->note,
+            'resolved_by' => $resolvedBy,
+            'resolved_by_name' => $resolvedByName,
+            'resolved_at' => $resolvedAt,
             'wallet_entry' => $liabilityEntry
                 ? [
                     'type' => $direction,

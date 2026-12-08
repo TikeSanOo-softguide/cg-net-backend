@@ -38,6 +38,8 @@ class CustomerController extends Controller
     {
         $search = trim((string) $request->string('search'));
         $status = $request->string('status')->toString();
+        $serviceType = $request->string('service_type')->toString();
+        $serviceType = in_array($serviceType, ['FTTH', 'CG'], true) ? $serviceType : '';
         $sort = $request->string('sort')->toString();
         $direction = $request->string('direction')->toString() === 'asc' ? 'asc' : 'desc';
         $sortable = ['name', 'status', 'wallet', 'created_at'];
@@ -56,13 +58,18 @@ class CustomerController extends Controller
                 $query->where(function ($query) use ($search): void {
                     $query
                         ->whereLike('users.name', '%' . $search . '%')
-                        ->orWhereLike('users.phone', '%' . ltrim($search, '+') . '%');
+                        ->orWhereLike('users.phone', '%' . ltrim($search, '+') . '%')
+                        ->orWhereLike('users.broadband_account_number', '%' . ltrim($search, '+') . '%');
                 });
             })
             ->when($status !== '' && in_array($status, array_column(UserStatus::cases(), 'value'), true), function (
                 $query,
             ) use ($status): void {
                 $query->where('users.status', $status);
+            })
+            ->when($serviceType !== '', function ($query) use ($serviceType): void {
+                $values = $serviceType === 'CG' ? ['CG', 'CG Router'] : ['FTTH'];
+                $query->whereIn('users.service_type', $values);
             })
             ->when(
                 $sort === 'wallet',
@@ -78,7 +85,8 @@ class CustomerController extends Controller
                     'phone' => $customer->phone,
                     'status' => $customer->status->value,
                     'wallet_balance' => $customer->wallet?->balance ?? '0.00',
-                    'broadband_connected' => $customer->broadband_account_number !== null,
+                    'service_type' => $customer->service_type,
+                    'broadband_account_number' => $customer->broadband_account_number,
                     'created_at' => $customer->created_at?->toDateString(),
                 ];
             });
@@ -88,6 +96,7 @@ class CustomerController extends Controller
             'filters' => [
                 'search' => $search,
                 'status' => $status,
+                'service_type' => $serviceType,
                 'sort' => $sort,
                 'direction' => $direction,
             ],
@@ -338,6 +347,7 @@ class CustomerController extends Controller
                         ->values() ?? collect(),
             ],
             'transactionPage' => $transactionPage,
+            'transactionTypeTotals' => $transactionPage ? $transactions->totalsByType($transactionFilters) : [],
             'transactionFilters' => [
                 'customer_id' => $customer->id,
                 'search' => $transactionFilters['search'],

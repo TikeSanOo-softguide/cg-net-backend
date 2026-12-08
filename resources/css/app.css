@@ -19,6 +19,10 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
+input.hide-native-password-reveal::-ms-reveal {
+    display: none;
+}
+
 @keyframes dialog-fade-in {
     from {
         opacity: 0;

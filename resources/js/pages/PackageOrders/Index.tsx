@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
-import { CalendarIcon, CheckCircle2Icon, EyeIcon, PackageIcon, RotateCcwIcon, SearchIcon, XIcon } from 'lucide-react';
+import {
+    CalendarIcon,
+    CheckCircle2Icon,
+    EyeIcon,
+    EyeOffIcon,
+    PackageIcon,
+    RotateCcwIcon,
+    SearchIcon,
+    XIcon,
+} from 'lucide-react';
 
 import { BackButton } from '@/components/BackButton';
 import { CopyValueButton } from '@/components/CopyValueButton';
@@ -16,6 +25,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { DatePicker } from '@/components/ui/date-picker';
 import { FormField } from '@/components/ui/form-field';
+import { ReviewActionDialog, type ReviewAction } from '@/components/transactions/ReviewActionDialog';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useCan } from '@/hooks/useCan';
@@ -33,6 +43,8 @@ type PackageOrder = {
     package: string | null;
     transaction_no: string | null;
     order_no: string | null;
+    cg_net_account: string | null;
+    activation_password: string | null;
     activation_result_code: number | null;
     failure_reason: string | null;
     amount: string;
@@ -41,6 +53,10 @@ type PackageOrder = {
     completed_at: string | null;
     snapshot: Record<string, unknown> | null;
     external_response: Record<string, unknown> | null;
+    ledger_note: string | null;
+    resolved_by: number | null;
+    resolved_by_name: string | null;
+    resolved_at: string | null;
     customer_package: { status: string; starts_at: string | null; expires_at: string | null } | null;
 };
 
@@ -85,12 +101,15 @@ export default function PackageOrdersIndex({
     const [packageId, setPackageId] = useState(filters.package_id ? String(filters.package_id) : '');
     const [status, setStatus] = useState(filters.status);
     const [selected, setSelected] = useState<PackageOrder | null>(null);
+    const [showActivationPassword, setShowActivationPassword] = useState(false);
+    const [reviewAction, setReviewAction] = useState<ReviewAction | null>(null);
     const debounce = useRef<number>(0);
     const markingReadOrderIds = useRef(new Set<number>());
 
     useEffect(() => setSearch(initialSearch), [initialSearch]);
     useEffect(() => setPackageId(filters.package_id ? String(filters.package_id) : ''), [filters.package_id]);
     useEffect(() => setStatus(filters.status), [filters.status]);
+    useEffect(() => setShowActivationPassword(false), [selected?.id]);
     useEffect(() => {
         if (open_order_id === null) return;
 
@@ -138,6 +157,8 @@ export default function PackageOrdersIndex({
 
     const closeOrderDetails = () => {
         setSelected(null);
+        setShowActivationPassword(false);
+        setReviewAction(null);
 
         const currentUrl = new URL(window.location.href);
         if (!currentUrl.searchParams.has('open_package_order')) return;
@@ -231,6 +252,20 @@ export default function PackageOrdersIndex({
             searchValue: (row) => `${row.customer.name ?? ''} ${row.customer.phone ?? ''}`,
         },
         {
+            id: 'cg_net_account',
+            header: t('customers.account_number'),
+            cell: (row) =>
+                row.cg_net_account ? (
+                    <span className="flex items-center gap-1.5 font-mono text-xs">
+                        {row.cg_net_account}
+                        <CopyValueButton value={row.cg_net_account} label={t('customers.account_number')} />
+                    </span>
+                ) : (
+                    '—'
+                ),
+            searchValue: (row) => row.cg_net_account ?? '',
+        },
+        {
             id: 'package',
             header: t('customers.package'),
             cell: (row) => row.package ?? '—',
@@ -258,6 +293,11 @@ export default function PackageOrdersIndex({
             id: 'created_at',
             header: t('common.created_at'),
             cell: (row) => formatDateTime(row.created_at),
+        },
+        {
+            id: 'completed_at',
+            header: t('package_orders.completed_at'),
+            cell: (row) => formatDateTime(row.completed_at),
         },
     ];
 
@@ -305,6 +345,7 @@ export default function PackageOrdersIndex({
                                     value={search}
                                     onChange={(event) => updateSearch(event.target.value)}
                                     placeholder={t('package_orders.search_placeholder')}
+                                    placeholderTooltip
                                     aria-label={t('package_orders.search_placeholder')}
                                     className={toolbarInputClass}
                                 />
@@ -440,7 +481,9 @@ export default function PackageOrdersIndex({
                                                     label={t('transactions.number')}
                                                 />
                                             </span>
-                                        ) : null
+                                        ) : (
+                                            '-'
+                                        )
                                     }
                                 />
                                 <DetailItem
@@ -451,18 +494,7 @@ export default function PackageOrdersIndex({
                                     label={t('common.status')}
                                     value={<StatusBadge status={selected.status} />}
                                 />
-                                <DetailItem
-                                    label={t('package_orders.activation_result_code')}
-                                    value={selected.activation_result_code}
-                                />
-                                <DetailItem
-                                    label={t('package_orders.failure_reason')}
-                                    value={selected.failure_reason}
-                                />
-                                <DetailItem
-                                    label={t('transactions.customer')}
-                                    value={selected.customer.name}
-                                />
+                                <DetailItem label={t('transactions.customer')} value={selected.customer.name} />
                                 <DetailItem
                                     label={t('transactions.detail_fields.customer_phone')}
                                     value={
@@ -478,21 +510,54 @@ export default function PackageOrdersIndex({
                                         ) : null
                                     }
                                 />
-                                <DetailItem label={t('menu.packages')} value={selected.package} />
+                                <DetailItem label={t('customers.package')} value={selected.package} />
                                 <DetailItem
                                     label={t('transactions.amount')}
                                     value={formatTopUpAmount(selected.amount)}
                                 />
                                 <DetailItem
-                                    label={t('common.created_at')}
-                                    value={formatDateTime(selected.created_at)}
+                                    label={t('customers.account_number')}
+                                    value={selected.cg_net_account ?? '-'}
+                                />
+                                <DetailItem
+                                    label={t('auth.password')}
+                                    value={
+                                        selected.activation_password ? (
+                                            <span className="flex items-center gap-1.5">
+                                                <span className="w-15 shrink-0">
+                                                    {showActivationPassword ? selected.activation_password : '••••••'}
+                                                </span>
+                                                <Button
+                                                    type="button"
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    className="size-6 min-h-6 min-w-6 p-0 text-muted-foreground hover:bg-transparent hover:text-primary active:bg-transparent"
+                                                    onClick={() => setShowActivationPassword((visible) => !visible)}
+                                                    aria-label={
+                                                        showActivationPassword
+                                                            ? t('auth.hide_password')
+                                                            : t('auth.show_password')
+                                                    }
+                                                    aria-pressed={showActivationPassword}
+                                                >
+                                                    {showActivationPassword ? (
+                                                        <EyeOffIcon className="size-3.5" />
+                                                    ) : (
+                                                        <EyeIcon className="size-3.5" />
+                                                    )}
+                                                </Button>
+                                                <CopyValueButton
+                                                    value={selected.activation_password}
+                                                    label={t('auth.password')}
+                                                />
+                                            </span>
+                                        ) : (
+                                            '-'
+                                        )
+                                    }
                                 />
                                 {selected.customer_package ? (
                                     <>
-                                        <DetailItem
-                                            label={t('package_orders.service_details')}
-                                            value={<StatusBadge status={selected.customer_package.status} />}
-                                        />
                                         <DetailItem
                                             label={t('package_orders.starts_at')}
                                             value={formatDateTime(selected.customer_package.starts_at)}
@@ -501,7 +566,51 @@ export default function PackageOrdersIndex({
                                             label={t('package_orders.expires_at')}
                                             value={formatDateTime(selected.customer_package.expires_at)}
                                         />
+                                        <DetailItem
+                                            label={t('package_orders.service_details')}
+                                            value={<StatusBadge status={selected.customer_package.status} />}
+                                            fullWidth
+                                        />
                                     </>
+                                ) : null}
+                                <DetailItem
+                                    label={t('package_orders.activation_result_code')}
+                                    value={selected.activation_result_code}
+                                />
+                                <DetailItem
+                                    label={t('package_orders.failure_reason')}
+                                    value={selected.failure_reason}
+                                />
+                                <DetailItem
+                                    label={t('common.created_at')}
+                                    value={formatDateTime(selected.created_at)}
+                                />
+                                <DetailItem
+                                    label={t('package_orders.completed_at')}
+                                    value={formatDateTime(selected.completed_at)}
+                                />
+                                {selected.resolved_by !== null ? (
+                                    <DetailItem
+                                        label={t('transactions.detail_fields.resolved_by')}
+                                        value={
+                                            selected.resolved_by_name
+                                                ? `${selected.resolved_by} (${selected.resolved_by_name})`
+                                                : selected.resolved_by
+                                        }
+                                    />
+                                ) : null}
+                                {selected.resolved_at ? (
+                                    <DetailItem
+                                        label={t('transactions.detail_fields.resolved_at')}
+                                        value={formatDateTime(selected.resolved_at)}
+                                    />
+                                ) : null}
+                                {selected.ledger_note ? (
+                                    <DetailItem
+                                        label={t('transactions.detail_fields.note')}
+                                        value={selected.ledger_note}
+                                        fullWidth
+                                    />
                                 ) : null}
                             </dl>
                             <div className="mt-5 grid w-full gap-4">
@@ -518,18 +627,7 @@ export default function PackageOrdersIndex({
                                     type="button"
                                     size="sm"
                                     className="h-8 gap-1 rounded-[6px] px-2.5 text-[11px]"
-                                    onClick={() =>
-                                        router.post(
-                                            `/billing/package-orders/${selected.id}/review/complete`,
-                                            {},
-                                            {
-                                                preserveScroll: true,
-                                                onSuccess: (page) => {
-                                                    if (page.props.flash.success) closeOrderDetails();
-                                                },
-                                            },
-                                        )
-                                    }
+                                    onClick={() => setReviewAction('complete')}
                                 >
                                     <CheckCircle2Icon className="size-3.5" />
                                     {t('transactions.review.complete')}
@@ -539,18 +637,7 @@ export default function PackageOrdersIndex({
                                     size="sm"
                                     variant="outline"
                                     className="h-8 gap-1 rounded-[6px] px-2.5 text-[11px]"
-                                    onClick={() =>
-                                        router.post(
-                                            `/billing/package-orders/${selected.id}/review/refund`,
-                                            {},
-                                            {
-                                                preserveScroll: true,
-                                                onSuccess: (page) => {
-                                                    if (page.props.flash.success) closeOrderDetails();
-                                                },
-                                            },
-                                        )
-                                    }
+                                    onClick={() => setReviewAction('refund')}
                                 >
                                     <RotateCcwIcon className="size-3.5" />
                                     {t('transactions.review.refund')}
@@ -560,6 +647,19 @@ export default function PackageOrdersIndex({
                     </div>
                 ) : null}
             </FormDialog>
+
+            {selected && reviewAction ? (
+                <ReviewActionDialog
+                    open
+                    onOpenChange={(open) => {
+                        if (!open) setReviewAction(null);
+                    }}
+                    action={reviewAction}
+                    endpoint={`/billing/package-orders/${selected.id}/review/${reviewAction === 'complete' ? 'complete' : 'refund'}`}
+                    description={selected.order_no ?? selected.transaction_no ?? ''}
+                    onSuccess={closeOrderDetails}
+                />
+            ) : null}
         </>
     );
 }
@@ -574,11 +674,13 @@ function transactionHref(transactionNo: string): string {
     return `/billing/transactions?${query.toString()}`;
 }
 
-function DetailItem({ label, value }: { label: string; value: ReactNode }) {
+function DetailItem({ label, value, fullWidth = false }: { label: string; value: ReactNode; fullWidth?: boolean }) {
     return (
-        <div className="min-w-0 rounded-xl border border-border/60 bg-muted/20 p-3.5">
+        <div
+            className={`min-w-0 rounded-xl border border-border/60 bg-muted/20 p-3.5${fullWidth ? ' sm:col-span-2' : ''}`}
+        >
             <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-            <dd className="mt-1 break-words text-sm font-semibold text-foreground">
+            <dd className="mt-0.5 break-words text-sm font-semibold text-foreground">
                 <span className="flex items-center gap-1.5">{value ?? '—'}</span>
             </dd>
         </div>

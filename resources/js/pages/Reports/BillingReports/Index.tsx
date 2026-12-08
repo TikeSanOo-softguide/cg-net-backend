@@ -151,7 +151,7 @@ export default function BillingReportsIndex({
     const methodColors = ['#4F46E5', '#E11D48', '#0EA5E9', '#14B8A6'];
     const trendStatusLabels: Record<string, string> = {
         successful: t('billing_report.successful_payment_points'),
-        pending: t('billing_report.pending_payment_points'),
+        processing: t('billing_report.processing_payment_points'),
         failed: t('billing_report.failed_payment_points'),
         refunded: t('billing_report.refunded_points'),
     };

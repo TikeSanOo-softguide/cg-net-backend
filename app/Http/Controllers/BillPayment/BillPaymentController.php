@@ -46,12 +46,17 @@ class BillPaymentController extends Controller
                 'customer_name' => $customer?->name,
                 'customer_phone' => $customer?->phone,
                 'broadband_account_number' => $payment->broadband_account_number,
+                'package' => is_array($payment->snapshot) ? $payment->snapshot['product_name'] ?? null : null,
                 'order_no' => $payment->order_no,
                 'service_type' => $payment->service_type,
                 'product_id' => $payment->product_id,
                 'product_price' => $payment->product_price,
                 'snapshot' => $payment->snapshot,
                 'remark' => $payment->remark,
+                'ledger_note' => $transaction?->note,
+                'resolved_by' => $transaction?->resolved_by,
+                'resolved_by_name' => $transaction?->resolvedBy?->username,
+                'resolved_at' => $transaction?->resolved_at?->toISOString(),
                 'status' => $payment->status->value,
                 'external_response' => $payment->external_response,
                 'created_at' => $payment->created_at?->toIso8601String(),
@@ -93,8 +98,16 @@ class BillPaymentController extends Controller
             return back()->with('error', 'transactions.review_unavailable');
         }
 
+        $validated = $request->validate([
+            'note' => ['required', 'string', 'max:500'],
+        ]);
+
         try {
-            $payments->resolveReviewSuccessfully($transaction, (int) $request->user()->getAuthIdentifier());
+            $payments->resolveReviewSuccessfully(
+                $transaction,
+                (int) $request->user()->getAuthIdentifier(),
+                $validated['note'],
+            );
         } catch (InternetBillPaymentReviewConflict) {
             return back()->with('error', 'transactions.review_unavailable');
         }
@@ -123,8 +136,19 @@ class BillPaymentController extends Controller
             return back()->with('error', 'transactions.review_unavailable');
         }
 
+        $validated = $request->validate([
+            'note' => ['required', 'string', 'max:500'],
+        ]);
+
         try {
-            $payments->refundReviewPayment($transaction, $user, (int) $request->user()->getAuthIdentifier());
+            $payments->refundReviewPayment(
+                $transaction,
+                $user,
+                (int) $request->user()->getAuthIdentifier(),
+                $validated['note'],
+                $request->ip(),
+                $request->userAgent(),
+            );
         } catch (InternetBillPaymentReviewConflict) {
             return back()->with('error', 'transactions.review_unavailable');
         }
@@ -161,7 +185,7 @@ class BillPaymentController extends Controller
     private function query(array $filters): Builder
     {
         return BillPayment::query()
-            ->with(['ledgerTransaction.wallet.user:id,name,phone'])
+            ->with(['ledgerTransaction.wallet.user:id,name,phone', 'ledgerTransaction.resolvedBy:id,username'])
             ->whereHas('ledgerTransaction', function (Builder $query): void {
                 $query->whereIn('type', LedgerTransactionType::internetBillValues());
             })
@@ -171,7 +195,10 @@ class BillPaymentController extends Controller
             )
             ->when(
                 $filters['service_type'] !== '',
-                fn(Builder $query) => $query->where('service_type', $filters['service_type']),
+                fn(Builder $query) => $query->whereIn(
+                    'service_type',
+                    $filters['service_type'] === 'CG' ? ['CG', 'CG Router'] : [$filters['service_type']],
+                ),
             )
             ->when($filters['payment_id'] > 0, fn(Builder $query) => $query->whereKey($filters['payment_id']))
             ->when($filters['search'] !== '', function (Builder $query) use ($filters): void {

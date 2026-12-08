@@ -1,15 +1,10 @@
 import { useState } from 'react';
 import { router } from '@inertiajs/react';
-import { BanIcon, CheckCircleIcon, LoaderCircleIcon, MoreVerticalIcon } from 'lucide-react';
+import { BanIcon, CheckCircleIcon, EyeIcon } from 'lucide-react';
 import { DataTable } from '@/components/DataTable';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { StatusBadge } from '@/components/StatusBadge';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+import { TableActionButton } from '@/components/TableActionButton';
 import { FormControl } from '@/components/ui/form-control';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
@@ -74,7 +69,6 @@ export function TopUpCardImportTable({
                 pagination={pagination}
                 suppressVisitLoading={importProcessing}
                 getRowId={(row) => String(row.id)}
-                directActions
                 showSearch={false}
                 emptyLabel={t('top_up_cards.empty_table')}
                 filters={
@@ -172,60 +166,38 @@ export function TopUpCardImportTable({
                         cell: (row) => formatDate(row.expires_at) ?? '—',
                     },
                 ]}
-                actions={(row) =>
-                    !can('top-up-cards.update') ? null : row.status === 'pending' ? (
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="whitespace-nowrap"
-                            disabled={activationProcessing && activating?.id === row.id}
-                            onClick={(event) => {
-                                event.stopPropagation();
-                                setActivating(row);
-                            }}
-                        >
-                            {activationProcessing && activating?.id === row.id ? (
-                                <LoaderCircleIcon className="animate-spin" />
-                            ) : (
-                                <CheckCircleIcon />
-                            )}
-                            {activationProcessing && activating?.id === row.id
-                                ? t('top_up_cards.activating_batch')
-                                : t('top_up_cards.activate_batch')}
-                        </Button>
-                    ) : row.status === 'active' ? (
-                        blockProcessing && blocking?.id === row.id ? (
-                            <Button type="button" variant="outline" size="sm" className="whitespace-nowrap" disabled>
-                                <LoaderCircleIcon className="animate-spin" />
-                                {t('top_up_cards.blocking_batch')}
-                            </Button>
-                        ) : (
-                            <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                    <button
-                                        type="button"
-                                        aria-label={t('common.actions')}
-                                        aria-haspopup="menu"
-                                        className="group relative z-[2] inline-flex size-7 items-center justify-center rounded-[6px] bg-primary/12 text-primary leading-none transition-all duration-200 ease-out hover:scale-105 hover:bg-primary hover:text-primary-foreground hover:shadow-sm active:scale-95 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none data-[state=open]:bg-primary data-[state=open]:text-primary-foreground data-[state=open]:shadow-sm"
-                                        onClick={(event) => event.stopPropagation()}
-                                    >
-                                        <MoreVerticalIcon
-                                            className="size-3.5 transition-transform duration-200 group-data-[state=open]:rotate-90"
-                                            strokeWidth={1.85}
-                                        />
-                                    </button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent side="top" align="center">
-                                    <DropdownMenuItem variant="destructive" onSelect={() => setBlocking(row)}>
-                                        <BanIcon className="size-4" />
-                                        {t('top_up_cards.block_batch')}
-                                    </DropdownMenuItem>
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                        )
-                    ) : null
-                }
+                actions={(row) => (
+                    <>
+                        <TableActionButton
+                            label={t('top_up_cards.view_cards')}
+                            icon={EyeIcon}
+                            onClick={() =>
+                                router.get('/top-up-cards/card-import', {
+                                    cards: 'all',
+                                    batch: String(row.id),
+                                    return_batch: batchFilter || 'all',
+                                    return_status: statusFilter || 'all',
+                                })
+                            }
+                        />
+                        {can('top-up-cards.update') && row.status === 'pending' ? (
+                            <TableActionButton
+                                label={t('top_up_cards.activate_batch')}
+                                icon={CheckCircleIcon}
+                                tone="success"
+                                onClick={() => setActivating(row)}
+                            />
+                        ) : null}
+                        {can('top-up-cards.update') && row.status === 'active' ? (
+                            <TableActionButton
+                                label={t('top_up_cards.block_batch')}
+                                icon={BanIcon}
+                                tone="danger"
+                                onClick={() => setBlocking(row)}
+                            />
+                        ) : null}
+                    </>
+                )}
             />
 
             <ConfirmDialog
