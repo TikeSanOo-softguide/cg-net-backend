@@ -4,15 +4,17 @@ import { Head, router } from '@inertiajs/react';
 import { PageContent } from '@/components/PageContent';
 import { PageHeader } from '@/components/PageHeader';
 import type { Paginated } from '@/components/Pagination';
+import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/useTranslation';
 import { CardHistoryFilters, type TopUpCardRow } from '@/lib/top-up-cards';
 import { Ban, CalendarX, ClipboardCheck, CreditCard, TicketIcon } from 'lucide-react';
 import { StatCard } from '@/components/StatCard';
-import { TopUpCardHistoryTable } from '@/components/top-up-cards/TopUpCardHistoryTable';
+import { TopUpCardHistoryTable, type CardHistoryExportStatus } from '@/components/top-up-cards/TopUpCardHistoryTable';
 
 type Props = {
     cards: Paginated<TopUpCardRow>;
     generated: TopUpCardRow[];
+    canViewPins: boolean;
     amounts: number[];
     batches: {
         id: number;
@@ -58,10 +60,20 @@ function visitIndex(filters: CardHistoryFilters, onStart?: () => void, onFinish?
     );
 }
 
-export default function CardHistory({ cards, batches, generated = [], amounts, offices, stats, filters }: Props) {
+export default function CardHistory({
+    cards,
+    batches,
+    generated = [],
+    canViewPins,
+    amounts,
+    offices,
+    stats,
+    filters,
+}: Props) {
     const { t } = useTranslation();
     const [search, setSearch] = useState(filters.search);
     const [tableLoading, setTableLoading] = useState(false);
+    const [exportStatus, setExportStatus] = useState<CardHistoryExportStatus | null>(null);
     const debounce = useRef<number>(0);
 
     useEffect(() => {
@@ -128,15 +140,32 @@ export default function CardHistory({ cards, batches, generated = [], amounts, o
             <PageContent>
                 <PageHeader />
                 <StatCard items={cardList} className="xl:grid-cols-6" />
+                {exportStatus ? (
+                    <div
+                        role="status"
+                        className="mb-3 ml-auto flex w-fit max-w-full flex-wrap items-center justify-end gap-x-2 gap-y-1 border-b border-border px-1 py-2 text-right text-[14px] text-foreground"
+                    >
+                        <Spinner size="xs" />
+                        <span className="font-semibold">
+                            {exportStatus.processing && exportStatus.total !== null
+                                ? t('top_up_cards.history_export_progress')
+                                      .replace(':processed', exportStatus.processed.toLocaleString())
+                                      .replace(':total', exportStatus.total.toLocaleString())
+                                : t('top_up_cards.history_export_processing')}
+                        </span>
+                    </div>
+                ) : null}
                 <div className="print:hidden">
                     <TopUpCardHistoryTable
                         cards={cards}
+                        canViewPins={canViewPins}
                         amounts={amounts}
                         batches={batches}
                         offices={offices}
                         filters={filters}
                         search={search}
                         loading={tableLoading}
+                        onExportStatusChange={setExportStatus}
                         onSearchChange={(value) => {
                             setSearch(value);
                             window.clearTimeout(debounce.current);

@@ -28,7 +28,7 @@ use LogicException;
         'ledger_transaction_id',
     ]),
 ]
-#[Hidden(['pin'])]
+#[Hidden(['pin', 'pin_encrypted'])]
 class TopUpCard extends Model
 {
     /** @use HasFactory<TopUpCardFactory> */

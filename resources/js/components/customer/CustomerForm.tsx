@@ -199,7 +199,7 @@ export function CustomerForm({ form, onSubmit, mode = 'create', submitLabel, onC
                                         : t('customers.password_optional')
                                 }
                                 aria-invalid={fieldState('password') === 'error'}
-                                className={`${formControlStateClass(fieldState('password'))} pe-10`}
+                                className={`${formControlStateClass(fieldState('password'))} pe-10 hide-native-password-reveal`}
                                 onBlur={() => markTouched('password')}
                                 onChange={(event) => setField('password', event.target.value)}
                             />
@@ -234,7 +234,7 @@ export function CustomerForm({ form, onSubmit, mode = 'create', submitLabel, onC
                                         : undefined
                                 }
                                 aria-invalid={fieldState('password_confirmation') === 'error'}
-                                className={`${formControlStateClass(fieldState('password_confirmation'))} pe-10`}
+                                className={`${formControlStateClass(fieldState('password_confirmation'))} pe-10 hide-native-password-reveal`}
                                 onBlur={() => markTouched('password_confirmation')}
                                 onChange={(event) => setField('password_confirmation', event.target.value)}
                             />

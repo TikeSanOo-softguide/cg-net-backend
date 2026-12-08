@@ -444,6 +444,15 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
             Route::get('/card-history', [TopUpCardController::class, 'cardHistory'])
                 ->middleware('can:top-up-cards.menu')
                 ->name('card-history');
+            Route::post('/card-history/export', [TopUpCardController::class, 'queueCardHistoryExport'])
+                ->middleware(['can:top-up-cards.view', 'can:'.AppPermissions::SystemExport])
+                ->name('card-history.export');
+            Route::get('/card-history/export/{exportId}/status', [TopUpCardController::class, 'cardHistoryExportStatus'])
+                ->middleware(['can:top-up-cards.view', 'can:'.AppPermissions::SystemExport])
+                ->name('card-history.export.status');
+            Route::get('/card-history/export/{exportId}/download', [TopUpCardController::class, 'downloadCardHistoryExport'])
+                ->middleware(['can:top-up-cards.view', 'can:'.AppPermissions::SystemExport])
+                ->name('card-history.export.download');
             Route::patch('/{topUpCard}/block', [TopUpCardController::class, 'block'])
                 ->middleware('can:top-up-cards.update')
                 ->name('block');

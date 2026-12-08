@@ -5,18 +5,22 @@ namespace Tests\Feature;
 use App\Enums\ActivityLogEvent;
 use App\Enums\ActivityLogName;
 use App\Enums\TopUpCardStatus;
+use App\Jobs\ExportTopUpCardHistoryJob;
 use App\Jobs\ImportGeneratedTopUpCardsJob;
 use App\Models\Admin;
 use App\Models\Batch;
 use App\Models\Office;
 use App\Models\TopUpCard;
+use App\Models\User;
 use App\Support\AppPermissions;
 use App\Support\CsvImportException;
+use App\Support\TopUpCardHistoryQuery;
 use App\Support\TopUpCardPin;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -75,6 +79,7 @@ class TopUpCardManagementTest extends TestCase
 
         $card = TopUpCard::query()->where('serial_no', $serialNo)->firstOrFail();
         $this->assertSame(TopUpCardStatus::Pending, $card->status);
+        $this->assertSame('1234567890123456', Crypt::decryptString($card->pin_encrypted));
         $this->assertNull($card->activated_at);
         $this->assertNull($card->expires_at);
         $this->assertSame($office->id, $card->office_id);
@@ -94,6 +99,83 @@ class TopUpCardManagementTest extends TestCase
                     ->component('TopUpCards/CardImport')
                     ->where('batchPage.data.0.id', $card->batch_id)
                     ->where('batchPage.data.0.batch_no', $card->batch->batch_no),
+            );
+    }
+
+    public function test_batch_import_page_can_show_cards_from_one_batch_without_leaking_pins_to_staff(): void
+    {
+        $batch = Batch::factory()->create();
+        $cards = TopUpCard::factory()->count(2)->create(['batch_id' => $batch->id]);
+        $firstCard = $cards->firstOrFail();
+        $superAdmin = Admin::factory()->create();
+        $superAdmin->assignRole(AppPermissions::SuperAdmin);
+
+        $this->actingAs($superAdmin, 'web')
+            ->get('/top-up-cards/card-import?cards=all&batch='.$batch->id.'&return_batch=all')
+            ->assertOk()
+            ->assertInertia(
+                fn (Assert $page) => $page
+                    ->component('TopUpCards/CardImport')
+                    ->where('selectedBatch.batch_no', $batch->batch_no)
+                    ->where('canViewPins', true)
+                    ->where('cardPage.total', 2)
+                    ->where('cardPage.data.0.serial_no', $firstCard->serial_no)
+                    ->where('cardPage.data.0.pin', Crypt::decryptString($firstCard->pin_encrypted)),
+            );
+
+        $staffOfficer = Admin::factory()->create();
+        $staffOfficer->assignRole(AppPermissions::StaffOfficer);
+
+        $this->actingAs($staffOfficer, 'web')
+            ->get('/top-up-cards/card-import?cards=all&batch='.$batch->id.'&return_batch=all')
+            ->assertOk()
+            ->assertInertia(
+                fn (Assert $page) => $page
+                    ->component('TopUpCards/CardImport')
+                    ->where('canViewPins', false)
+                    ->where('cardPage.data.0.pin', null),
+            );
+    }
+
+    public function test_batch_card_filters_apply_only_within_the_selected_batch(): void
+    {
+        $batch = Batch::factory()->create();
+        $otherBatch = Batch::factory()->create();
+        $card = TopUpCard::factory()->create([
+            'batch_id' => $batch->id,
+            'serial_no' => 'FILTER-2601',
+            'status' => TopUpCardStatus::Active,
+            'amount' => 50,
+        ]);
+        TopUpCard::factory()->create([
+            'batch_id' => $batch->id,
+            'serial_no' => 'FILTER-2602',
+            'status' => TopUpCardStatus::Pending,
+            'amount' => 50,
+        ]);
+        TopUpCard::factory()->create([
+            'batch_id' => $otherBatch->id,
+            'serial_no' => 'FILTER-2601-OTHER',
+            'status' => TopUpCardStatus::Active,
+            'amount' => 50,
+        ]);
+        $admin = Admin::factory()->create();
+        $admin->assignRole(AppPermissions::SuperAdmin);
+
+        $this->actingAs($admin, 'web')
+            ->get('/top-up-cards/card-import?cards=all&batch='.$batch->id.'&search=FILTER-2601&status=active&amount=50')
+            ->assertOk()
+            ->assertInertia(
+                fn (Assert $page) => $page
+                    ->component('TopUpCards/CardImport')
+                    ->where('cardFilters.batch', (string) $batch->id)
+                    ->where('cardFilters.search', 'FILTER-2601')
+                    ->where('cardFilters.status', 'active')
+                    ->where('cardPage.total', 1)
+                    ->where('cardPage.data.0.id', $card->id)
+                    ->where('cardStats.total', 1)
+                    ->where('cardStats.active', 1)
+                    ->where('cardStats.pending', 0),
             );
     }
 
@@ -810,6 +892,200 @@ class TopUpCardManagementTest extends TestCase
             );
     }
 
+    public function test_card_history_shows_available_pins_but_leaves_legacy_hashes_blank(): void
+    {
+        $actor = Admin::factory()->create();
+        $actor->assignRole(AppPermissions::SuperAdmin);
+        $visiblePin = '1234567890123456';
+        $cardWithPin = TopUpCard::factory()->create([
+            'pin' => TopUpCardPin::hash($visiblePin),
+            'pin_encrypted' => Crypt::encryptString($visiblePin),
+        ]);
+        $legacyCard = TopUpCard::factory()->create([
+            'pin_encrypted' => null,
+            'created_at' => now()->addSecond(),
+        ]);
+
+        $this->actingAs($actor, 'web')
+            ->get('/top-up-cards/card-history?batch=all')
+            ->assertOk()
+            ->assertInertia(
+                fn (Assert $page) => $page
+                    ->component('TopUpCards/CardHistory')
+                    ->where('canViewPins', true)
+                    ->where('cards.data.0.id', $legacyCard->id)
+                    ->where('cards.data.0.pin', null)
+                    ->where('cards.data.1.id', $cardWithPin->id)
+                    ->where('cards.data.1.pin', $visiblePin),
+            );
+    }
+
+    public function test_card_history_export_includes_filtered_pins_and_requires_system_export_permission(): void
+    {
+        $actor = Admin::factory()->create();
+        $actor->assignRole(AppPermissions::SuperAdmin);
+        Storage::fake('local');
+        Queue::fake();
+        $batch = Batch::factory()->create();
+        $pin = '1234567890123456';
+        $card = TopUpCard::factory()->create([
+            'batch_id' => $batch->id,
+            'pin' => TopUpCardPin::hash($pin),
+            'pin_encrypted' => Crypt::encryptString($pin),
+            'amount' => 100,
+        ]);
+        TopUpCard::factory()->create(['amount' => 500]);
+
+        $response = $this->actingAs($actor, 'web')
+            ->postJson('/top-up-cards/card-history/export', [
+                'batch' => (string) $batch->id,
+                'amount' => '100',
+            ])
+            ->assertAccepted()
+            ->assertJsonPath('status', 'queued');
+        $exportId = $response->json('id');
+        $this->assertIsString($exportId);
+
+        $this->actingAs($actor, 'web')
+            ->getJson('/top-up-cards/card-history/export/'.$exportId.'/status')
+            ->assertOk()
+            ->assertJsonPath('status', 'queued');
+
+        $csv = $this->runCardHistoryExport($exportId);
+        $rows = $this->parseCsv($csv);
+        $this->assertSame(
+            ['Serial No.', 'PIN', 'Point Value', 'Status', 'Batch No.', 'Office', 'Activated At', 'Expires At', 'Redeemed By', 'Redeemed At', 'Transaction No.'],
+            $rows[0],
+        );
+        $this->assertSame($card->serial_no, $rows[1][0]);
+        $this->assertSame($pin, $rows[1][1]);
+        $this->assertCount(2, $rows);
+
+        $this->actingAs($actor, 'web')
+            ->getJson('/top-up-cards/card-history/export/'.$exportId.'/status')
+            ->assertOk()
+            ->assertJsonPath('status', 'completed')
+            ->assertJsonPath('processed', 1);
+        $this->actingAs($actor, 'web')
+            ->get('/top-up-cards/card-history/export/'.$exportId.'/download')
+            ->assertOk()
+            ->assertHeader('content-type', 'text/csv; charset=UTF-8')
+            ->assertHeaderContains('content-disposition', '.csv');
+
+        $otherAdmin = Admin::factory()->create();
+        $otherAdmin->assignRole(AppPermissions::SuperAdmin);
+        $this->actingAs($otherAdmin, 'web')
+            ->getJson('/top-up-cards/card-history/export/'.$exportId.'/status')
+            ->assertNotFound();
+
+        $this->autoGrantPermissions = false;
+        $viewer = Admin::factory()->create();
+        $viewer->givePermissionTo('top-up-cards.view');
+
+        $this->actingAs($viewer, 'web')
+            ->postJson('/top-up-cards/card-history/export')
+            ->assertForbidden();
+    }
+
+    public function test_staff_officers_cannot_view_or_export_card_pins(): void
+    {
+        $staffOfficer = Admin::factory()->create();
+        $staffOfficer->assignRole(AppPermissions::StaffOfficer);
+        $staffOfficer->givePermissionTo(AppPermissions::SystemExport);
+        Storage::fake('local');
+        Queue::fake();
+        $pin = '1234567890123456';
+        $card = TopUpCard::factory()->create([
+            'pin' => TopUpCardPin::hash($pin),
+            'pin_encrypted' => Crypt::encryptString($pin),
+        ]);
+        $this->actingAs($staffOfficer, 'web')
+            ->withSession([
+                'top_up_card_export_batch' => [
+                    ['id' => $card->id, 'serial_no' => $card->serial_no, 'pin' => $pin],
+                ],
+            ])
+            ->get('/top-up-cards/card-history?batch=all')
+            ->assertOk()
+            ->assertInertia(
+                fn (Assert $page) => $page
+                    ->component('TopUpCards/CardHistory')
+                    ->where('canViewPins', false)
+                    ->has('generated', 0)
+                    ->where('cards.data.0.pin', null),
+            );
+
+        $response = $this->actingAs($staffOfficer, 'web')
+            ->postJson('/top-up-cards/card-history/export', ['batch' => 'all'])
+            ->assertAccepted();
+        $rows = $this->parseCsv($this->runCardHistoryExport($response->json('id')));
+        $this->assertNotContains('PIN', $rows[0]);
+        $this->assertSame($card->serial_no, $rows[1][0]);
+        $this->assertCount(count($rows[0]), $rows[1]);
+    }
+
+    public function test_card_history_export_streams_rows_across_query_chunks(): void
+    {
+        $actor = Admin::factory()->create();
+        $actor->assignRole(AppPermissions::SuperAdmin);
+        Storage::fake('local');
+        Queue::fake();
+        $batch = Batch::factory()->create();
+        $office = Office::factory()->create();
+        $now = now();
+
+        $cards = [];
+
+        for ($index = 1; $index <= 1001; $index++) {
+            $cards[] = [
+                'serial_no' => str_pad((string) $index, 16, '0', STR_PAD_LEFT),
+                'pin' => str_pad((string) $index, 64, '0', STR_PAD_LEFT),
+                'pin_encrypted' => null,
+                'amount' => 100,
+                'status' => TopUpCardStatus::Active->value,
+                'generate_date' => $now->toDateString(),
+                'activated_at' => $now->toDateString(),
+                'expires_at' => $now->copy()->addYear()->toDateString(),
+                'redeemed_at' => null,
+                'redeemed_by' => null,
+                'office_id' => $office->id,
+                'batch_id' => $batch->id,
+                'ledger_transaction_id' => null,
+                'created_at' => $now,
+                'updated_at' => $now,
+                'deleted_at' => null,
+            ];
+        }
+
+        foreach (array_chunk($cards, 50) as $chunk) {
+            DB::table('top_up_card')->insert($chunk);
+        }
+
+        $response = $this->actingAs($actor, 'web')
+            ->postJson('/top-up-cards/card-history/export', ['batch' => 'all'])
+            ->assertAccepted();
+        $rows = $this->parseCsv($this->runCardHistoryExport($response->json('id')));
+        $this->assertCount(1002, $rows);
+        $this->assertContains('0000000000001001', array_column(array_slice($rows, 1), 0));
+    }
+
+    public function test_card_history_export_escapes_spreadsheet_formulas_in_text_fields(): void
+    {
+        $actor = Admin::factory()->create();
+        $actor->assignRole(AppPermissions::SuperAdmin);
+        Storage::fake('local');
+        Queue::fake();
+        $redeemedBy = User::factory()->create(['name' => '=1+1']);
+        TopUpCard::factory()->redeemed($redeemedBy)->create();
+
+        $response = $this->actingAs($actor, 'web')
+            ->postJson('/top-up-cards/card-history/export', ['batch' => 'all'])
+            ->assertAccepted();
+
+        $rows = $this->parseCsv($this->runCardHistoryExport($response->json('id')));
+        $this->assertSame("'=1+1", $rows[1][8]);
+    }
+
     public function test_card_history_defaults_to_latest_imported_batch_but_all_can_be_selected(): void
     {
         $actor = Admin::factory()->create();
@@ -961,5 +1237,45 @@ class TopUpCardManagementTest extends TestCase
                     'blocked' => 0,
                 ]),
         );
+    }
+
+    /**
+     * @return list<list<string|null>>
+     */
+    private function parseCsv(string $contents): array
+    {
+        if (str_starts_with($contents, "\xEF\xBB\xBF")) {
+            $contents = substr($contents, 3);
+        }
+
+        $stream = fopen('php://temp', 'r+');
+
+        if ($stream === false) {
+            throw new \RuntimeException('Unable to open the CSV test stream.');
+        }
+
+        fwrite($stream, $contents);
+        rewind($stream);
+
+        $rows = [];
+
+        while (($row = fgetcsv($stream, null, ',', '"', '')) !== false) {
+            $rows[] = $row;
+        }
+
+        fclose($stream);
+
+        return $rows;
+    }
+
+    private function runCardHistoryExport(string $exportId): string
+    {
+        $job = Queue::pushedJobs()[ExportTopUpCardHistoryJob::class][0]['job'];
+        $job->handle(app(TopUpCardHistoryQuery::class));
+
+        $state = Cache::get(ExportTopUpCardHistoryJob::cacheKey($exportId));
+        $this->assertSame('completed', $state['status']);
+
+        return Storage::disk('local')->get($state['path']);
     }
 }

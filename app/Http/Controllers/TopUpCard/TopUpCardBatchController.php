@@ -8,12 +8,17 @@ use App\Enums\BatchStatus;
 use App\Enums\TopUpCardStatus;
 use App\Http\Controllers\Controller;
 use App\Jobs\ImportGeneratedTopUpCardsJob;
+use App\Models\Admin;
 use App\Models\Batch;
+use App\Models\Office;
+use App\Models\TopUpCard;
+use App\Support\AppPermissions;
 use App\Support\CsvImportException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -29,6 +34,111 @@ class TopUpCardBatchController extends Controller
             : (string) $request->session()->get('top_up_card_office_batch', '');
         $status = $request->string('status')->toString();
         $batchStatus = BatchStatus::tryFrom($status);
+        $canViewPins = $this->canViewPins($request);
+        $cardFilters = $this->cardHistoryFilters($request, $batch);
+        $selectedBatch = null;
+        $cardPage = null;
+        $cardAmounts = [];
+        $cardOffices = [];
+        $cardStats = [
+            'total' => 0,
+            'pending' => 0,
+            'active' => 0,
+            'used' => 0,
+            'expired' => 0,
+            'blocked' => 0,
+        ];
+
+        if ($request->string('cards')->toString() === 'all') {
+            abort_unless(ctype_digit($batch), 404);
+            $selectedBatch = Batch::query()->findOrFail((int) $batch);
+            $cardQuery = $selectedBatch
+                ->topUpCards()
+                ->with(['redeemedBy:id,name', 'office:id,name_en,name_mm,name_zh,cd'])
+                ->when($cardFilters['search'] !== '', function ($query) use ($cardFilters): void {
+                    $query->whereLike('serial_no', '%'.$cardFilters['search'].'%');
+                })
+                ->when($cardFilters['status'] !== '', function ($query) use ($cardFilters): void {
+                    $query->where('status', $cardFilters['status']);
+                })
+                ->when($cardFilters['amount'] !== '' && is_numeric($cardFilters['amount']), function ($query) use ($cardFilters): void {
+                    $query->where('amount', $cardFilters['amount']);
+                })
+                ->when(ctype_digit($cardFilters['office']), function ($query) use ($cardFilters): void {
+                    $query->where('office_id', (int) $cardFilters['office']);
+                })
+                ->when($cardFilters['from'] !== '', function ($query) use ($cardFilters): void {
+                    $query->whereDate('created_at', '>=', $cardFilters['from']);
+                })
+                ->when($cardFilters['to'] !== '', function ($query) use ($cardFilters): void {
+                    $query->whereDate('created_at', '<=', $cardFilters['to']);
+                })
+                ->orderBy($cardFilters['sort'], $cardFilters['direction']);
+
+            $cardPage = $cardQuery
+                ->paginate(100, ['*'], 'card_page')
+                ->withQueryString()
+                ->through(fn (TopUpCard $card): array => [
+                    'id' => $card->id,
+                    'serial_no' => $card->serial_no,
+                    'pin' => $canViewPins && $card->pin_encrypted !== null
+                        ? Crypt::decryptString($card->pin_encrypted)
+                        : null,
+                    'amount' => $card->amount,
+                    'status' => $card->status->value,
+                    'generate_date' => $card->generate_date?->toDateString(),
+                    'activated_at' => $card->activated_at?->toDateString(),
+                    'expires_at' => $card->expires_at?->toDateString(),
+                    'redeemed_at' => $card->redeemed_at?->toIso8601String(),
+                    'redeemed_by' => $card->redeemedBy?->name,
+                    'office' => $card->office
+                        ? [
+                            'name' => $card->office->localizedName(),
+                            'code' => (string) $card->office->cd,
+                        ]
+                        : null,
+                ]);
+
+            $cardAmounts = $selectedBatch->topUpCards()
+                ->select('amount')
+                ->distinct()
+                ->orderBy('amount')
+                ->pluck('amount')
+                ->map(fn ($amount): int => (int) $amount)
+                ->all();
+
+            $cardOffices = Office::query()
+                ->whereIn('id', $selectedBatch->topUpCards()->select('office_id')->distinct())
+                ->select(['id', 'name_en', 'name_mm', 'name_zh', 'cd'])
+                ->orderBy('name_en')
+                ->get()
+                ->map(fn (Office $office): array => [
+                    'id' => (int) $office->id,
+                    'name' => $office->localizedName(),
+                    'code' => (string) $office->cd,
+                ])
+                ->all();
+
+            $statsQuery = $selectedBatch->topUpCards()
+                ->when($cardFilters['status'] !== '', function ($query) use ($cardFilters): void {
+                    $query->where('status', $cardFilters['status']);
+                })
+                ->when($cardFilters['amount'] !== '' && is_numeric($cardFilters['amount']), function ($query) use ($cardFilters): void {
+                    $query->where('amount', $cardFilters['amount']);
+                })
+                ->when(ctype_digit($cardFilters['office']), function ($query) use ($cardFilters): void {
+                    $query->where('office_id', (int) $cardFilters['office']);
+                });
+
+            $cardStats = [
+                'total' => (clone $statsQuery)->count(),
+                'pending' => (clone $statsQuery)->where('status', TopUpCardStatus::Pending)->count(),
+                'active' => (clone $statsQuery)->where('status', TopUpCardStatus::Active)->count(),
+                'used' => (clone $statsQuery)->where('status', TopUpCardStatus::Used)->count(),
+                'expired' => (clone $statsQuery)->where('status', TopUpCardStatus::Expired)->count(),
+                'blocked' => (clone $statsQuery)->where('status', TopUpCardStatus::Blocked)->count(),
+            ];
+        }
 
         $batchPage = Batch::query()
             ->when($batchStatus, fn ($query) => $query->where('status', $batchStatus))
@@ -56,9 +166,61 @@ class TopUpCardBatchController extends Controller
         return Inertia::render('TopUpCards/CardImport', [
             'batchPage' => $batchPage,
             'batches' => $batches,
+            'cardPage' => $cardPage,
+            'selectedBatch' => $selectedBatch
+                ? [
+                    'id' => $selectedBatch->id,
+                    'batch_no' => $selectedBatch->batch_no,
+                    'quantity' => $selectedBatch->quantity,
+                    'total_value' => $selectedBatch->total_value,
+                    'status' => $selectedBatch->status->value,
+                    'expires_at' => $selectedBatch->expires_at?->toDateString(),
+                ]
+                : null,
+            'cardFilters' => $cardFilters,
+            'cardAmounts' => $cardAmounts,
+            'cardOffices' => $cardOffices,
+            'cardStats' => $cardStats,
+            'canViewPins' => $canViewPins,
+            'returnFilters' => [
+                'batch' => $request->string('return_batch')->toString() === 'all'
+                    ? ''
+                    : $request->string('return_batch')->toString(),
+                'status' => $request->string('return_status')->toString() === 'all'
+                    ? ''
+                    : $request->string('return_status')->toString(),
+            ],
             'importProgress' => $this->importProgress($request),
             'filters' => ['batch' => $batch, 'status' => $status],
         ]);
+    }
+
+    /**
+     * @return array{search: string, status: string, amount: string, office: string, batch: string, from: string, to: string, sort: string, direction: string}
+     */
+    private function cardHistoryFilters(Request $request, string $batch): array
+    {
+        $status = $request->string('status')->toString();
+        $sort = $request->string('sort')->toString();
+
+        return [
+            'search' => trim($request->string('search')->toString()),
+            'status' => in_array($status, array_column(TopUpCardStatus::cases(), 'value'), true) ? $status : '',
+            'amount' => $request->string('amount')->toString(),
+            'office' => $request->string('office')->toString(),
+            'batch' => $batch,
+            'from' => $request->string('from')->toString(),
+            'to' => $request->string('to')->toString(),
+            'sort' => in_array($sort, ['serial_no', 'amount', 'status', 'created_at'], true) ? $sort : 'created_at',
+            'direction' => $request->string('direction')->toString() === 'asc' ? 'asc' : 'desc',
+        ];
+    }
+
+    private function canViewPins(Request $request): bool
+    {
+        $admin = $request->user();
+
+        return $admin instanceof Admin && $admin->hasRole(AppPermissions::SuperAdmin);
     }
 
     public function blockBatch(Request $request, Batch $batch): RedirectResponse
@@ -288,5 +450,4 @@ class TopUpCardBatchController extends Controller
     {
         return 'top_up_card_generation:active';
     }
-
 }

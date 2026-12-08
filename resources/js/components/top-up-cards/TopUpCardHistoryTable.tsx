@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { router } from '@inertiajs/react';
 import { BanIcon, CalendarIcon, CircleDotIcon, EyeIcon } from 'lucide-react';
 
@@ -15,6 +15,7 @@ import { toast } from '@/hooks/use-toast';
 import { useCan } from '@/hooks/useCan';
 import { useTranslation } from '@/hooks/useTranslation';
 import { CardHistoryFilters, formatTopUpAmount, formatTopUpDateTime, type TopUpCardRow } from '@/lib/top-up-cards';
+import { TopUpCardPinCell } from '@/components/top-up-cards/TopUpCardPinCell';
 import { formatDate } from '@/lib/utils';
 import { DatePicker } from '../ui/date-picker';
 import { SearchableSelect } from '../SearchableSelect';
@@ -23,6 +24,7 @@ import { FormField } from '../ui/form-field';
 
 type TopUpCardHistoryProps = {
     cards: Paginated<TopUpCardRow>;
+    canViewPins: boolean;
     amounts: number[];
     batches: {
         id: number;
@@ -38,10 +40,44 @@ type TopUpCardHistoryProps = {
     loading?: boolean;
     onSearchChange: (value: string) => void;
     onFilter: (next: CardHistoryFilters) => void;
+    onExportStatusChange: (status: CardHistoryExportStatus | null) => void;
 };
+
+type CardHistoryExportJob = {
+    id: string;
+    status: 'queued' | 'processing' | 'completed' | 'failed';
+    processed: number;
+    total: number | null;
+};
+
+export type CardHistoryExportStatus = {
+    processing: boolean;
+    processed: number;
+    total: number | null;
+};
+
+function isCardHistoryExportJob(payload: unknown): payload is CardHistoryExportJob {
+    if (typeof payload !== 'object' || payload === null) {
+        return false;
+    }
+
+    return (
+        'id' in payload &&
+        typeof payload.id === 'string' &&
+        'status' in payload &&
+        ['queued', 'processing', 'completed', 'failed'].includes(String(payload.status)) &&
+        'processed' in payload &&
+        typeof payload.processed === 'number' &&
+        'total' in payload &&
+        (typeof payload.total === 'number' || payload.total === null)
+    );
+}
+
+const exportStorageKey = 'top-up-card-history-export';
 
 export function TopUpCardHistoryTable({
     cards,
+    canViewPins,
     amounts,
     batches,
     offices,
@@ -50,11 +86,176 @@ export function TopUpCardHistoryTable({
     loading = false,
     onSearchChange,
     onFilter,
+    onExportStatusChange,
 }: TopUpCardHistoryProps) {
     const { t } = useTranslation();
     const can = useCan();
+    const canExport = can('system.export');
     const [blocking, setBlocking] = useState<TopUpCardRow | null>(null);
     const [viewing, setViewing] = useState<TopUpCardRow | null>(null);
+    const [exportJob, setExportJob] = useState<CardHistoryExportJob | null>(null);
+    const [exportStarting, setExportStarting] = useState(false);
+    const exportPollInFlight = useRef(false);
+    const exportPollErrorShown = useRef(false);
+    const exportDownloadStarted = useRef(false);
+
+    useEffect(() => {
+        const id = window.sessionStorage.getItem(exportStorageKey);
+
+        if (id) {
+            setExportJob({ id, status: 'queued', processed: 0, total: null });
+        }
+    }, []);
+
+    useEffect(() => {
+        if (!exportJob || !['queued', 'processing'].includes(exportJob.status)) {
+            return;
+        }
+
+        let active = true;
+        const pollExport = async () => {
+            if (exportPollInFlight.current || document.hidden) {
+                return;
+            }
+
+            exportPollInFlight.current = true;
+
+            try {
+                const response = await fetch(`/top-up-cards/card-history/export/${exportJob.id}/status`, {
+                    credentials: 'same-origin',
+                    headers: {
+                        Accept: 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                });
+                const payload = await response.json().catch(() => null);
+
+                if (response.status === 404) {
+                    window.sessionStorage.removeItem(exportStorageKey);
+                    if (active) {
+                        setExportJob({ ...exportJob, status: 'failed' });
+                    }
+
+                    return;
+                }
+
+                if (!response.ok || !isCardHistoryExportJob(payload)) {
+                    throw new Error(payload?.message ?? t('top_up_cards.history_export_failed'));
+                }
+
+                exportPollErrorShown.current = false;
+                if (active) {
+                    setExportJob(payload);
+                }
+            } catch {
+                if (active && !exportPollErrorShown.current) {
+                    toast({
+                        title: t('toast.error'),
+                        description: t('top_up_cards.history_export_status_error'),
+                    });
+                    exportPollErrorShown.current = true;
+                }
+            } finally {
+                exportPollInFlight.current = false;
+            }
+        };
+
+        void pollExport();
+        const interval = window.setInterval(pollExport, 2000);
+
+        return () => {
+            active = false;
+            window.clearInterval(interval);
+        };
+    }, [exportJob?.id, exportJob?.status, t]);
+
+    useEffect(() => {
+        if (!exportJob) {
+            return;
+        }
+
+        if (exportJob.status === 'completed' && !exportDownloadStarted.current) {
+            exportDownloadStarted.current = true;
+            window.sessionStorage.removeItem(exportStorageKey);
+            window.location.assign(`/top-up-cards/card-history/export/${exportJob.id}/download`);
+        } else if (exportJob.status === 'failed') {
+            window.sessionStorage.removeItem(exportStorageKey);
+            toast({
+                title: t('toast.error'),
+                description: t('top_up_cards.history_export_failed'),
+            });
+        }
+    }, [exportJob?.id, exportJob?.status, t]);
+
+    const startExport = async () => {
+        if (exportStarting || exportJob?.status === 'queued' || exportJob?.status === 'processing') {
+            return;
+        }
+
+        setExportStarting(true);
+
+        try {
+            const xsrfCookie = document.cookie.split('; ').find((cookie) => cookie.startsWith('XSRF-TOKEN='));
+            const xsrfToken = xsrfCookie ? decodeURIComponent(xsrfCookie.slice('XSRF-TOKEN='.length)) : '';
+            const response = await fetch('/top-up-cards/card-history/export', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    ...(xsrfToken ? { 'X-XSRF-TOKEN': xsrfToken } : {}),
+                },
+                body: JSON.stringify({
+                    ...filters,
+                    batch: filters.batch || 'all',
+                }),
+            });
+            const payload = await response.json().catch(() => null);
+
+            if (!response.ok || typeof payload?.id !== 'string') {
+                throw new Error(payload?.message ?? t('top_up_cards.history_export_failed'));
+            }
+
+            exportDownloadStarted.current = false;
+            exportPollErrorShown.current = false;
+            window.sessionStorage.setItem(exportStorageKey, payload.id);
+            setExportJob({
+                id: payload.id,
+                status: 'queued',
+                processed: 0,
+                total: null,
+            });
+            toast({
+                variant: 'success',
+                title: t('toast.success'),
+                description: t('top_up_cards.history_export_started'),
+            });
+        } catch (error) {
+            toast({
+                title: t('toast.error'),
+                description: error instanceof Error ? error.message : t('top_up_cards.history_export_failed'),
+            });
+        } finally {
+            setExportStarting(false);
+        }
+    };
+
+    const exportInProgress = exportStarting || exportJob?.status === 'queued' || exportJob?.status === 'processing';
+
+    useEffect(() => {
+        onExportStatusChange(
+            exportInProgress
+                ? {
+                      processing: exportJob?.status === 'processing',
+                      processed: exportJob?.processed ?? 0,
+                      total: exportJob?.total ?? null,
+                  }
+                : null,
+        );
+    }, [exportInProgress, exportJob?.processed, exportJob?.status, exportJob?.total, onExportStatusChange]);
+
+    useEffect(() => () => onExportStatusChange(null), [onExportStatusChange]);
 
     const batchOptions = React.useMemo(
         () => [
@@ -106,6 +307,8 @@ export function TopUpCardHistoryTable({
                 sort={filters.sort}
                 direction={filters.direction}
                 pagination={cards}
+                showExport={canExport && !exportInProgress}
+                onExport={canExport && !exportInProgress ? startExport : undefined}
                 onSort={(column) => {
                     const nextDirection = filters.sort === column && filters.direction === 'asc' ? 'desc' : 'asc';
                     onFilter({ ...filters, sort: column, direction: nextDirection });
@@ -255,6 +458,18 @@ export function TopUpCardHistoryTable({
                         className: 'font-mono text-[12px]',
                         cell: (row) => row.serial_no,
                     },
+                    ...(canViewPins
+                        ? [
+                              {
+                                  id: 'pin',
+                                  header: t('top_up_cards.pin'),
+                                  className: 'font-mono text-[12px] whitespace-nowrap',
+                                  cell: (row: TopUpCardRow) => (
+                                      <TopUpCardPinCell key={row.id} id={row.id} pin={row.pin ?? null} />
+                                  ),
+                              },
+                          ]
+                        : []),
                     {
                         id: 'amount',
                         header: t('top_up_cards.point_value'),
