@@ -78,6 +78,33 @@ class NotificationTemplateSeeder extends Seeder
                     'description_my' => '{product_name} ကို ({amount}) ဖြင့်ဝယ်ယူမှု မအောင်မြင်ပါ။',
                     'description_zh' => '您购买的 {product_name}（{amount}）未能完成。',
                 ],
+                [
+                    'type' => NotificationTemplateType::InstallationApplicationUnderReview,
+                    'title_en' => 'Installation application processing',
+                    'title_my' => 'အင်တာနက်တပ်ဆင်ခွင့်လျှောက်လွှာကို လုပ်ဆောင်နေပါသည်',
+                    'title_zh' => '宽带安装申请处理中',
+                    'description_en' => 'Your installation application {ticket_number} is under review.',
+                    'description_my' => 'သင်၏ အင်တာနက်တပ်ဆင်ခွင့်လျှောက်လွှာ {ticket_number} ကို စိစစ်နေပါသည်။',
+                    'description_zh' => '您的宽带安装申请 {ticket_number} 正在审核中。',
+                ],
+                [
+                    'type' => NotificationTemplateType::InstallationApplicationApproved,
+                    'title_en' => 'Installation application approved',
+                    'title_my' => 'အင်တာနက်တပ်ဆင်ခွင့်လျှောက်လွှာ အတည်ပြုပြီးပါပြီ',
+                    'title_zh' => '宽带安装申请已批准',
+                    'description_en' => 'Your installation application {ticket_number} has been approved.',
+                    'description_my' => 'သင်၏ အင်တာနက်တပ်ဆင်ခွင့်လျှောက်လွှာ {ticket_number} ကို အတည်ပြုပြီးပါပြီ။',
+                    'description_zh' => '您的宽带安装申请 {ticket_number} 已批准。',
+                ],
+                [
+                    'type' => NotificationTemplateType::InstallationApplicationCancelled,
+                    'title_en' => 'Installation application cancelled',
+                    'title_my' => 'အင်တာနက်တပ်ဆင်ခွင့်လျှောက်လွှာ ပယ်ဖျက်ပြီးပါပြီ',
+                    'title_zh' => '宽带安装申请已取消',
+                    'description_en' => 'Your installation application {ticket_number} has been cancelled.',
+                    'description_my' => 'သင်၏ အင်တာနက်တပ်ဆင်ခွင့်လျှောက်လွှာ {ticket_number} ကို ပယ်ဖျက်ပြီးပါပြီ။',
+                    'description_zh' => '您的宽带安装申请 {ticket_number} 已取消。',
+                ],
             ]
             as $template
         ) {
