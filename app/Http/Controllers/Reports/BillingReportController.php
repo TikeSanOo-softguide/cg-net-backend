@@ -37,7 +37,7 @@ class BillingReportController extends Controller
             'year' => ['nullable', 'integer', 'between:2000,' . now()->year],
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],
-            'status' => ['nullable', Rule::in(['successful', 'pending', 'failed', 'refunded'])],
+            'status' => ['nullable', Rule::in(['successful', 'processing', 'failed', 'refunded'])],
             'method' => [
                 'nullable',
                 Rule::in([
@@ -62,9 +62,9 @@ class BillingReportController extends Controller
         // Collected points = completed top-up + Internet bill + Wi-Fi package amounts.
         $collectedPoints = (int) (clone $payments)->where('status', LedgerTransactionStatus::Completed)->sum('amount');
 
-        // Outstanding points = pending + processing payment amounts still in flight.
+        // Outstanding points = processing payment amounts still in flight.
         $outstandingPoints = (int) (clone $payments)
-            ->whereIn('status', [LedgerTransactionStatus::Pending, LedgerTransactionStatus::Processing])
+            ->where('status', LedgerTransactionStatus::Processing)
             ->sum('amount');
 
         // Successful payments = number of completed payment transactions.
@@ -81,9 +81,9 @@ class BillingReportController extends Controller
 
         $trendStatus = $filters['status'] ?? 'successful';
         $trendTransactions = match ($trendStatus) {
-            'pending' => (clone $scoped)
+            'processing' => (clone $scoped)
                 ->whereIn('type', self::PAYMENT_TYPES)
-                ->whereIn('status', [LedgerTransactionStatus::Pending, LedgerTransactionStatus::Processing]),
+                ->where('status', LedgerTransactionStatus::Processing),
             'failed' => (clone $scoped)
                 ->whereIn('type', self::PAYMENT_TYPES)
                 ->where('status', LedgerTransactionStatus::Failed),

@@ -31,6 +31,7 @@ use App\Services\PackageActivation\PackageActivationServiceInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Throwable;
@@ -361,7 +362,7 @@ class BuyPackageService
         $this->markReview($order, $order->activation_result_code, 'Package activation reconciliation failed.');
     }
 
-    public function resolveReviewSuccessfully(PackageOrder $order, int $adminId): void
+    public function resolveReviewSuccessfully(PackageOrder $order, int $adminId, ?string $note = null): void
     {
         $order->loadMissing(['ledgerTransaction', 'user']);
         $transaction = $order->ledgerTransaction;
@@ -387,11 +388,17 @@ class BuyPackageService
             (string) ($order->snapshot['term_cycle_unit'] ?? ($order->snapshot['month_cycle_unit'] ?? '月')),
             PackageActivationResult::success($order->account, $order->activation_password),
             resolvedBy: $adminId,
+            note: $note,
         );
     }
 
-    public function refundReview(PackageOrder $order, int $adminId): LedgerTransaction
-    {
+    public function refundReview(
+        PackageOrder $order,
+        int $adminId,
+        ?string $note = null,
+        ?string $ipAddress = null,
+        ?string $userAgent = null,
+    ): LedgerTransaction {
         $order->loadMissing(['ledgerTransaction.wallet.user', 'user']);
         $transaction = $order->ledgerTransaction;
         $wallet = $transaction?->wallet;
@@ -415,9 +422,12 @@ class BuyPackageService
             $transaction,
             [
                 'phase' => 'manual_review_refunded',
-                'resolved_by' => $adminId,
-                'resolved_at' => now()->toISOString(),
             ],
+            $note,
+            resolvedBy: $adminId,
+            resolvedAt: now(),
+            ipAddress: $ipAddress,
+            userAgent: $userAgent,
         );
     }
 
@@ -590,6 +600,7 @@ class BuyPackageService
         string $termCycleUnit,
         PackageActivationResult $result,
         ?int $resolvedBy = null,
+        ?string $note = null,
     ): CustomerPackage {
         if (
             $termCycle < 1 ||
@@ -608,6 +619,7 @@ class BuyPackageService
             $termCycleUnit,
             $result,
             $resolvedBy,
+            $note,
         ) {
             /** @var PackageOrder $lockedOrder */
             $lockedOrder = PackageOrder::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
@@ -618,11 +630,9 @@ class BuyPackageService
 
             if (
                 $resolvedBy !== null &&
-                (
-                    $lockedOrder->status !== PackageOrderStatus::Review ||
+                ($lockedOrder->status !== PackageOrderStatus::Review ||
                     $lockedDebit->status !== LedgerTransactionStatus::Review ||
-                    $existingPackage !== null
-                )
+                    $existingPackage !== null)
             ) {
                 throw new PackageOrderReviewConflict('The package order is no longer available for review.');
             }
@@ -633,10 +643,8 @@ class BuyPackageService
 
             if (
                 !in_array($lockedOrder->status, [PackageOrderStatus::Processing, PackageOrderStatus::Review], true) ||
-                (
-                    $lockedDebit->status !== LedgerTransactionStatus::Processing &&
-                    !($resolvedBy !== null && $lockedDebit->status === LedgerTransactionStatus::Review)
-                )
+                ($lockedDebit->status !== LedgerTransactionStatus::Processing &&
+                    !($resolvedBy !== null && $lockedDebit->status === LedgerTransactionStatus::Review))
             ) {
                 throw new RuntimeException('Package purchase could not be completed.');
             }
@@ -667,17 +675,17 @@ class BuyPackageService
 
             if ($resolvedBy !== null) {
                 $externalResponse = is_array($lockedOrder->external_response) ? $lockedOrder->external_response : [];
-                $orderAttributes['external_response'] = [
-                    ...$externalResponse,
-                    'phase' => 'manual_review_completed',
-                    'resolved_by' => $resolvedBy,
-                    'resolved_at' => $startsAt->toISOString(),
-                ];
+                $orderAttributes['external_response'] = [...$externalResponse, 'phase' => 'manual_review_completed'];
             }
 
             $lockedOrder->update($orderAttributes);
 
-            $lockedDebit->update(['status' => LedgerTransactionStatus::Completed]);
+            $lockedDebit->update([
+                'status' => LedgerTransactionStatus::Completed,
+                'note' => $note,
+                'resolved_by' => $resolvedBy,
+                'resolved_at' => $resolvedBy !== null ? $startsAt : null,
+            ]);
 
             return ['customer_package' => $customerPackage, 'completed' => true];
         });
@@ -694,14 +702,40 @@ class BuyPackageService
         return $completion['customer_package'];
     }
 
+    /** @return array{note: ?string, resolved_by: ?int, resolved_at: mixed} */
+    protected function resolutionAttributes(?string $note, ?int $resolvedBy, ?Carbon $resolvedAt): array
+    {
+        return [
+            'note' => $note,
+            'resolved_by' => $resolvedBy,
+            'resolved_at' => $resolvedAt,
+        ];
+    }
+
     protected function refundDebit(
         PackageOrder $order,
         Wallet $wallet,
         User $user,
         LedgerTransaction $debitTransaction,
         ?array $reviewResolution = null,
+        ?string $note = null,
+        ?int $resolvedBy = null,
+        ?Carbon $resolvedAt = null,
+        ?string $ipAddress = null,
+        ?string $userAgent = null,
     ): LedgerTransaction {
-        $refund = DB::transaction(function () use ($order, $wallet, $user, $debitTransaction, $reviewResolution) {
+        $refund = DB::transaction(function () use (
+            $order,
+            $wallet,
+            $user,
+            $debitTransaction,
+            $reviewResolution,
+            $note,
+            $resolvedBy,
+            $resolvedAt,
+            $ipAddress,
+            $userAgent,
+        ) {
             /** @var PackageOrder $lockedOrder */
             $lockedOrder = PackageOrder::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
             /** @var LedgerTransaction $lockedDebit */
@@ -709,10 +743,8 @@ class BuyPackageService
 
             if (
                 $reviewResolution !== null &&
-                (
-                    $lockedOrder->status !== PackageOrderStatus::Review ||
-                    $lockedDebit->status !== LedgerTransactionStatus::Review
-                )
+                ($lockedOrder->status !== PackageOrderStatus::Review ||
+                    $lockedDebit->status !== LedgerTransactionStatus::Review)
             ) {
                 throw new PackageOrderReviewConflict('The package order is no longer available for review.');
             }
@@ -728,6 +760,11 @@ class BuyPackageService
                 ->first();
 
             if ($existingRefund) {
+                $attributes = $this->resolutionAttributes($note, $resolvedBy, $resolvedAt);
+                $lockedDebit->update([
+                    'status' => LedgerTransactionStatus::Failed,
+                    ...$attributes,
+                ]);
                 $this->markOrderFailed($lockedOrder);
 
                 return ['transaction' => $existingRefund, 'created' => false];
@@ -743,6 +780,8 @@ class BuyPackageService
                     ->where('type', LedgerTransactionType::Refund)
                     ->firstOrFail();
 
+                $attributes = $this->resolutionAttributes($note, $resolvedBy, $resolvedAt);
+                $lockedDebit->update($attributes);
                 $this->markOrderFailed($lockedOrder);
 
                 return ['transaction' => $existingRefund, 'created' => false];
@@ -750,6 +789,17 @@ class BuyPackageService
 
             $created = true;
             try {
+                $refundActor =
+                    $resolvedBy !== null
+                        ? [
+                            'actor_type' => WalletActorType::Admin,
+                            'actor_id' => $resolvedBy,
+                        ]
+                        : [
+                            'actor_type' => WalletActorType::System,
+                            'actor_id' => null,
+                        ];
+
                 $refundTransaction = $this->ledger->creditWallet(
                     wallet: $wallet,
                     amount: (float) $lockedDebit->amount,
@@ -757,8 +807,10 @@ class BuyPackageService
                     type: LedgerTransactionType::Refund,
                     status: LedgerTransactionStatus::Completed,
                     idempotencyKey: 'refund:' . $lockedDebit->idempotency_key,
-                    actorType: WalletActorType::System,
-                    actorId: $user->id,
+                    actorType: $refundActor['actor_type'],
+                    actorId: $refundActor['actor_id'],
+                    ipAddress: $ipAddress,
+                    userAgent: $userAgent,
                     reversalOf: $lockedDebit->id,
                 );
             } catch (UniqueConstraintViolationException) {
@@ -768,7 +820,11 @@ class BuyPackageService
                 $created = false;
             }
 
-            $lockedDebit->update(['status' => LedgerTransactionStatus::Failed]);
+            $attributes = $this->resolutionAttributes($note, $resolvedBy, $resolvedAt);
+            $lockedDebit->update([
+                'status' => LedgerTransactionStatus::Failed,
+                ...$attributes,
+            ]);
             $this->markOrderFailed($lockedOrder);
 
             if ($reviewResolution !== null) {

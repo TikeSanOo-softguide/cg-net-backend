@@ -59,6 +59,15 @@ class EodReportTest extends TestCase
             'updated_at' => '2026-09-30 12:00:00',
         ]);
 
+        LedgerTransaction::factory()->create([
+            'wallet_id' => $wallet->id,
+            'status' => LedgerTransactionStatus::Processing,
+            'type' => LedgerTransactionType::FtthBill,
+            'amount' => 100,
+            'created_at' => '2026-09-30 13:00:00',
+            'updated_at' => '2026-09-30 13:00:00',
+        ]);
+
         foreach (
             [
                 [$credit, '2026-09-30 09:00:00'],
@@ -82,6 +91,7 @@ class EodReportTest extends TestCase
                     ->where('summary.debits', 500)
                     ->where('summary.net', 1250)
                     ->where('summary.completed_transactions', 3)
+                    ->where('summary.processing_transactions', 1)
                     ->where('summary.failed_transactions', 1)
                     ->has('breakdown', 3)
                     ->has('entries.data', 3)

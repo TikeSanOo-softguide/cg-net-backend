@@ -1,7 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Head, router, Link } from '@inertiajs/react';
-import { ArrowLeftRightIcon, CalendarIcon, XIcon, EyeIcon, SearchIcon } from 'lucide-react';
+import {
+    ArrowLeftRightIcon,
+    BanknoteArrowUpIcon,
+    CalendarIcon,
+    EyeIcon,
+    ReceiptTextIcon,
+    RotateCcwIcon,
+    SearchIcon,
+    SlidersHorizontalIcon,
+    WifiIcon,
+    XIcon,
+} from 'lucide-react';
 
 import { BackButton } from '@/components/BackButton';
 import { DataTable } from '@/components/DataTable';
@@ -12,6 +23,7 @@ import type { Paginated } from '@/components/Pagination';
 import { PageContent } from '@/components/PageContent';
 import { PageHeader } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/StatusBadge';
+import { StatCard } from '@/components/StatCard';
 import { TableActionButton } from '@/components/TableActionButton';
 import { Button } from '@/components/ui/button';
 import { DatePicker } from '@/components/ui/date-picker';
@@ -38,6 +50,7 @@ type Customer = {
 export type TransactionRow = {
     id: number;
     transaction_no: string;
+    order_no: string | null;
     type: string;
     status: string;
     direction: 'credit' | 'debit' | null;
@@ -47,12 +60,17 @@ export type TransactionRow = {
     customer: Customer | null;
     actor_type: string | null;
     actor_id: number | null;
+    actor_name: string | null;
     ip_address: string | null;
     user_agent: string | null;
     idempotency_key: string | null;
     reversal_of: string | null;
+    reversal_of_note: string | null;
     related_transaction: { id: number; transaction_no: string } | null;
     note: string | null;
+    resolved_by: number | null;
+    resolved_by_name: string | null;
+    resolved_at: string | null;
     wallet_entry: {
         type: string;
         balance_before: number;
@@ -81,6 +99,7 @@ export type Filters = {
 export type TransactionsProps = {
     transactions: Paginated<TransactionRow>;
     filters: Filters;
+    type_totals?: { type: string; amount: string }[];
     filterOptions: {
         actor_types: string[];
         types: string[];
@@ -130,12 +149,32 @@ function actorLabel(actorType: string, t: (key: string) => string): string {
     return translated === key ? actorType : translated;
 }
 
+function transactionTypeIcon(type: string) {
+    switch (type) {
+        case 'topup':
+            return BanknoteArrowUpIcon;
+        case 'ftth_bill':
+        case 'cg_bill':
+            return ReceiptTextIcon;
+        case 'wifi_package':
+            return WifiIcon;
+        case 'refund':
+            return RotateCcwIcon;
+        case 'adjustment':
+            return SlidersHorizontalIcon;
+        default:
+            return ArrowLeftRightIcon;
+    }
+}
+
 function DetailItem({
     label,
     value,
     href,
     copyable = false,
     format,
+    mono = false,
+    bold = true,
     className,
     secondary,
     status,
@@ -145,6 +184,8 @@ function DetailItem({
     href?: string;
     copyable?: boolean;
     format?: 'phone';
+    mono?: boolean;
+    bold?: boolean;
     className?: string;
     secondary?: ReactNode;
     status?: string;
@@ -152,16 +193,24 @@ function DetailItem({
     return (
         <div className={cn('rounded-xl border border-border/60 bg-muted/20 p-3.5', className)}>
             <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-            <dd className="mt-1 break-words text-sm font-semibold text-foreground">
+            <dd
+                className={cn('mt-1 break-words text-sm text-foreground', mono && 'font-mono', bold && 'font-semibold')}
+            >
                 <span className="flex items-center gap-1.5">
                     {status ? (
                         <StatusBadge status={status} />
                     ) : href && value !== null && value !== undefined && value !== '' ? (
-                        <Link href={href} className="text-primary underline-offset-4 hover:underline">
+                        <Link
+                            href={href}
+                            className={cn(
+                                'min-w-0 text-primary underline-offset-4 hover:underline',
+                                bold && 'font-semibold',
+                            )}
+                        >
                             {value}
                         </Link>
                     ) : (
-                        <span className="min-w-0 break-words">
+                        <span className={cn('min-w-0 break-words', bold && 'font-semibold')}>
                             {format === 'phone' ? formatPhoneInternational(String(value ?? '')) : value || '—'}
                         </span>
                     )}
@@ -169,9 +218,7 @@ function DetailItem({
                         <CopyValueButton value={String(value)} label={label} format={format} />
                     ) : null}
                 </span>
-                {secondary ? (
-                    <span className="mt-1 block text-xs font-normal text-muted-foreground">{secondary}</span>
-                ) : null}
+                {secondary ? <span className="mt-1 block">{secondary}</span> : null}
             </dd>
         </div>
     );
@@ -180,6 +227,7 @@ function DetailItem({
 export function TransactionsTable({
     transactions,
     filters,
+    type_totals,
     filterOptions,
     scope,
     baseUrl = '/billing/transactions',
@@ -199,6 +247,7 @@ export function TransactionsTable({
     const transactionIdToOpen = new URLSearchParams(window.location.search).get('open_transaction_id');
     const canExport = can('system.export') && can(embeddedCustomer ? 'customers.view' : 'billing.view');
     const canAdjust = can('customers.update') || (!embeddedCustomer && can('billing.update'));
+    const displayedNote = selected?.note ?? (selected?.type === 'refund' ? selected.reversal_of_note : null);
 
     useEffect(() => setSearch(filters.search), [filters.search]);
     useEffect(() => setFrom(filters.from), [filters.from]);
@@ -265,6 +314,15 @@ export function TransactionsTable({
 
     return (
         <>
+            <StatCard
+                items={filterOptions.types.map((type) => ({
+                    key: type,
+                    title: transactionLabel(type, t),
+                    value: formatTopUpAmount(type_totals?.find((item) => item.type === type)?.amount ?? '0'),
+                    icon: transactionTypeIcon(type),
+                }))}
+                className="xl:grid-cols-3"
+            />
             <DataTable
                 data={transactions.data}
                 getRowId={(row) => String(row.id)}
@@ -315,6 +373,7 @@ export function TransactionsTable({
                                 value={search}
                                 onChange={(event) => updateSearch(event.target.value)}
                                 placeholder={t('transactions.search_placeholder')}
+                                placeholderTooltip={true}
                                 aria-label={t('transactions.search_placeholder')}
                                 className={toolbarInputClass}
                             />
@@ -457,6 +516,19 @@ export function TransactionsTable({
                             </span>
                         ),
                     },
+                    {
+                        id: 'order_no',
+                        header: t('transactions.order_no'),
+                        className: 'font-mono text-[12px]',
+                        cell: (row) => (
+                            <span className="flex items-center gap-1.5">
+                                <span>{row.order_no ?? '—'}</span>
+                                {row.order_no ? (
+                                    <CopyValueButton value={row.order_no} label={t('transactions.order_no')} />
+                                ) : null}
+                            </span>
+                        ),
+                    },
                     ...(!embeddedCustomer
                         ? [
                               {
@@ -547,39 +619,123 @@ export function TransactionsTable({
                     <div className="flex min-h-0 flex-1 flex-col">
                         <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
                             <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                <DetailItem label={t('transactions.number')} value={selected.transaction_no} copyable />
                                 <DetailItem
-                                    label={t('common.created_at')}
-                                    value={formatDateTime(selected.created_at)}
-                                />
-                                <DetailItem
-                                    label={t('transactions.detail_fields.reversal_of')}
-                                    value={selected.reversal_of}
-                                    href={selected.reversal_of ? transactionHref(selected.reversal_of) : undefined}
+                                    label={t('transactions.number')}
+                                    value={selected.transaction_no}
                                     copyable
+                                    mono
                                 />
+                                {selected.type === 'ftth_bill' ||
+                                selected.type === 'cg_bill' ||
+                                selected.type === 'wifi_package' ? (
+                                    <DetailItem
+                                        label={t('transactions.order_no')}
+                                        value={selected.order_no}
+                                        copyable
+                                        mono
+                                    />
+                                ) : null}
+                                {selected.type === 'topup' ? (
+                                    <DetailItem
+                                        label={t('transactions.detail_fields.top_up_card_serial_no')}
+                                        value={selected.related.top_up_card_serial_no}
+                                        copyable
+                                        mono
+                                    />
+                                ) : null}
+                                {selected.type === 'refund' ? (
+                                    <DetailItem
+                                        label={t('transactions.detail_fields.reversal_of')}
+                                        value={selected.reversal_of}
+                                        href={selected.reversal_of ? transactionHref(selected.reversal_of) : undefined}
+                                        copyable
+                                        mono
+                                    />
+                                ) : null}
+                                {selected.type === 'adjustment' ? (
+                                    <DetailItem
+                                        label={t('transactions.detail_fields.related_transaction')}
+                                        value={selected.related_transaction?.transaction_no}
+                                        href={
+                                            selected.related_transaction
+                                                ? transactionHref(selected.related_transaction.transaction_no)
+                                                : undefined
+                                        }
+                                        copyable
+                                        mono
+                                    />
+                                ) : null}
                                 <DetailItem
-                                    label={t('transactions.detail_fields.related_transaction')}
-                                    value={selected.related_transaction?.transaction_no}
-                                    href={
-                                        selected.related_transaction
-                                            ? transactionHref(selected.related_transaction.transaction_no)
-                                            : undefined
+                                    label={t('common.status')}
+                                    value={null}
+                                    status={selected.status}
+                                    className={
+                                        selected.type === 'ftth_bill' ||
+                                        selected.type === 'cg_bill' ||
+                                        selected.type === 'wifi_package'
+                                            ? undefined
+                                            : 'sm:col-span-2'
                                     }
-                                    copyable
                                 />
-                                <DetailItem
-                                    label={t('transactions.detail_fields.note')}
-                                    value={selected.note}
-                                    className="sm:col-span-2"
-                                />
+                                {selected.type === 'ftth_bill' || selected.type === 'cg_bill' ? (
+                                    <DetailItem
+                                        label={t('transactions.detail_fields.bill_payment_id')}
+                                        value={selected.related.bill_payment_id}
+                                        href={
+                                            selected.related.bill_payment_id
+                                                ? `/billing/bill-payments?${new URLSearchParams({
+                                                      payment_id: String(selected.related.bill_payment_id),
+                                                      return_to: `${window.location.pathname}${window.location.search}`,
+                                                  }).toString()}`
+                                                : undefined
+                                        }
+                                        copyable
+                                        mono
+                                        secondary={
+                                            selected.related.bill_payment_account ? (
+                                                <StatusBadge
+                                                    status={selected.related.bill_payment_account.status}
+                                                    className="font-sans text-xs font-normal text-muted-foreground"
+                                                />
+                                            ) : null
+                                        }
+                                    />
+                                ) : null}
+                                {selected.type === 'wifi_package' ? (
+                                    <DetailItem
+                                        label={t('transactions.detail_fields.package_order_id')}
+                                        value={selected.related.package_order_id}
+                                        href={
+                                            selected.related.package_order_id
+                                                ? packageOrderHref(selected.related.package_order_id)
+                                                : undefined
+                                        }
+                                        mono
+                                        secondary={
+                                            selected.related.package_order_detail ? (
+                                                <StatusBadge
+                                                    status={selected.related.package_order_detail.status}
+                                                    className="font-sans text-xs font-normal text-muted-foreground"
+                                                />
+                                            ) : null
+                                        }
+                                    />
+                                ) : null}
                                 <DetailItem
                                     label={t('transactions.actor_type')}
                                     value={selected.actor_type ? actorLabel(selected.actor_type, t) : null}
                                 />
                                 <DetailItem
                                     label={t('transactions.detail_fields.actor_id')}
-                                    value={selected.actor_id}
+                                    value={
+                                        selected.actor_type === 'system'
+                                            ? null
+                                            : selected.actor_type === 'admin' &&
+                                                selected.actor_id !== null &&
+                                                selected.actor_name
+                                              ? `${selected.actor_id} (${selected.actor_name})`
+                                              : selected.actor_id
+                                    }
                                 />
                                 <DetailItem label={t('transactions.customer')} value={selected.customer?.name} />
                                 <DetailItem
@@ -592,6 +748,7 @@ export function TransactionsTable({
                                     label={t('transactions.detail_fields.wallet_id')}
                                     value={selected.wallet_id}
                                     copyable
+                                    mono
                                 />
                                 <DetailItem label={t('transactions.type')} value={transactionLabel(selected.type, t)} />
                                 <DetailItem
@@ -610,66 +767,56 @@ export function TransactionsTable({
                                     label={t('transactions.detail_fields.balance_after')}
                                     value={formatTopUpAmount(selected.wallet_entry?.balance_after ?? '')}
                                 />
-                                <DetailItem label={t('common.status')} value={null} status={selected.status} />
                                 <DetailItem
                                     label={t('transactions.detail_fields.idempotency_key')}
                                     value={selected.idempotency_key}
                                 />
                                 <DetailItem
-                                    label={t('transactions.detail_fields.bill_payment_id')}
-                                    value={selected.related.bill_payment_id}
-                                    href={
-                                        selected.related.bill_payment_id
-                                            ? `/billing/bill-payments?${new URLSearchParams({
-                                                  payment_id: String(selected.related.bill_payment_id),
-                                                  return_to: `${window.location.pathname}${window.location.search}`,
-                                              }).toString()}`
-                                            : undefined
-                                    }
-                                    copyable
-                                    secondary={
-                                        selected.related.bill_payment_account ? (
-                                            <StatusBadge
-                                                status={selected.related.bill_payment_account.status}
-                                                className="text-xs font-normal text-muted-foreground"
-                                            />
-                                        ) : null
-                                    }
+                                    label={t('common.created_at')}
+                                    value={formatDateTime(selected.created_at)}
                                 />
-                                <DetailItem
-                                    label={t('transactions.detail_fields.package_order_id')}
-                                    value={selected.related.package_order_id}
-                                    href={
-                                        selected.related.package_order_id
-                                            ? packageOrderHref(selected.related.package_order_id)
-                                            : undefined
-                                    }
-                                    secondary={
-                                        selected.related.package_order_detail ? (
-                                            <StatusBadge
-                                                status={selected.related.package_order_detail.status}
-                                                className="text-xs font-normal text-muted-foreground"
-                                            />
-                                        ) : null
-                                    }
-                                />
-                                <DetailItem
-                                    label={t('transactions.detail_fields.top_up_card_serial_no')}
-                                    value={selected.related.top_up_card_serial_no}
-                                    copyable
-                                />
+                                {selected.resolved_by !== null ? (
+                                    <DetailItem
+                                        label={t('transactions.detail_fields.resolved_by')}
+                                        value={
+                                            selected.resolved_by_name
+                                                ? `${selected.resolved_by} (${selected.resolved_by_name})`
+                                                : selected.resolved_by
+                                        }
+                                    />
+                                ) : null}
+                                {selected.resolved_at ? (
+                                    <DetailItem
+                                        label={t('transactions.detail_fields.resolved_at')}
+                                        value={formatDateTime(selected.resolved_at)}
+                                    />
+                                ) : null}
+                                {displayedNote ? (
+                                    <DetailItem
+                                        label={
+                                            selected.type === 'adjustment'
+                                                ? t('transactions.detail_fields.adjustment_reason')
+                                                : selected.type === 'refund'
+                                                  ? t('transactions.detail_fields.refund_reason')
+                                                  : t('transactions.detail_fields.resolution_reason')
+                                        }
+                                        value={displayedNote}
+                                        className="sm:col-span-2"
+                                    />
+                                ) : null}
                                 <DetailItem
                                     label={t('transactions.detail_fields.ip_address')}
                                     value={selected.ip_address}
                                 />
                                 <DetailItem
-                                    className="sm:col-span-2"
                                     label={t('transactions.detail_fields.device')}
                                     value={selected.user_agent}
                                 />
                             </dl>
                         </div>
-                        {canAdjust && selected.customer ? (
+                        {canAdjust &&
+                        (selected.status === 'completed' || selected.status === 'failed') &&
+                        selected.customer ? (
                             <div className="flex shrink-0 justify-end border-t border-border/70 px-4 py-3 sm:px-5">
                                 <Button
                                     type="button"

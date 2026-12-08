@@ -59,7 +59,7 @@ type Props = {
         debits: number;
         net: number;
         completed_transactions: number;
-        pending_transactions: number;
+        processing_transactions: number;
         failed_transactions: number;
     };
     breakdown: EntryBreakdown[];
@@ -109,8 +109,8 @@ export default function EodReportIndex({ date, summary, breakdown, entries }: Pr
             statusColor: 'text-success',
         },
         {
-            label: t('eod_report.pending_transactions'),
-            value: numberFormat.format(summary.pending_transactions),
+            label: t('eod_report.processing_transactions'),
+            value: numberFormat.format(summary.processing_transactions),
             icon: Clock3,
             statusColor: 'text-warning',
         },

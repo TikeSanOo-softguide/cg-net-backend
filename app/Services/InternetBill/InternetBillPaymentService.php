@@ -92,10 +92,7 @@ class InternetBillPaymentService
         $existing = LedgerTransaction::query()->with('billPayment')->where('idempotency_key', $idempotencyKey)->first();
 
         if ($existing) {
-            if (
-                (int) $existing->wallet_id !== (int) $wallet->id ||
-                ! $existing->type?->isInternetBill()
-            ) {
+            if ((int) $existing->wallet_id !== (int) $wallet->id || !$existing->type?->isInternetBill()) {
                 return $this->coded(409, MessageCode::FtthCannotReplay);
             }
 
@@ -158,10 +155,7 @@ class InternetBillPaymentService
                 ->where('idempotency_key', $idempotencyKey)
                 ->firstOrFail();
 
-            if (
-                (int) $existing->wallet_id !== (int) $wallet->id ||
-                ! $existing->type?->isInternetBill()
-            ) {
+            if ((int) $existing->wallet_id !== (int) $wallet->id || !$existing->type?->isInternetBill()) {
                 return $this->coded(409, MessageCode::FtthCannotReplay);
             }
 
@@ -293,7 +287,7 @@ class InternetBillPaymentService
      */
     public function reconcile(LedgerTransaction $transaction): void
     {
-        if (! $transaction->type?->isInternetBill()) {
+        if (!$transaction->type?->isInternetBill()) {
             return;
         }
 
@@ -399,7 +393,9 @@ class InternetBillPaymentService
 
         $retrySeconds = (int) config('services.cg_api.processing_retry_seconds', 60);
 
-        ReconcileStuckInternetBillPaymentsJob::dispatch($transaction->id)->delay(now()->addSeconds(max(1, $retrySeconds)));
+        ReconcileStuckInternetBillPaymentsJob::dispatch($transaction->id)->delay(
+            now()->addSeconds(max(1, $retrySeconds)),
+        );
     }
 
     public function handleReconciliationFailure(LedgerTransaction $transaction, Throwable $exception): void
@@ -610,7 +606,9 @@ class InternetBillPaymentService
 
         $delaySeconds = (int) config('services.cg_api.processing_grace_seconds', 60);
 
-        ReconcileStuckInternetBillPaymentsJob::dispatch($transaction->id)->delay(now()->addSeconds(max(1, $delaySeconds)));
+        ReconcileStuckInternetBillPaymentsJob::dispatch($transaction->id)->delay(
+            now()->addSeconds(max(1, $delaySeconds)),
+        );
 
         $this->notifyUser(
             $transaction->wallet?->user,
@@ -879,16 +877,13 @@ class InternetBillPaymentService
         return $completedTransaction;
     }
 
-    public function resolveReviewSuccessfully(LedgerTransaction $transaction, int $adminId): void
+    public function resolveReviewSuccessfully(LedgerTransaction $transaction, int $adminId, ?string $note = null): void
     {
-        $billPayment = DB::transaction(function () use ($transaction, $adminId): BillPayment {
+        $billPayment = DB::transaction(function () use ($transaction, $adminId, $note): BillPayment {
             /** @var LedgerTransaction $locked */
             $locked = LedgerTransaction::query()->whereKey($transaction->id)->lockForUpdate()->firstOrFail();
 
-            if (
-                ! $locked->type->isInternetBill() ||
-                $locked->status !== LedgerTransactionStatus::Review
-            ) {
+            if (!$locked->type->isInternetBill() || $locked->status !== LedgerTransactionStatus::Review) {
                 throw new InternetBillPaymentReviewConflict('The Internet payment is no longer awaiting review.');
             }
 
@@ -899,12 +894,13 @@ class InternetBillPaymentService
 
             $externalResponse = is_array($billPayment->external_response) ? $billPayment->external_response : [];
             $externalResponse['phase'] = 'manual_review_completed';
-            $externalResponse['resolved_by'] = $adminId;
-            $externalResponse['resolved_at'] = now()->toISOString();
 
             $locked->update([
                 'status' => LedgerTransactionStatus::Completed,
                 'posted_at' => $locked->posted_at ?? now(),
+                'note' => $note,
+                'resolved_by' => $adminId,
+                'resolved_at' => now(),
             ]);
             $billPayment->update([
                 'status' => BillPaymentStatus::Completed,
@@ -925,12 +921,18 @@ class InternetBillPaymentService
         );
     }
 
-    public function refundReviewPayment(LedgerTransaction $transaction, User $user, int $adminId): LedgerTransaction
-    {
+    public function refundReviewPayment(
+        LedgerTransaction $transaction,
+        User $user,
+        int $adminId,
+        ?string $note = null,
+        ?string $ipAddress = null,
+        ?string $userAgent = null,
+    ): LedgerTransaction {
         $transaction->loadMissing(['billPayment', 'wallet.user']);
 
         if (
-            ! $transaction->type->isInternetBill() ||
+            !$transaction->type->isInternetBill() ||
             $transaction->status !== LedgerTransactionStatus::Review ||
             $transaction->billPayment === null
         ) {
@@ -942,8 +944,6 @@ class InternetBillPaymentService
             ? $transaction->billPayment->external_response
             : [];
         $billingResponse['phase'] = 'manual_review_refunded';
-        $billingResponse['resolved_by'] = $adminId;
-        $billingResponse['resolved_at'] = now()->toISOString();
 
         return $this->refundWalletBalance(
             $transaction,
@@ -952,7 +952,26 @@ class InternetBillPaymentService
             $accountNumber,
             $billingResponse,
             requireManualReview: true,
+            note: $note,
+            resolvedBy: $adminId,
+            resolvedAt: now(),
+            ipAddress: $ipAddress,
+            userAgent: $userAgent,
         );
+    }
+
+    /** @return array{note: ?string, resolved_by: ?int, resolved_at: ?Carbon} */
+    protected function resolutionAttributes(
+        ?string $note,
+        bool $requireManualReview,
+        ?int $resolvedBy = null,
+        ?Carbon $resolvedAt = null,
+    ): array {
+        return [
+            'note' => $note,
+            'resolved_by' => $requireManualReview ? $resolvedBy : null,
+            'resolved_at' => $requireManualReview ? $resolvedAt ?? now() : null,
+        ];
     }
 
     /**
@@ -965,6 +984,11 @@ class InternetBillPaymentService
         string $accountNumber,
         array $billingResponse,
         bool $requireManualReview = false,
+        ?string $note = null,
+        ?int $resolvedBy = null,
+        ?Carbon $resolvedAt = null,
+        ?string $ipAddress = null,
+        ?string $userAgent = null,
     ): LedgerTransaction {
         $refunded = false;
         $billPayment = null;
@@ -976,6 +1000,11 @@ class InternetBillPaymentService
             $accountNumber,
             $billingResponse,
             $requireManualReview,
+            $note,
+            $resolvedBy,
+            $resolvedAt,
+            $ipAddress,
+            $userAgent,
             &$refunded,
             &$billPayment,
         ) {
@@ -989,6 +1018,20 @@ class InternetBillPaymentService
                 ->first();
 
             if ($existingRefund) {
+                $attributes = $this->resolutionAttributes($note, $requireManualReview, $resolvedBy, $resolvedAt);
+                $lockedDebit->update([
+                    'status' => LedgerTransactionStatus::Failed,
+                    ...$attributes,
+                ]);
+                BillPayment::query()->updateOrCreate(
+                    ['ledger_transaction_id' => $lockedDebit->id],
+                    [
+                        'broadband_account_number' => $accountNumber,
+                        'status' => BillPaymentStatus::Failed,
+                        ...$this->paymentResponseAttributes($billingResponse, $accountNumber),
+                        'confirmed_at' => now(),
+                    ],
+                );
                 return $existingRefund;
             }
 
@@ -1001,13 +1044,25 @@ class InternetBillPaymentService
             }
 
             if ($lockedDebit->status === LedgerTransactionStatus::Failed) {
-                return LedgerTransaction::query()
+                $existingRefund = LedgerTransaction::query()
                     ->where('reversal_of', $lockedDebit->id)
                     ->where('type', LedgerTransactionType::Refund)
                     ->firstOrFail();
+                $attributes = $this->resolutionAttributes($note, $requireManualReview, $resolvedBy, $resolvedAt);
+                $lockedDebit->update($attributes);
+                return $existingRefund;
             }
 
             $amount = (float) $lockedDebit->amount;
+            $refundActor = $requireManualReview
+                ? [
+                    'actor_type' => WalletActorType::Admin,
+                    'actor_id' => $resolvedBy,
+                ]
+                : [
+                    'actor_type' => WalletActorType::System,
+                    'actor_id' => null,
+                ];
 
             $refundTransaction = $this->ledger->creditWallet(
                 wallet: $wallet,
@@ -1016,12 +1071,18 @@ class InternetBillPaymentService
                 type: LedgerTransactionType::Refund,
                 status: LedgerTransactionStatus::Completed,
                 idempotencyKey: 'refund:' . $lockedDebit->idempotency_key,
-                actorType: WalletActorType::System,
-                actorId: $user->id,
+                actorType: $refundActor['actor_type'],
+                actorId: $refundActor['actor_id'],
+                ipAddress: $ipAddress,
+                userAgent: $userAgent,
                 reversalOf: $lockedDebit->id,
             );
 
-            $lockedDebit->update(['status' => LedgerTransactionStatus::Failed]);
+            $attributes = $this->resolutionAttributes($note, $requireManualReview, $resolvedBy, $resolvedAt);
+            $lockedDebit->update([
+                'status' => LedgerTransactionStatus::Failed,
+                ...$attributes,
+            ]);
 
             $billPayment = BillPayment::query()->updateOrCreate(
                 ['ledger_transaction_id' => $lockedDebit->id],
@@ -1039,7 +1100,7 @@ class InternetBillPaymentService
         });
 
         if ($refunded) {
-            if (! $billPayment instanceof BillPayment) {
+            if (!($billPayment instanceof BillPayment)) {
                 throw new RuntimeException('The Internet bill payment record is missing.');
             }
 

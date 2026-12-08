@@ -23,9 +23,7 @@ class LedgerPoster
 {
     private const TRANSACTION_NO_RETRY_LIMIT = 5;
 
-    public function __construct(
-        private readonly TransactionIdGenerator $transactionIds,
-    ) {}
+    public function __construct(private readonly TransactionIdGenerator $transactionIds) {}
 
     /**
      * Ensure system ledger accounts exist (idempotent).
@@ -46,13 +44,28 @@ class LedgerPoster
         }
     }
 
+    /** @param array<string, mixed>|null $resolution @return array{actor_type: WalletActorType, actor_id: int|null} */
+    public function refundActor(?array $resolution, bool $manualReview): array
+    {
+        $resolvedBy =
+            $resolution !== null && isset($resolution['resolved_by']) && is_numeric($resolution['resolved_by'])
+                ? (int) $resolution['resolved_by']
+                : null;
+        $isManualRefund = $manualReview && $resolvedBy !== null;
+
+        return [
+            'actor_type' => $isManualRefund ? WalletActorType::Admin : WalletActorType::System,
+            'actor_id' => $isManualRefund ? $resolvedBy : null,
+        ];
+    }
+
     public function ensureCustomerLiabilityAccount(Wallet $wallet): LedgerAccount
     {
         return LedgerAccount::query()->firstOrCreate(
             ['wallet_id' => $wallet->id],
             [
-                'code' => 'CUST-'.$wallet->id,
-                'name' => 'Customer wallet #'.$wallet->id,
+                'code' => 'CUST-' . $wallet->id,
+                'name' => 'Customer wallet #' . $wallet->id,
                 'type' => LedgerAccountType::Liability,
                 'is_postable' => true,
                 'is_active' => true,
@@ -228,7 +241,7 @@ class LedgerPoster
 
                 $account = $this->resolveAccount($line['account'], $customerAccount);
 
-                if (! $account->is_postable || ! $account->is_active) {
+                if (!$account->is_postable || !$account->is_active) {
                     throw new RuntimeException("Ledger account {$account->code} is not postable.");
                 }
 
@@ -247,10 +260,7 @@ class LedgerPoster
                 ];
             }
 
-            if (
-                round($totalDebit, 2) !== round($totalCredit, 2) ||
-                round($totalDebit, 2) !== round($amount, 2)
-            ) {
+            if (round($totalDebit, 2) !== round($totalCredit, 2) || round($totalDebit, 2) !== round($amount, 2)) {
                 throw new RuntimeException('Ledger posting is unbalanced or does not match the transaction amount.');
             }
 
@@ -349,7 +359,7 @@ class LedgerPoster
         }
 
         $found = LedgerAccount::query()->where('code', $account)->first();
-        if (! $found) {
+        if (!$found) {
             throw new InvalidArgumentException("Unknown ledger account [{$account}].");
         }
 
@@ -412,7 +422,7 @@ class LedgerPoster
                     ]);
                 });
             } catch (QueryException $exception) {
-                if (! $this->shouldRetryTransactionNo($exception, $transactionNo, $attempt)) {
+                if (!$this->shouldRetryTransactionNo($exception, $transactionNo, $attempt)) {
                     throw $exception;
                 }
             }
@@ -430,8 +440,8 @@ class LedgerPoster
             return false;
         }
 
-        return $this->uniqueConstraintOn($exception, 'transaction_no')
-            && ! $this->uniqueConstraintOn($exception, 'idempotency_key');
+        return $this->uniqueConstraintOn($exception, 'transaction_no') &&
+            !$this->uniqueConstraintOn($exception, 'idempotency_key');
     }
 
     private function uniqueConstraintOn(QueryException $exception, string $column): bool
@@ -439,7 +449,11 @@ class LedgerPoster
         $message = $exception->getMessage();
 
         return (bool) preg_match(
-            '/UNIQUE constraint failed:\s*(?:[\w.]+\.)?'.$column.'\b|for key [\'"`]?[\w]*'.$column.'[\w]*[\'"`]?/i',
+            '/UNIQUE constraint failed:\s*(?:[\w.]+\.)?' .
+                $column .
+                '\b|for key [\'"`]?[\w]*' .
+                $column .
+                '[\w]*[\'"`]?/i',
             $message,
         );
     }

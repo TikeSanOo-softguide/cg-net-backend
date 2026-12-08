@@ -942,7 +942,9 @@ class PackagePurchaseTest extends TestCase
         ]);
 
         $this->actingAs($admin, 'web')
-            ->post('/billing/package-orders/' . $order->id . '/review/complete')
+            ->post('/billing/package-orders/' . $order->id . '/review/complete', [
+                'note' => 'Verified the package activation completed.',
+            ])
             ->assertRedirect();
 
         $order->refresh();
@@ -951,10 +953,12 @@ class PackagePurchaseTest extends TestCase
 
         $this->assertSame(PackageOrderStatus::Completed, $order->status);
         $this->assertSame(LedgerTransactionStatus::Completed, $transaction->status);
+        $this->assertSame('Verified the package activation completed.', $transaction->note);
         $this->assertSame($order->account, $customerPackage->username);
         $this->assertSame($order->activation_password, $customerPackage->password);
         $this->assertSame('manual_review_completed', $order->external_response['phase']);
-        $this->assertSame($admin->id, $order->external_response['resolved_by']);
+        $this->assertSame($admin->id, $transaction->resolved_by);
+        $this->assertNotNull($transaction->resolved_at);
         $this->assertDatabaseHas('activity_log', [
             'log_name' => ActivityLogName::PackageOrders->value,
             'description' => 'package_order_completed',
@@ -988,7 +992,9 @@ class PackagePurchaseTest extends TestCase
         ]);
 
         $this->actingAs($admin, 'web')
-            ->post('/billing/package-orders/' . $order->id . '/review/refund')
+            ->post('/billing/package-orders/' . $order->id . '/review/refund', [
+                'note' => 'Provider confirmed the package activation failed.',
+            ])
             ->assertRedirect();
 
         $order->refresh();
@@ -996,8 +1002,10 @@ class PackagePurchaseTest extends TestCase
 
         $this->assertSame(PackageOrderStatus::Failed, $order->status);
         $this->assertSame(LedgerTransactionStatus::Failed, $transaction->status);
+        $this->assertSame('Provider confirmed the package activation failed.', $transaction->note);
         $this->assertSame('manual_review_refunded', $order->external_response['phase']);
-        $this->assertSame($admin->id, $order->external_response['resolved_by']);
+        $this->assertSame($admin->id, $transaction->resolved_by);
+        $this->assertNotNull($transaction->resolved_at);
         $this->assertDatabaseHas('activity_log', [
             'log_name' => ActivityLogName::PackageOrders->value,
             'description' => 'package_order_refunded',
@@ -1011,6 +1019,8 @@ class PackagePurchaseTest extends TestCase
             'type' => LedgerTransactionType::Refund->value,
             'reversal_of' => $transaction->id,
             'status' => LedgerTransactionStatus::Completed->value,
+            'actor_type' => WalletActorType::Admin->value,
+            'actor_id' => $admin->id,
         ]);
         $wallet->refresh();
         $this->assertEquals(80000, $wallet->balance);
@@ -1032,7 +1042,9 @@ class PackagePurchaseTest extends TestCase
         $order->ledgerTransaction()->update(['status' => LedgerTransactionStatus::Completed]);
 
         $this->actingAs($admin, 'web')
-            ->post('/billing/package-orders/' . $order->id . '/review/refund')
+            ->post('/billing/package-orders/' . $order->id . '/review/refund', [
+                'note' => 'Provider confirmed the package activation failed.',
+            ])
             ->assertRedirect()
             ->assertSessionHas('error', 'package_orders.review_unavailable');
 
@@ -1052,7 +1064,9 @@ class PackagePurchaseTest extends TestCase
         $order->ledgerTransaction()->update(['status' => LedgerTransactionStatus::Completed]);
 
         $this->actingAs($admin, 'web')
-            ->post('/billing/package-orders/' . $order->id . '/review/complete')
+            ->post('/billing/package-orders/' . $order->id . '/review/complete', [
+                'note' => 'Verified the package activation completed.',
+            ])
             ->assertRedirect()
             ->assertSessionHas('error', 'package_orders.review_unavailable');
 
@@ -1067,7 +1081,9 @@ class PackagePurchaseTest extends TestCase
         [, , $order] = $this->makeReviewPackageOrder();
 
         $this->actingAs($admin, 'web')
-            ->postJson('/billing/package-orders/' . $order->id . '/review/complete')
+            ->postJson('/billing/package-orders/' . $order->id . '/review/complete', [
+                'note' => 'Verified the package activation completed.',
+            ])
             ->assertForbidden();
 
         $this->assertSame(PackageOrderStatus::Review, $order->fresh()->status);

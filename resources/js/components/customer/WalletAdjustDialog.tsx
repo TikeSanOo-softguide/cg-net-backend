@@ -11,6 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useTranslation } from '@/hooks/useTranslation';
 import { formControlStateClass } from '@/lib/form-control';
 import { TOP_UP_CARD_CURRENCY } from '@/lib/top-up-cards';
+import { validateWalletAdjustForm } from '@/lib/wallet-adjust-validation';
 import { cn } from '@/lib/utils';
 
 export type WalletAdjustDialogProps = {
@@ -24,14 +25,14 @@ export type WalletAdjustDialogProps = {
     } | null;
 };
 
-type AdjustForm = {
+export type WalletAdjustFormValues = {
     direction: 'credit' | 'debit';
     amount: string;
     note: string;
     related_transaction_id: number | null;
 };
 
-type AdjustBagErrors = Partial<Record<keyof AdjustForm | 'wallet', string>>;
+type AdjustBagErrors = Partial<Record<keyof WalletAdjustFormValues | 'wallet', string>>;
 
 export function WalletAdjustDialog({
     open,
@@ -41,7 +42,7 @@ export function WalletAdjustDialog({
     relatedTransaction = null,
 }: WalletAdjustDialogProps) {
     const { t } = useTranslation();
-    const form = useForm<AdjustForm>({
+    const form = useForm<WalletAdjustFormValues>({
         direction: 'credit',
         amount: '',
         note: '',
@@ -67,6 +68,13 @@ export function WalletAdjustDialog({
     const submit = (event: FormEvent) => {
         event.preventDefault();
 
+        const errors = validateWalletAdjustForm(form.data, t);
+        if (Object.keys(errors).length > 0) {
+            form.setError(errors);
+            return;
+        }
+
+        form.clearErrors();
         form.transform((data) => ({
             direction: data.direction,
             amount: Number(data.amount),
@@ -114,9 +122,7 @@ export function WalletAdjustDialog({
                     >
                         <Select
                             value={form.data.direction}
-                            onValueChange={(value) =>
-                                form.setData('direction', value === 'debit' ? 'debit' : 'credit')
-                            }
+                            onValueChange={(value) => form.setData('direction', value === 'debit' ? 'debit' : 'credit')}
                         >
                             <SelectTrigger
                                 id="wallet-adjust-direction"
@@ -144,7 +150,10 @@ export function WalletAdjustDialog({
                             step={1}
                             inputMode="numeric"
                             value={form.data.amount}
-                            onChange={(event) => form.setData('amount', event.target.value)}
+                            onChange={(event) => {
+                                form.setData('amount', event.target.value);
+                                form.clearErrors('amount');
+                            }}
                             className={cn(formControlStateClass(form.errors.amount ? 'error' : 'idle'))}
                         />
                     </FormField>
@@ -157,9 +166,12 @@ export function WalletAdjustDialog({
                     >
                         <Textarea
                             id="wallet-adjust-note"
-                            rows={4}
+                            rows={5}
                             value={form.data.note}
-                            onChange={(event) => form.setData('note', event.target.value)}
+                            onChange={(event) => {
+                                form.setData('note', event.target.value);
+                                form.clearErrors('note');
+                            }}
                             className={cn(formControlStateClass(form.errors.note ? 'error' : 'idle'))}
                             placeholder={t('customers.wallet_adjust.note_placeholder')}
                         />

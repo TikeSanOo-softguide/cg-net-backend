@@ -28,6 +28,8 @@ use LogicException;
         'note',
         'actor_type',
         'actor_id',
+        'resolved_by',
+        'resolved_at',
         'ip_address',
         'user_agent',
         'posted_at',
@@ -55,7 +57,13 @@ class LedgerTransaction extends Model
             'status' => LedgerTransactionStatus::class,
             'actor_type' => WalletActorType::class,
             'posted_at' => 'datetime',
+            'resolved_at' => 'datetime',
         ];
+    }
+
+    public function resolvedBy(): BelongsTo
+    {
+        return $this->belongsTo(Admin::class, 'resolved_by');
     }
 
     public function wallet(): BelongsTo
@@ -116,17 +124,16 @@ class LedgerTransaction extends Model
             },
             LedgerTransactionType::WifiPackage => match ($this->status) {
                 LedgerTransactionStatus::Completed => MessageCode::PkgPurchased,
-                LedgerTransactionStatus::Pending,
                 LedgerTransactionStatus::Processing,
-                LedgerTransactionStatus::Review => MessageCode::PkgProcessing,
+                LedgerTransactionStatus::Review
+                    => MessageCode::PkgProcessing,
                 default => null,
             },
-            LedgerTransactionType::FtthBill,
-            LedgerTransactionType::CgBill => match ($this->status) {
+            LedgerTransactionType::FtthBill, LedgerTransactionType::CgBill => match ($this->status) {
                 LedgerTransactionStatus::Completed => MessageCode::FtthPaid,
-                LedgerTransactionStatus::Pending,
                 LedgerTransactionStatus::Processing,
-                LedgerTransactionStatus::Review => MessageCode::FtthProcessing,
+                LedgerTransactionStatus::Review
+                    => MessageCode::FtthProcessing,
                 default => null,
             },
             default => null,
@@ -137,8 +144,8 @@ class LedgerTransaction extends Model
     public function walletLiabilityEntry(): ?LedgerEntry
     {
         return $this->entries->first(
-            fn (LedgerEntry $entry) => $entry->wallet_id === $this->wallet_id
-                && $entry->ledgerAccount?->isCustomerLiability(),
+            fn(LedgerEntry $entry) => $entry->wallet_id === $this->wallet_id &&
+                $entry->ledgerAccount?->isCustomerLiability(),
         );
     }
 }

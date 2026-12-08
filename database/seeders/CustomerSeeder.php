@@ -198,7 +198,7 @@ class CustomerSeeder extends Seeder
                         LedgerTransactionType::FtthBill,
                         LedgerTransactionType::Refund,
                     ]),
-                    'status' => LedgerTransactionStatus::Pending,
+                    'status' => LedgerTransactionStatus::Processing,
                     'amount' => fake()->numberBetween(1000, 5000),
                 ]);
 

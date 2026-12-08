@@ -14,6 +14,7 @@ import { TableActionButton } from '@/components/TableActionButton';
 import { CopyValueButton } from '@/components/CopyValueButton';
 import { DatePicker } from '@/components/ui/date-picker';
 import { FormField } from '@/components/ui/form-field';
+import { ReviewActionDialog, type ReviewAction } from '@/components/transactions/ReviewActionDialog';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -21,7 +22,7 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { useCan } from '@/hooks/useCan';
 import { useReturnTo } from '@/hooks/useReturnTo';
 import { formatTopUpAmount } from '@/lib/top-up-cards';
-import { formatDateTime } from '@/lib/utils';
+import { cn, formatDateTime } from '@/lib/utils';
 import { formatPhoneInternational } from '@/lib/phone';
 
 type BillPaymentRow = {
@@ -34,12 +35,17 @@ type BillPaymentRow = {
     customer_name: string | null;
     customer_phone: string | null;
     broadband_account_number: string | null;
+    package: string | null;
     order_no: string | null;
     service_type: string | null;
     product_id: string | null;
     product_price: string | null;
     snapshot: Record<string, unknown> | null;
     remark: string | null;
+    ledger_note: string | null;
+    resolved_by: number | null;
+    resolved_by_name: string | null;
+    resolved_at: string | null;
     status: string;
     external_response: unknown;
     created_at: string | null;
@@ -202,8 +208,14 @@ export default function BillPaymentIndex({ payments, filters, statuses }: Props)
         },
         {
             id: 'account',
-            header: t('bill_payments.account_number'),
+            header: t('customers.account_number'),
             cell: (payment) => payment.broadband_account_number || '—',
+        },
+        {
+            id: 'package',
+            header: t('customers.package'),
+            cell: (payment) => payment.package || '—',
+            searchValue: (payment) => payment.package ?? '',
         },
         {
             id: 'amount',
@@ -215,6 +227,11 @@ export default function BillPaymentIndex({ payments, filters, statuses }: Props)
             id: 'status',
             header: t('common.status'),
             cell: (payment) => <StatusBadge status={payment.status} />,
+        },
+        {
+            id: 'created_at',
+            header: t('common.created_at'),
+            cell: (payment) => formatDateTime(payment.created_at),
         },
         {
             id: 'confirmed_at',
@@ -264,6 +281,7 @@ export default function BillPaymentIndex({ payments, filters, statuses }: Props)
                                     value={search}
                                     onChange={updateSearch}
                                     placeholder={t('bill_payments.search_placeholder')}
+                                    placeholderTooltip
                                     ariaLabel={t('common.search')}
                                     size="sm"
                                 />
@@ -307,7 +325,7 @@ export default function BillPaymentIndex({ payments, filters, statuses }: Props)
                                     <SelectContent>
                                         <SelectItem value="all">{t('common.all')}</SelectItem>
                                         <SelectItem value="FTTH">FTTH</SelectItem>
-                                        <SelectItem value="CG">CG</SelectItem>
+                                        <SelectItem value="CG">CG Router</SelectItem>
                                     </SelectContent>
                                 </Select>
                             </FormField>
@@ -366,110 +384,133 @@ function BillPaymentDetailDialog({
     const { t } = useTranslation();
     const can = useCan();
     const canResolveReview = can('billing.update');
+    const [reviewAction, setReviewAction] = useState<ReviewAction | null>(null);
+
+    useEffect(() => {
+        if (!open) setReviewAction(null);
+    }, [open]);
 
     if (!payment) return null;
 
     return (
-        <FormDialog
-            open={open}
-            onOpenChange={onOpenChange}
-            title={t('bill_payments.details')}
-            description={t('bill_payments.details_description')}
-            icon={ReceiptIcon}
-            size="xl"
-        >
-            <div className="space-y-3 overflow-y-auto p-4 sm:p-5">
-                <div className="grid gap-3 sm:grid-cols-2">
-                    <PaymentInfo label={t('bill_payments.order_no')} value={payment.order_no} copyable mono />
-                    <PaymentInfo
-                        label={t('transactions.number')}
-                        value={payment.transaction_no}
-                        href={payment.transaction_no ? transactionHref(payment.transaction_no) : undefined}
-                        copyable
-                        mono
-                    />
-                    <PaymentInfo label={t('bill_payments.bill_payment_id')} value={payment.id} />
-                    <PaymentInfo
-                        label={t('bill_payments.ledger_transaction_id')}
-                        value={payment.ledger_transaction_id}
-                    />
-
-                    <PaymentInfo label={t('bill_payments.account_number')} value={payment.broadband_account_number} />
-                    <PaymentInfo label={t('bill_payments.service_type')} value={payment.service_type} />
-                    <PaymentInfo label={t('transactions.customer')} value={payment.customer_name} />
-                    <PaymentInfo
-                        label={t('transactions.detail_fields.customer_phone')}
-                        value={payment.customer_phone}
-                        format="phone"
-                        copyable
-                    />
-                    <PaymentInfo
-                        label={t('transactions.amount')}
-                        value={payment.amount === null ? null : formatTopUpAmount(payment.amount)}
-                    />
-                    <PaymentInfo label={t('common.status')} value={null} status={payment.status} />
-                    <PaymentInfo
-                        label={t('common.created_at')}
-                        value={payment.created_at ? formatDateTime(payment.created_at) : null}
-                    />
-                    <PaymentInfo
-                        label={t('bill_payments.confirmed_at')}
-                        value={payment.confirmed_at ? formatDateTime(payment.confirmed_at) : null}
-                    />
-                </div>
-                <div className="mt-5">
-                    <JsonDetails title={t('bill_payments.product_snapshot')} value={payment.snapshot} />
-                </div>
-                <div className="mt-5">
-                    <JsonDetails title={t('bill_payments.external_response')} value={payment.external_response} />
-                </div>
-                {canResolveReview && payment.status === 'review' ? (
-                    <div className="flex justify-end gap-2 border-t border-border/70 pt-4">
-                        <Button
-                            type="button"
-                            size="sm"
-                            className="h-8 gap-1 rounded-[6px] px-2.5 text-[11px]"
-                            onClick={() =>
-                                router.post(
-                                    `/billing/bill-payments/${payment.id}/review/complete`,
-                                    {},
-                                    {
-                                        preserveScroll: true,
-                                        onSuccess: (page) => {
-                                            if (page.props.flash.success) onOpenChange(false);
-                                        },
-                                    },
-                                )
-                            }
-                        >
-                            <CheckCircle2Icon className="size-3.5" />
-                            {t('transactions.review.complete')}
-                        </Button>
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            className="h-8 gap-1 rounded-[6px] px-2.5 text-[11px]"
-                            onClick={() =>
-                                router.post(
-                                    `/billing/bill-payments/${payment.id}/review/refund`,
-                                    {},
-                                    {
-                                        preserveScroll: true,
-                                        onSuccess: (page) => {
-                                            if (page.props.flash.success) onOpenChange(false);
-                                        },
-                                    },
-                                )
-                            }
-                        >
-                            <RotateCcwIcon className="size-3.5" />
-                            {t('transactions.review.refund')}
-                        </Button>
+        <>
+            <FormDialog
+                open={open}
+                onOpenChange={onOpenChange}
+                title={t('bill_payments.details')}
+                description={t('bill_payments.details_description')}
+                icon={ReceiptIcon}
+                size="xl"
+            >
+                <div className="space-y-3 overflow-y-auto p-4 sm:p-5">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                        <PaymentInfo label={t('bill_payments.order_no')} value={payment.order_no} copyable mono />
+                        <PaymentInfo
+                            label={t('transactions.number')}
+                            value={payment.transaction_no}
+                            href={payment.transaction_no ? transactionHref(payment.transaction_no) : undefined}
+                            copyable
+                            mono
+                        />
+                        <PaymentInfo label={t('bill_payments.bill_payment_id')} value={payment.id} />
+                        <PaymentInfo label={t('common.status')} value={null} status={payment.status} />
+                        <PaymentInfo label={t('bill_payments.service_type')} value={payment.service_type} />
+                        <PaymentInfo
+                            label={t('customers.account_number')}
+                            value={payment.broadband_account_number}
+                        />
+                        <PaymentInfo label={t('transactions.customer')} value={payment.customer_name} />
+                        <PaymentInfo
+                            label={t('transactions.detail_fields.customer_phone')}
+                            value={payment.customer_phone}
+                            format="phone"
+                            copyable
+                        />
+                        <PaymentInfo label={t('customers.package')} value={payment.package} />
+                        <PaymentInfo
+                            label={t('transactions.amount')}
+                            value={payment.amount === null ? null : formatTopUpAmount(payment.amount)}
+                        />
+                        <PaymentInfo
+                            label={t('common.created_at')}
+                            value={payment.created_at ? formatDateTime(payment.created_at) : null}
+                        />
+                        <PaymentInfo
+                            label={t('bill_payments.confirmed_at')}
+                            value={payment.confirmed_at ? formatDateTime(payment.confirmed_at) : null}
+                        />
+                        {payment.remark ? (
+                            <PaymentInfo label={t('bill_payments.remark')} value={payment.remark} fullWidth />
+                        ) : null}
+                        {payment.resolved_by !== null ? (
+                            <PaymentInfo
+                                label={t('transactions.detail_fields.resolved_by')}
+                                value={
+                                    payment.resolved_by_name
+                                        ? `${payment.resolved_by} (${payment.resolved_by_name})`
+                                        : payment.resolved_by
+                                }
+                            />
+                        ) : null}
+                        {payment.resolved_at ? (
+                            <PaymentInfo
+                                label={t('transactions.detail_fields.resolved_at')}
+                                value={formatDateTime(payment.resolved_at)}
+                            />
+                        ) : null}
+                        {payment.ledger_note ? (
+                            <PaymentInfo
+                                label={t('transactions.detail_fields.note')}
+                                value={payment.ledger_note}
+                                fullWidth
+                            />
+                        ) : null}
                     </div>
-                ) : null}
-            </div>
-        </FormDialog>
+                    <div className="mt-5">
+                        <JsonDetails title={t('bill_payments.product_snapshot')} value={payment.snapshot} />
+                    </div>
+                    <div className="mt-5">
+                        <JsonDetails title={t('bill_payments.external_response')} value={payment.external_response} />
+                    </div>
+                    {canResolveReview && payment.status === 'review' ? (
+                        <div className="flex justify-end gap-2 border-t border-border/70 pt-4">
+                            <Button
+                                type="button"
+                                size="sm"
+                                className="h-8 gap-1 rounded-[6px] px-2.5 text-[11px]"
+                                onClick={() => setReviewAction('complete')}
+                            >
+                                <CheckCircle2Icon className="size-3.5" />
+                                {t('transactions.review.complete')}
+                            </Button>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-8 gap-1 rounded-[6px] px-2.5 text-[11px]"
+                                onClick={() => setReviewAction('refund')}
+                            >
+                                <RotateCcwIcon className="size-3.5" />
+                                {t('transactions.review.refund')}
+                            </Button>
+                        </div>
+                    ) : null}
+                </div>
+            </FormDialog>
+
+            {payment && reviewAction ? (
+                <ReviewActionDialog
+                    open
+                    onOpenChange={(open) => {
+                        if (!open) setReviewAction(null);
+                    }}
+                    action={reviewAction}
+                    endpoint={`/billing/bill-payments/${payment.id}/review/${reviewAction === 'complete' ? 'complete' : 'refund'}`}
+                    description={payment.order_no ?? payment.transaction_no ?? ''}
+                    onSuccess={() => onOpenChange(false)}
+                />
+            ) : null}
+        </>
     );
 }
 
@@ -496,6 +537,7 @@ function PaymentInfo({
     format,
     mono = false,
     status,
+    fullWidth = false,
 }: {
     label: string;
     value: string | number | null | undefined;
@@ -504,12 +546,13 @@ function PaymentInfo({
     format?: 'phone';
     mono?: boolean;
     status?: string;
+    fullWidth?: boolean;
 }) {
     const hasValue = value !== null && value !== undefined && value !== '';
     const displayValue = format === 'phone' && hasValue ? formatPhoneInternational(String(value)) : value;
 
     return (
-        <div className="rounded-xl border border-border/60 bg-muted/20 p-3.5">
+        <div className={cn('rounded-xl border border-border/60 bg-muted/20 p-3.5', fullWidth && 'sm:col-span-2')}>
             <p className="text-xs font-medium text-muted-foreground">{label}</p>
             <p
                 className={`mt-1 flex items-center gap-1.5 break-words text-sm font-semibold text-foreground ${
