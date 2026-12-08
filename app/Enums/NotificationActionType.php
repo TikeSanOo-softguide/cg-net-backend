@@ -9,4 +9,5 @@ enum NotificationActionType: string
     case FtthBill = 'ftth_bill';
     case BillPayment = 'bill_payment';
     case PackageOrder = 'package_order';
+    case InstallationApplication = 'installation_application';
 }
