@@ -257,7 +257,8 @@ class ServiceRequestApiTest extends TestCase
             ->getJson('/api/installation-application/products?service_type=FTTH')
             ->assertOk()
             ->assertJsonPath('data.0.productID', '249')
-            ->assertJsonPath('data.0.productLine', '移动网_办公');
+            ->assertJsonPath('data.0.productLine', '移动网_办公')
+            ->assertJsonPath('data.0.installationFee', 500);
 
         $this->withToken($token)
             ->getJson('/api/installation-application/products?service_type=CG')

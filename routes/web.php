@@ -22,6 +22,7 @@ use App\Http\Controllers\Notification\BillDueAlertController;
 use App\Http\Controllers\Notification\NotificationTemplateController;
 use App\Http\Controllers\Notification\PushNotificationController;
 use App\Http\Controllers\Package\AddonController;
+use App\Http\Controllers\Package\CgNetPackageCatalogController;
 use App\Http\Controllers\Package\NetworkController;
 use App\Http\Controllers\Package\PackageController;
 use App\Http\Controllers\Package\PackageOrderController;
@@ -457,13 +458,19 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
                 ->middleware('can:top-up-cards.menu')
                 ->name('card-history');
             Route::post('/card-history/export', [TopUpCardController::class, 'queueCardHistoryExport'])
-                ->middleware(['can:top-up-cards.view', 'can:'.AppPermissions::SystemExport])
+                ->middleware(['can:top-up-cards.view', 'can:' . AppPermissions::SystemExport])
                 ->name('card-history.export');
-            Route::get('/card-history/export/{exportId}/status', [TopUpCardController::class, 'cardHistoryExportStatus'])
-                ->middleware(['can:top-up-cards.view', 'can:'.AppPermissions::SystemExport])
+            Route::get('/card-history/export/{exportId}/status', [
+                TopUpCardController::class,
+                'cardHistoryExportStatus',
+            ])
+                ->middleware(['can:top-up-cards.view', 'can:' . AppPermissions::SystemExport])
                 ->name('card-history.export.status');
-            Route::get('/card-history/export/{exportId}/download', [TopUpCardController::class, 'downloadCardHistoryExport'])
-                ->middleware(['can:top-up-cards.view', 'can:'.AppPermissions::SystemExport])
+            Route::get('/card-history/export/{exportId}/download', [
+                TopUpCardController::class,
+                'downloadCardHistoryExport',
+            ])
+                ->middleware(['can:top-up-cards.view', 'can:' . AppPermissions::SystemExport])
                 ->name('card-history.export.download');
             Route::patch('/{topUpCard}/block', [TopUpCardController::class, 'block'])
                 ->middleware('can:top-up-cards.update')
@@ -599,6 +606,15 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
             Route::get('/', [PackageController::class, 'index'])
                 ->middleware('can:packages.menu')
                 ->name('index');
+            Route::get('/cg-net-products', [CgNetPackageCatalogController::class, 'index'])
+                ->middleware('can:packages.menu')
+                ->name('cg-net-products.index');
+            Route::post('/cg-net-products/sync', [CgNetPackageCatalogController::class, 'sync'])
+                ->middleware('can:packages.update')
+                ->name('cg-net-products.sync');
+            Route::put('/cg-net-products/{product}', [CgNetPackageCatalogController::class, 'update'])
+                ->middleware('can:packages.update')
+                ->name('cg-net-products.update');
             Route::get('/create', [PackageController::class, 'create'])
                 ->middleware('can:packages.create')
                 ->name('create');

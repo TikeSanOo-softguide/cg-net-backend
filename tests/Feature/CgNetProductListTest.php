@@ -2,15 +2,12 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class CgNetProductListTest extends TestCase
 {
-    use RefreshDatabase;
-
-    public function test_cg_net_products_come_from_walletapp_product_list(): void
+    public function test_cg_net_products_come_from_the_provider_product_list(): void
     {
         config([
             'services.cg_api.url' => 'https://provider.test/WalletApp/ServerCommand',
@@ -54,7 +51,10 @@ class CgNetProductListTest extends TestCase
             ->assertJsonPath('result.0.productSpeed', '10M')
             ->assertJsonPath('result.0.installationFee', null);
 
-        Http::assertSent(fn ($request): bool => $request->url() === 'https://provider.test/WalletApp/ServerCommand/CGNETProductInfoListAPI');
+        Http::assertSent(
+            fn($request): bool => $request->url() ===
+                'https://provider.test/WalletApp/ServerCommand/CGNETProductInfoListAPI',
+        );
     }
 
     public function test_cg_net_products_returns_message_code_when_catalog_unavailable(): void
