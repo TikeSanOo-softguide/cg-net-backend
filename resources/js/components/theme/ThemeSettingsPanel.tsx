@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { HashIcon, RotateCcwIcon } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { ColorPicker } from '@/components/ui/color-picker';
 import { FormControl } from '@/components/ui/form-control';
 import { Input } from '@/components/ui/input';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -58,13 +59,7 @@ function OptionTile({
     );
 }
 
-function HexColorField({
-    value,
-    onChange,
-}: {
-    value: string;
-    onChange: (hex: string) => void;
-}) {
+function HexColorField({ value, onChange }: { value: string; onChange: (hex: string) => void }) {
     const [draft, setDraft] = useState(value);
     const valid = normalizeHex(draft);
     const preview = valid ?? normalizeHex(value) ?? DEFAULT_PRIMARY;
@@ -75,16 +70,7 @@ function HexColorField({
 
     return (
         <div className="flex items-center gap-2">
-            <label className="relative size-9 shrink-0 cursor-pointer overflow-hidden rounded-[6px] ring-1 ring-border">
-                <span className="absolute inset-0" style={{ backgroundColor: swatchHsl(preview) }} />
-                <input
-                    type="color"
-                    value={preview}
-                    onChange={(event) => onChange(event.target.value.toLowerCase())}
-                    className="absolute inset-0 cursor-pointer opacity-0"
-                    aria-label="Pick primary color"
-                />
-            </label>
+            <ColorPicker value={preview} onChange={onChange} ariaLabel="Pick primary color" />
             <FormControl icon={HashIcon}>
                 <Input
                     value={draft}
@@ -97,7 +83,7 @@ function HexColorField({
                             onChange(hex);
                         }
                     }}
-                    aria-invalid={draft.length > 0 && ! valid}
+                    aria-invalid={draft.length > 0 && !valid}
                     spellCheck={false}
                     maxLength={7}
                     placeholder={DEFAULT_PRIMARY}
@@ -171,7 +157,7 @@ export function ThemeSettingsPanel({ open, onOpenChange }: ThemeSettingsPanelPro
     }, [open, reduceMotion]);
 
     useEffect(() => {
-        if (! mounted) {
+        if (!mounted) {
             return;
         }
 
@@ -187,7 +173,7 @@ export function ThemeSettingsPanel({ open, onOpenChange }: ThemeSettingsPanelPro
     }, [mounted, onOpenChange]);
 
     useEffect(() => {
-        if (! mounted) {
+        if (!mounted) {
             return;
         }
 
@@ -205,7 +191,7 @@ export function ThemeSettingsPanel({ open, onOpenChange }: ThemeSettingsPanelPro
         };
     }, [mounted]);
 
-    if (! mounted || typeof document === 'undefined') {
+    if (!mounted || typeof document === 'undefined') {
         return null;
     }
 
@@ -233,7 +219,10 @@ export function ThemeSettingsPanel({ open, onOpenChange }: ThemeSettingsPanelPro
             >
                 <div className="shrink-0 px-4 pt-5 pb-4">
                     <p className="text-[10px] font-semibold tracking-[0.22em] text-primary uppercase">Customize</p>
-                    <h2 id="theme-settings-title" className="font-heading mt-1 text-xl font-semibold tracking-tight text-foreground">
+                    <h2
+                        id="theme-settings-title"
+                        className="font-heading mt-1 text-xl font-semibold tracking-tight text-foreground"
+                    >
                         Theme
                     </h2>
                     <span className="mt-2 block h-1 w-9 rounded-[8px] bg-primary" />
@@ -256,7 +245,9 @@ export function ThemeSettingsPanel({ open, onOpenChange }: ThemeSettingsPanelPro
                                         className={cn(
                                             'size-6 shrink-0 rounded-[8px] transition-all duration-200 ease-out',
                                             'hover:-translate-y-0.5 hover:shadow-sm active:translate-y-0',
-                                            selected ? 'ring-2 ring-primary ring-offset-2 ring-offset-card' : 'ring-1 ring-border',
+                                            selected
+                                                ? 'ring-2 ring-primary ring-offset-2 ring-offset-card'
+                                                : 'ring-1 ring-border',
                                         )}
                                     >
                                         <span
@@ -314,12 +305,7 @@ export function ThemeSettingsPanel({ open, onOpenChange }: ThemeSettingsPanelPro
                 </div>
 
                 <div className="shrink-0 px-4 py-3">
-                    <Button
-                        type="button"
-                        variant="primary"
-                        className="w-full"
-                        onClick={resetThemeSettings}
-                    >
+                    <Button type="button" variant="primary" className="w-full" onClick={resetThemeSettings}>
                         <RotateCcwIcon />
                         Reset Default
                     </Button>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\ChatFlow;
 
+use App\Enums\ChatConversationChannel;
 use App\Enums\MessageCode;
 use App\Enums\ChatConversationStatus;
 use App\Enums\ChatFlowOptionAction;
@@ -11,7 +12,6 @@ use App\Events\ChatMessageCreated;
 use App\Events\LiveChatRequested;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Chat\ChatMessageResource;
-use App\Jobs\SendChatWaitingTelegramNotification;
 use App\Models\ChatConversation;
 use App\Models\ChatFlowOption;
 use App\Models\ChatFlowStep;
@@ -23,21 +23,31 @@ use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class ChatFlowController extends Controller
 {
     public function start(Request $request): JsonResponse
     {
         $language = $this->resolveLanguage($request->input('language'));
+        $validated = $request->validate([
+            'channel' => ['nullable', Rule::enum(ChatConversationChannel::class)],
+        ]);
+        $channel = ChatConversationChannel::tryFrom($validated['channel'] ?? 'bot')
+            ?? ChatConversationChannel::Bot;
         $user = $this->customer($request);
 
-        [$conversation, $createdMessage] = DB::transaction(function () use ($user, $language) {
+        [$conversation, $createdMessage, $statusChanged] = DB::transaction(function () use ($user, $language, $channel) {
             // Serialise start requests per customer so concurrent calls cannot create two active conversations.
             User::query()->whereKey($user->id)->lockForUpdate()->first();
 
-            $active = $this->activeConversation($user);
+            $active = $this->activeConversation($user, $channel);
 
             if ($active) {
+                if ($channel === ChatConversationChannel::Staff) {
+                    return [$active, null, false];
+                }
+
                 if ($active->status->isChatFlow()) {
                     $this->lockFlowSteps();
                     $startStep = $this->getStartStep($language);
@@ -51,7 +61,7 @@ class ChatFlowController extends Controller
                     }
 
                     if ($active->messages()->exists()) {
-                        return [$active, null];
+                        return [$active, null, false];
                     }
 
                     $message = $active->messages()->create([
@@ -62,15 +72,33 @@ class ChatFlowController extends Controller
                         'is_read' => true,
                     ]);
 
-                    return [$active, $message];
+                    return [$active, $message, false];
                 }
 
-                return [$active, null];
+                return [$active, null, false];
+            }
+
+            if ($channel === ChatConversationChannel::Staff) {
+                $conversation = $user->chatConversations()->create([
+                    'channel' => ChatConversationChannel::Staff,
+                    'current_step_id' => null,
+                    'status' => ChatConversationStatus::WaitingAgent,
+                ]);
+
+                $message = $conversation->messages()->create([
+                    'sender_type' => ChatSenderType::System->value,
+                    'message' => __('support.chat_conversations.reply_text_waiting_stage', [], $language),
+                    'language' => $language,
+                    'is_read' => true,
+                ]);
+
+                return [$conversation, $message, true];
             }
 
             $this->lockFlowSteps();
             $startStep = $this->getStartStep($language);
             $conversation = $user->chatConversations()->create([
+                'channel' => ChatConversationChannel::Bot,
                 'current_step_id' => $startStep->id,
                 'status' => ChatConversationStatus::Bot,
             ]);
@@ -83,11 +111,17 @@ class ChatFlowController extends Controller
                 'is_read' => true,
             ]);
 
-            return [$conversation, $message];
+            return [$conversation, $message, true];
         });
 
         if ($createdMessage) {
             rescue(fn() => ChatMessageCreated::dispatch($createdMessage));
+        }
+        if ($statusChanged) {
+            rescue(fn() => ChatConversationStatusChanged::dispatch($conversation, null));
+            if ($conversation->channel === ChatConversationChannel::Staff) {
+                rescue(fn() => LiveChatRequested::dispatch($conversation));
+            }
         }
 
         return response()->json([
@@ -99,12 +133,25 @@ class ChatFlowController extends Controller
     public function current(Request $request): JsonResponse
     {
         $language = $this->resolveLanguage($request->input('language'));
-        $request->validate(['conversation_id' => ['nullable', 'integer']]);
+        $validated = $request->validate([
+            'conversation_id' => ['nullable', 'integer'],
+            'channel' => ['nullable', Rule::enum(ChatConversationChannel::class)],
+        ]);
+        $channel = ChatConversationChannel::tryFrom($validated['channel'] ?? 'bot')
+            ?? ChatConversationChannel::Bot;
 
         $user = $this->customer($request);
         $conversation = $request->filled('conversation_id')
-            ? $this->findCustomerConversation($user, (int) $request->input('conversation_id'))
-            : $this->activeConversation($user) ?? $user->chatConversations()->latest('id')->first();
+            ? $this->findCustomerConversation(
+                $user,
+                (int) $request->input('conversation_id'),
+                $channel,
+            )
+            : $this->activeConversation($user, $channel)
+                ?? $user->chatConversations()
+                    ->where('channel', $channel->value)
+                    ->latest('id')
+                    ->first();
 
         $createdMessage = null;
         if ($conversation?->status->isChatFlow()) {
@@ -148,7 +195,7 @@ class ChatFlowController extends Controller
             'success' => true,
             'data' => $conversation
                 ? $this->conversationPayload($conversation, $language)
-                : $this->emptyConversationPayload(),
+                : $this->emptyConversationPayload($channel),
         ]);
     }
 
@@ -163,7 +210,7 @@ class ChatFlowController extends Controller
         $user = $this->customer($request);
         $conversation = $request->filled('conversation_id')
             ? $this->findCustomerConversation($user, (int) $request->input('conversation_id'))
-            : $this->activeConversation($user);
+            : $this->activeConversation($user, ChatConversationChannel::Bot);
 
         if (!$conversation) {
             $this->fail(
@@ -173,16 +220,15 @@ class ChatFlowController extends Controller
             );
         }
 
-        $previousStatus = null;
         $recoveredPayload = null;
 
-        [$payload, $createdMessages, $recoveredPayload, $selectedOption] = DB::transaction(function () use (
+        [$payload, $createdMessages, $recoveredPayload] = DB::transaction(function () use (
             &$conversation,
-            &$previousStatus,
             &$recoveredPayload,
             $language,
             $validated,
         ) {
+            User::query()->whereKey($conversation->user_id)->lockForUpdate()->firstOrFail();
             $conversation = ChatConversation::query()->lockForUpdate()->findOrFail($conversation->id);
 
             if (!$conversation->status->isChatFlow()) {
@@ -222,7 +268,7 @@ class ChatFlowController extends Controller
                 $conversation->save();
                 $recoveredPayload = $this->conversationPayload($conversation, $language);
 
-                return [null, collect(), $recoveredPayload, null];
+                return [null, collect(), $recoveredPayload];
             }
 
             if ($option->step_id !== $conversation->current_step_id) {
@@ -237,7 +283,18 @@ class ChatFlowController extends Controller
                 );
             }
 
-            if ($option->action === ChatFlowOptionAction::GoToStep->value) {
+            $action = ChatFlowOptionAction::tryFrom($option->action);
+
+            if ($action === null) {
+                $this->fail(
+                    MessageCode::ChatStaleOption,
+                    409,
+                    __('support.chat_conversations.option_no_longer_available', [], $language),
+                    ['code' => 'stale_chat_option'],
+                );
+            }
+
+            if ($action === ChatFlowOptionAction::GoToStep) {
                 $destination = $option->nextStep()->first();
 
                 if (!$destination) {
@@ -253,11 +310,10 @@ class ChatFlowController extends Controller
                 }
             }
 
-            $previousStatus = $conversation->status;
             $selectedLabel = $this->localizedValue($option, 'option_' . $language);
 
             $existingMessageIds = $conversation->messages()->pluck('id');
-            if ($option->action !== ChatFlowOptionAction::GoToUrl->value) {
+            if ($action !== ChatFlowOptionAction::GoToUrl) {
                 $conversation->messages()->create([
                     'sender_type' => ChatSenderType::Customer->value,
                     'message' => $selectedLabel,
@@ -268,23 +324,10 @@ class ChatFlowController extends Controller
                 ]);
             }
 
-            $result = match ($option->action) {
-                ChatFlowOptionAction::GoToStep->value => $this->handleGoToStep($conversation, $option, $language),
-                ChatFlowOptionAction::GoToUrl->value => $this->handleGoToUrl($conversation, $option),
-                ChatFlowOptionAction::ReplyText->value => $this->handleReplyText($conversation, $option, $language),
-                ChatFlowOptionAction::TransferAgent->value => $this->handleTransferAgent(
-                    $conversation,
-                    $option,
-                    $language,
-                ),
-                ChatFlowOptionAction::CloseChat->value => $this->handleCloseChat($conversation, $option, $language),
-                default => [
-                    'success' => true,
-                    'data' => [
-                        'conversation_id' => $conversation->id,
-                        'action' => $option->action,
-                    ],
-                ],
+            $result = match ($action) {
+                ChatFlowOptionAction::GoToStep => $this->handleGoToStep($conversation, $option, $language),
+                ChatFlowOptionAction::GoToUrl => $this->handleGoToUrl($conversation, $option),
+                ChatFlowOptionAction::ReplyText => $this->handleReplyText($conversation, $option, $language),
             };
 
             $conversation->touch();
@@ -298,7 +341,7 @@ class ChatFlowController extends Controller
                 ->orderBy('id')
                 ->get();
 
-            return [$result, $createdMessages, null, $option];
+            return [$result, $createdMessages, null];
         });
 
         if ($recoveredPayload) {
@@ -315,15 +358,6 @@ class ChatFlowController extends Controller
 
         foreach ($createdMessages as $message) {
             rescue(fn() => ChatMessageCreated::dispatch($message));
-        }
-
-        if ($previousStatus !== $conversation->status) {
-            $this->broadcastStatusChanged($conversation, $previousStatus);
-
-            if ($conversation->status->isWaiting() && $selectedOption) {
-                rescue(fn() => LiveChatRequested::dispatch($conversation));
-                $this->notifyAgentsOfWaitingConversation($conversation, $selectedOption, $language);
-            }
         }
 
         return response()->json($payload);
@@ -566,68 +600,6 @@ class ChatFlowController extends Controller
         ];
     }
 
-    private function handleTransferAgent(
-        ChatConversation $conversation,
-        ChatFlowOption $option,
-        string $language,
-    ): array {
-        $status = ChatConversationStatus::WaitingAgent;
-
-        $conversation->status = $status;
-        $conversation->agent_id = null;
-        $conversation->save();
-
-        $message =
-            $this->localizedValue($option, 'reply_text_' . $language) ?:
-            __('support.chat_conversations.reply_text_waiting_stage', [], $language);
-
-        $conversation->messages()->create([
-            'sender_type' => ChatSenderType::System->value,
-            'message' => $message,
-            'language' => $language,
-            'is_read' => true,
-        ]);
-
-        return [
-            'success' => true,
-            'data' => [
-                'conversation_id' => $conversation->id,
-                'action' => ChatFlowOptionAction::TransferAgent->value,
-                'status' => $status->value,
-                'message' => $message,
-            ],
-        ];
-    }
-
-    private function handleCloseChat(ChatConversation $conversation, ChatFlowOption $option, string $language): array
-    {
-        $conversation->status = ChatConversationStatus::Closed;
-        $conversation->save();
-
-        $message =
-            $this->localizedValue($option, 'reply_text_' . $language) ?:
-            __('support.chat_conversations.reply_text_closed', [], $language);
-
-        $conversation->messages()->create([
-            'sender_type' => ChatSenderType::System->value,
-            'message' => $message,
-            'language' => $language,
-            'option_id' => $option->id,
-            'step_id' => $option->step_id,
-            'is_read' => true,
-        ]);
-
-        return [
-            'success' => true,
-            'data' => [
-                'conversation_id' => $conversation->id,
-                'action' => ChatFlowOptionAction::CloseChat->value,
-                'status' => ChatConversationStatus::Closed->value,
-                'message' => $message,
-            ],
-        ];
-    }
-
     private function buildStepPayload(ChatFlowStep $step, string $language): array
     {
         $options = $step->options()->where('is_active', true)->orderBy('sort_order')->get();
@@ -654,15 +626,24 @@ class ChatFlowController extends Controller
         $startStep = $conversation->status->isChatFlow() ? $this->getStartStep($language) : null;
         $step = $conversation->status->isChatFlow() ? $conversation->currentStep ?? $startStep : null;
 
-        $messages = ChatMessage::query()
+        $messagesQuery = ChatMessage::query()
             ->with(['option.step.options'])
-            ->whereIn(
-                'conversation_id',
-                ChatConversation::query()->select('id')->where('user_id', $conversation->user_id),
-            )
             ->orderBy('created_at')
-            ->orderBy('id')
-            ->get();
+            ->orderBy('id');
+
+        if ($conversation->channel === ChatConversationChannel::Staff) {
+            $messagesQuery->where('conversation_id', $conversation->id);
+        } else {
+            $messagesQuery->whereIn(
+                'conversation_id',
+                ChatConversation::query()
+                    ->select('id')
+                    ->where('user_id', $conversation->user_id)
+                    ->where('channel', $conversation->channel->value),
+            );
+        }
+
+        $messages = $messagesQuery->get();
 
         return array_merge($this->statePayload($conversation), [
             'step' => $step ? $this->buildStepPayload($step, $language) : null,
@@ -677,19 +658,23 @@ class ChatFlowController extends Controller
 
         return [
             'conversation_id' => $conversation->id,
+            'channel' => $conversation->channel->value,
             'status' => $status->value,
             'agent' => $agent ? ['id' => $agent->id, 'username' => $agent->username] : null,
-            'can_send_message' => $status->isLive(),
+            'can_send_message' => $conversation->canSendMessage(),
             'can_select_option' => $status->isChatFlow(),
             'is_closed' => $status === ChatConversationStatus::Closed,
             'can_start_new_conversation' => $status === ChatConversationStatus::Closed,
         ];
     }
 
-    private function emptyConversationPayload(): array
+    private function emptyConversationPayload(
+        ChatConversationChannel $channel = ChatConversationChannel::Bot,
+    ): array
     {
         return [
             'conversation_id' => null,
+            'channel' => $channel->value,
             'status' => null,
             'agent' => null,
             'can_send_message' => false,
@@ -740,38 +725,6 @@ class ChatFlowController extends Controller
         rescue(fn() => ChatConversationStatusChanged::dispatch($conversation, $previousStatus));
     }
 
-    private function notifyAgentsOfWaitingConversation(
-        ChatConversation $conversation,
-        ChatFlowOption $option,
-        string $language,
-    ): void {
-        try {
-            SendChatWaitingTelegramNotification::dispatch(
-                $conversation->id,
-                $this->buildWaitingTelegramMessage($conversation, $option, $language),
-            );
-        } catch (\Throwable $exception) {
-            // Telegram failures must not undo or fail the transition to waiting.
-            report($exception);
-        }
-    }
-
-    private function buildWaitingTelegramMessage(
-        ChatConversation $conversation,
-        ChatFlowOption $option,
-        string $language,
-    ): string {
-        $customerName = $conversation->user?->name ?? 'Customer';
-        $accountId = $conversation->user?->broadband_account_number ?? 'N/A';
-        $optionLabel = $this->localizedValue($option, 'option_' . $language) ?? $option->option_en;
-
-        return "App User is waiting for support\n\n" .
-            "Customer: {$customerName}\n" .
-            "Account: {$accountId}\n" .
-            "Conversation: #{$conversation->id}\n" .
-            "Language: {$language}\n";
-    }
-
     private function getStartStep(string $language): ChatFlowStep
     {
         $steps = ChatFlowStep::query()->where('is_start', true)->orderBy('id')->lockForUpdate()->limit(2)->get();
@@ -804,12 +757,23 @@ class ChatFlowController extends Controller
         return $user;
     }
 
-    private function activeConversation(User $user): ?ChatConversation
+    private function activeConversation(
+        User $user,
+        ChatConversationChannel $channel,
+    ): ?ChatConversation
     {
-        return $user->chatConversations()->active()->latest('id')->first();
+        return $user->chatConversations()
+            ->where('channel', $channel->value)
+            ->active()
+            ->latest('id')
+            ->first();
     }
 
-    private function findCustomerConversation(User $user, int $conversationId): ChatConversation
+    private function findCustomerConversation(
+        User $user,
+        int $conversationId,
+        ?ChatConversationChannel $channel = null,
+    ): ChatConversation
     {
         $conversation = ChatConversation::query()->find($conversationId);
 
@@ -819,6 +783,10 @@ class ChatFlowController extends Controller
 
         if ((int) $conversation->user_id !== (int) $user->id) {
             $this->fail(MessageCode::ChatForbidden, 403, MessageCode::ChatForbidden->message());
+        }
+
+        if ($channel !== null && $conversation->channel !== $channel) {
+            $this->fail(MessageCode::ChatNotFound, 404, MessageCode::ChatNotFound->message());
         }
 
         return $conversation;

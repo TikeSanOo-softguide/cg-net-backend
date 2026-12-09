@@ -2,14 +2,18 @@
 
 namespace Tests\Feature;
 
+use App\Enums\ChatConversationChannel;
 use App\Enums\ChatConversationStatus;
 use App\Enums\ChatFlowOptionAction;
 use App\Events\ChatMessageCreated;
+use App\Models\Admin;
+use App\Models\ChatConversation;
 use App\Models\ChatFlowOption;
 use App\Models\ChatFlowStep;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -17,6 +21,101 @@ use Tests\TestCase;
 class ChatFlowApiTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_start_defaults_to_bot_and_staff_start_is_waiting_without_a_flow_step(): void
+    {
+        Http::fake();
+
+        $user = User::factory()->create();
+        $startStep = $this->startStep();
+
+        $botResponse = $this->withToken($user->createToken('chat')->plainTextToken)
+            ->postJson('/api/chat/start', ['language' => 'en'])
+            ->assertOk()
+            ->assertJsonPath('data.channel', 'bot')
+            ->assertJsonPath('data.status', 'bot');
+
+        $staffResponse = $this->withToken($user->createToken('chat')->plainTextToken)
+            ->postJson('/api/chat/start', [
+                'language' => 'en',
+                'channel' => 'staff',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.channel', 'staff')
+            ->assertJsonPath('data.status', 'waiting_agent')
+            ->assertJsonPath('data.step', null);
+
+        $this->assertNotSame(
+            $botResponse->json('data.conversation_id'),
+            $staffResponse->json('data.conversation_id'),
+        );
+        $this->assertDatabaseHas('chat_conversations', [
+            'id' => $botResponse->json('data.conversation_id'),
+            'channel' => 'bot',
+            'status' => 'bot',
+            'current_step_id' => $startStep->id,
+        ]);
+        $this->assertDatabaseHas('chat_conversations', [
+            'id' => $staffResponse->json('data.conversation_id'),
+            'channel' => 'staff',
+            'status' => 'waiting_agent',
+            'current_step_id' => null,
+        ]);
+    }
+
+    public function test_current_channel_filters_bot_and_staff_conversations(): void
+    {
+        $user = User::factory()->create();
+        $this->startStep();
+
+        $bot = ChatConversation::factory()->create([
+            'user_id' => $user->id,
+            'channel' => ChatConversationChannel::Bot,
+            'status' => ChatConversationStatus::Bot,
+            'current_step_id' => null,
+            'agent_id' => null,
+        ]);
+        $staff = ChatConversation::factory()->create([
+            'user_id' => $user->id,
+            'channel' => ChatConversationChannel::Staff,
+            'status' => ChatConversationStatus::WaitingAgent,
+            'current_step_id' => null,
+            'agent_id' => null,
+        ]);
+
+        $this->withToken($user->createToken('chat')->plainTextToken)
+            ->getJson('/api/chat/current')
+            ->assertOk()
+            ->assertJsonPath('data.conversation_id', $bot->id)
+            ->assertJsonPath('data.channel', 'bot');
+
+        $this->withToken($user->createToken('chat')->plainTextToken)
+            ->getJson('/api/chat/current?channel=staff')
+            ->assertOk()
+            ->assertJsonPath('data.conversation_id', $staff->id)
+            ->assertJsonPath('data.channel', 'staff');
+    }
+
+    public function test_current_allows_legacy_assigned_staff_open_conversations_to_send(): void
+    {
+        $user = User::factory()->create();
+        $conversation = ChatConversation::factory()->create([
+            'user_id' => $user->id,
+            'channel' => ChatConversationChannel::Staff,
+            'status' => ChatConversationStatus::Open,
+            'agent_id' => Admin::factory()->create()->id,
+            'current_step_id' => null,
+        ]);
+
+        $this->withToken($user->createToken('chat')->plainTextToken)
+            ->getJson('/api/chat/current?channel=staff')
+            ->assertOk()
+            ->assertJsonPath('data.conversation_id', $conversation->id)
+            ->assertJsonPath('data.status', 'open')
+            ->assertJsonPath('data.can_send_message', true)
+            ->assertJsonPath('data.is_closed', false)
+            ->assertJsonPath('data.can_start_new_conversation', false);
+    }
 
     public function test_customer_chat_flow_requires_authentication(): void
     {
@@ -561,18 +660,41 @@ class ChatFlowApiTest extends TestCase
             ->assertJsonPath('data.step.message', 'သင့်ပြဿနာကို ရွေးပါ။')
             ->assertJsonPath('data.step.options.0.label', 'အဆက်ပြတ်');
 
-        $this->withToken($user->createToken('chat')->plainTextToken)
+        $response = $this->withToken($user->createToken('chat')->plainTextToken)
             ->postJson('/api/chat/select-option', [
                 'conversation_id' => $conversation->id,
                 'option_id' => $issueOption->id,
                 'language' => 'my',
             ])
-            ->assertOk()
-            ->assertJsonPath('data.messages.1.selected_option.label', 'Internet')
-            ->assertJsonPath('data.messages.1.flow_options.0.label', 'Internet')
-            ->assertJsonPath('data.messages.2.flow_options.0.label', 'Connection')
-            ->assertJsonPath('data.messages.3.selected_option.label', 'အဆက်ပြတ်')
-            ->assertJsonPath('data.messages.4.message', 'ကျွန်ုပ်တို့ ချိတ်ဆက်မှုကို စစ်ဆေးပေးမည်။');
+            ->assertOk();
+
+        $messages = collect($response->json('data.messages'));
+        $firstSelection = $messages->first(
+            fn (array $message) => $message['sender_type'] === 'customer'
+                && $message['option_id'] === $firstOption->id,
+        );
+        $nextStepPrompt = $messages->first(
+            fn (array $message) => $message['sender_type'] === 'system'
+                && $message['option_id'] === $firstOption->id,
+        );
+        $issueSelection = $messages->first(
+            fn (array $message) => $message['sender_type'] === 'customer'
+                && $message['option_id'] === $issueOption->id,
+        );
+        $issueReply = $messages->first(
+            fn (array $message) => $message['sender_type'] === 'system'
+                && $message['option_id'] === $issueOption->id,
+        );
+
+        $this->assertNotNull($firstSelection);
+        $this->assertSame('Internet', $firstSelection['selected_option']['label']);
+        $this->assertSame('Internet', $firstSelection['flow_options'][0]['label']);
+        $this->assertNotNull($nextStepPrompt);
+        $this->assertSame('Connection', $nextStepPrompt['flow_options'][0]['label']);
+        $this->assertNotNull($issueSelection);
+        $this->assertSame('အဆက်ပြတ်', $issueSelection['selected_option']['label']);
+        $this->assertNotNull($issueReply);
+        $this->assertSame('ကျွန်ုပ်တို့ ချိတ်ဆက်မှုကို စစ်ဆေးပေးမည်။', $issueReply['message']);
     }
 
     public function test_customer_can_select_a_reply_text_option(): void
@@ -677,59 +799,24 @@ class ChatFlowApiTest extends TestCase
         $this->assertDatabaseCount('chat_messages', 1);
     }
 
-    public function test_transfer_agent_updates_status_and_sends_telegram_notification_once(): void
+    public function test_waiting_conversation_rejects_chat_flow_option(): void
     {
-        config([
-            'services.telegram.bot_token' => 'test-bot-token',
-            'services.telegram.chat_id' => 'test-chat-id',
-        ]);
-
-        Http::fake([
-            'https://api.telegram.org/*' => Http::response(['ok' => true], 200),
-        ]);
-
-        $user = User::factory()->create([
-            'name' => 'John Doe',
-            'broadband_account_number' => 'CG123456',
-        ]);
-        $startStep = $this->startStep();
-        $option = $this->transferOption($startStep);
-
-        $conversation = $user->chatConversations()->create([
-            'current_step_id' => $startStep->id,
-            'status' => ChatConversationStatus::Bot,
-        ]);
-
-        $this->withToken($user->createToken('chat')->plainTextToken)
-            ->postJson('/api/chat/select-option', [
-                'conversation_id' => $conversation->id,
-                'option_id' => $option->id,
-                'language' => 'my',
-            ])
-            ->assertOk()
-            ->assertJsonPath('data.status', 'waiting_agent')
-            ->assertJsonPath('data.can_select_option', false)
-            ->assertJsonPath('data.can_send_message', false)
-            ->assertJsonPath('data.message', 'ဝန်ထမ်းတစ်ဦးနှင့် ချိတ်ဆက်ပေးနေပါသည်။');
-
-        $conversation->refresh();
-        $this->assertSame(ChatConversationStatus::WaitingAgent->value, $conversation->status->value);
-        Http::assertSentCount(1);
-        Http::assertSent(fn($request) => $request['chat_id'] === 'test-chat-id'
-            && str_contains($request['text'], 'Conversation: #' . $conversation->id));
-    }
-
-    public function test_waiting_conversation_rejects_option_and_does_not_send_duplicate_telegram_notification(): void
-    {
-        Http::fake([
-            'https://api.telegram.org/*' => Http::response(['ok' => true], 200),
-        ]);
-
         $user = User::factory()->create();
         $startStep = $this->startStep();
-        $option = $this->transferOption($startStep);
+        $option = ChatFlowOption::query()->create([
+            'step_id' => $startStep->id,
+            'option_en' => 'Continue',
+            'option_my' => 'ဆက်ရန်',
+            'option_zh' => '继续',
+            'action' => ChatFlowOptionAction::ReplyText->value,
+            'reply_text_en' => 'Continue the conversation.',
+            'reply_text_my' => 'စကားဝိုင်းကို ဆက်ပါ။',
+            'reply_text_zh' => '继续对话。',
+            'is_active' => true,
+        ]);
 
         $conversation = $user->chatConversations()->create([
+            'channel' => ChatConversationChannel::Staff,
             'current_step_id' => $startStep->id,
             'status' => ChatConversationStatus::WaitingAgent,
         ]);
@@ -742,8 +829,45 @@ class ChatFlowApiTest extends TestCase
             ])
             ->assertStatus(409)
             ->assertJsonPath('data.status', 'waiting_agent');
+    }
 
-        Http::assertSentCount(0);
+    public function test_removed_flow_actions_are_rejected_without_recording_messages(): void
+    {
+        $user = User::factory()->create();
+        $startStep = $this->startStep();
+        $conversation = $user->chatConversations()->create([
+            'channel' => ChatConversationChannel::Bot,
+            'current_step_id' => $startStep->id,
+            'status' => ChatConversationStatus::Bot,
+        ]);
+        $token = $user->createToken('chat')->plainTextToken;
+
+        DB::statement('PRAGMA ignore_check_constraints = ON');
+
+        try {
+            foreach (['transfer_agent', 'close_chat'] as $action) {
+                $option = ChatFlowOption::query()->create([
+                    'step_id' => $startStep->id,
+                    'option_en' => 'Removed action',
+                    'option_my' => 'ဖယ်ရှားထားသော လုပ်ဆောင်ချက်',
+                    'option_zh' => '已移除的操作',
+                    'action' => $action,
+                    'is_active' => true,
+                ]);
+
+                $this->withToken($token)
+                    ->postJson('/api/chat/select-option', [
+                        'conversation_id' => $conversation->id,
+                        'option_id' => $option->id,
+                    ])
+                    ->assertStatus(409)
+                    ->assertJsonPath('code', 'stale_chat_option');
+            }
+        } finally {
+            DB::statement('PRAGMA ignore_check_constraints = OFF');
+        }
+
+        $this->assertDatabaseCount('chat_messages', 0);
     }
 
     private function startStep(): ChatFlowStep
@@ -757,19 +881,4 @@ class ChatFlowApiTest extends TestCase
         ]);
     }
 
-    private function transferOption(ChatFlowStep $step): ChatFlowOption
-    {
-        return ChatFlowOption::query()->create([
-            'step_id' => $step->id,
-            'option_en' => 'Talk to agent',
-            'option_my' => 'ဝန်ထမ်းနှင့် စကားပြောမည်',
-            'option_zh' => '联系人工客服',
-            'action' => ChatFlowOptionAction::TransferAgent->value,
-            'reply_text_en' => 'We are connecting you to an agent.',
-            'reply_text_my' => 'ဝန်ထမ်းတစ်ဦးနှင့် ချိတ်ဆက်ပေးနေပါသည်။',
-            'reply_text_zh' => '我们正在为您接通人工客服。',
-            'is_active' => true,
-            'sort_order' => 3,
-        ]);
-    }
 }

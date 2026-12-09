@@ -87,6 +87,7 @@ class ChatConversationSeeder extends Seeder
         $conversation1 = DB::table('chat_conversations')->insertGetId([
             'user_id' => $userIds['Sarah Miller'],
             'agent_id' => $adminId,
+            'channel' => 'staff',
             'current_step_id' => null,
             'status' => 'open',
             'created_at' => now()->subMinutes(35),
@@ -96,6 +97,7 @@ class ChatConversationSeeder extends Seeder
         $conversation2 = DB::table('chat_conversations')->insertGetId([
             'user_id' => $userIds['James Wilson'],
             'agent_id' => $adminId,
+            'channel' => 'staff',
             'current_step_id' => null,
             'status' => 'open',
             'created_at' => now()->subHour(),
@@ -105,6 +107,7 @@ class ChatConversationSeeder extends Seeder
         $conversation3 = DB::table('chat_conversations')->insertGetId([
             'user_id' => $userIds['Emily Davis'],
             'agent_id' => null,
+            'channel' => 'staff',
             'current_step_id' => null,
             'status' => 'waiting_agent',
             'created_at' => now()->subHours(2),
@@ -114,6 +117,7 @@ class ChatConversationSeeder extends Seeder
         $conversation4 = DB::table('chat_conversations')->insertGetId([
             'user_id' => $userIds['Michael Brown'],
             'agent_id' => $adminId,
+            'channel' => 'staff',
             'current_step_id' => null,
             'status' => 'open',
             'created_at' => now()->subHours(3),
@@ -123,6 +127,7 @@ class ChatConversationSeeder extends Seeder
         $conversation5 = DB::table('chat_conversations')->insertGetId([
             'user_id' => $userIds['Jessica Taylor'],
             'agent_id' => $adminId,
+            'channel' => 'staff',
             'current_step_id' => null,
             'status' => 'closed',
             'created_at' => now()->subHours(5),

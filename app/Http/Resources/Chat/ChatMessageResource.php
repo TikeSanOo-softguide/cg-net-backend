@@ -24,6 +24,7 @@ class ChatMessageResource extends JsonResource
         return [
             'id' => $this->id,
             'conversation_id' => $this->conversation_id,
+            'channel' => $this->conversation?->channel->value,
             'sender_type' => $this->sender_type?->value ?? $this->sender_type,
             'message' => $this->message,
             'language' => $messageLanguage,

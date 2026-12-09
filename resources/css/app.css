@@ -163,7 +163,7 @@ input.hide-native-password-reveal::-ms-reveal {
     --sidebar-item-hover: hsl(var(--primary-hover));
     --sidebar-child-selected: color-mix(in srgb, hsl(var(--primary)) 16%, white);
     --sidebar-child-selected-hover: color-mix(in srgb, hsl(var(--primary)) 22%, white);
-    --sidebar-width: 260px;
+    --sidebar-width: 265px;
     --chart-1: hsl(var(--primary));
     --chart-2: #c9a227;
     --chart-3: #4a7c82;
@@ -171,7 +171,7 @@ input.hide-native-password-reveal::-ms-reveal {
     --chart-5: #8a6b4a;
     --navbar-height: 70px;
     --app-navbar-current: 0px;
-    --app-sidebar-current: 260px;
+    --app-sidebar-current: 265px;
     --radius: 0.875rem;
     --elev-navbar: 0 1px 0 rgb(23 50 54 / 0.04), 0 2px 10px rgb(23 50 54 / 0.05);
     --elev-sidebar: 4px 0 24px rgb(23 50 54 / 0.05);

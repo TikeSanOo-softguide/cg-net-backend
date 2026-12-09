@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Package;
 
 use App\Enums\MessageCode;
 use App\Http\Controllers\Controller;
+use App\Models\CgNetProduct;
 use App\Services\Package\CgNetProductCatalog;
 use App\Support\ApiMessage;
 use Illuminate\Http\JsonResponse;
@@ -33,6 +34,81 @@ class CgNetProductController extends Controller
                 503,
             );
         }
+
+        return response()->json([
+            'ErrCode' => 0,
+            'Message' => 'ok',
+            'result' => $products,
+        ]);
+    }
+
+    public function ftth(): JsonResponse
+    {
+        return $this->productsForType('FTTH');
+    }
+
+    public function cg(): JsonResponse
+    {
+        return $this->productsForType('CG');
+    }
+
+    public function cgNet(): JsonResponse
+    {
+        return $this->productsForType('CG_NET');
+    }
+
+    private function productsForType(string $type): JsonResponse
+    {
+        try {
+            $products = $type === 'CG_NET'
+                ? $this->catalog->products()
+                : $this->catalog->productsForServiceType($type);
+        } catch (RuntimeException $exception) {
+            Log::warning('Chen Guang product catalog unavailable.', [
+                'type' => $type,
+                'error' => $exception->getMessage(),
+            ]);
+
+            return response()->json(
+                ApiMessage::attach(MessageCode::PkgCatalogUnavailable),
+                503,
+            );
+        }
+
+        $customizations = CgNetProduct::query()
+            ->where('type', $type)
+            ->whereIn('product_id', array_column($products, 'productID'))
+            ->get()
+            ->keyBy('product_id');
+
+        $products = collect($products)
+            ->values()
+            ->map(function (array $product, int $index) use ($customizations): ?array {
+                $customization = $customizations->get($product['productID']);
+
+                if ($customization !== null && ! $customization->is_active) {
+                    return null;
+                }
+
+                return [
+                    ...$product,
+                    'productNameEn' => $customization?->product_name_en ?? $product['productName'],
+                    'productNameMy' => $customization?->product_name_my ?? $product['productName'],
+                    'productNameZh' => $customization?->product_name_zh ?? $product['productName'],
+                    'displayColor' => $customization?->display_color,
+                    'isSpecial' => $customization?->is_special ?? false,
+                    'sortOrder' => $customization?->sort_order ?? $index,
+                ];
+            })
+            ->filter()
+            ->sort(function (array $left, array $right): int {
+                return ($left['sortOrder'] <=> $right['sortOrder'])
+                    ?: ((int) $right['isSpecial'] <=> (int) $left['isSpecial'])
+                    ?: strcasecmp($left['productName'], $right['productName'])
+                    ?: strcmp($left['productID'], $right['productID']);
+            })
+            ->values()
+            ->all();
 
         return response()->json([
             'ErrCode' => 0,

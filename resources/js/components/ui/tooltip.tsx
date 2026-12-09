@@ -18,13 +18,18 @@ function TooltipTrigger({ ...props }: React.ComponentProps<typeof TooltipPrimiti
     return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />;
 }
 
+type TooltipContentProps = React.ComponentProps<typeof TooltipPrimitive.Content> & {
+    arrowClassName?: string;
+};
+
 function TooltipContent({
     className,
+    arrowClassName,
     side = 'top',
     sideOffset = 8,
     children,
     ...props
-}: React.ComponentProps<typeof TooltipPrimitive.Content>) {
+}: TooltipContentProps) {
     return (
         <TooltipPrimitive.Portal>
             <TooltipPrimitive.Content
@@ -39,7 +44,7 @@ function TooltipContent({
                 {...props}
             >
                 {children}
-                <TooltipPrimitive.Arrow className="fill-primary" />
+                <TooltipPrimitive.Arrow className={cn('fill-primary', arrowClassName)} />
             </TooltipPrimitive.Content>
         </TooltipPrimitive.Portal>
     );
