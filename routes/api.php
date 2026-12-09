@@ -67,6 +67,9 @@ Route::middleware('throttle:60,1')->group(function () {
         Route::get('/promotions', [PromotionController::class, 'index']);
         Route::get('/promotions/{slug}', [PromotionController::class, 'show']);
         Route::get('/cg-net-products', [CgNetProductController::class, 'index']);
+        Route::get('/products/ftth', [CgNetProductController::class, 'ftth']);
+        Route::get('/products/cg', [CgNetProductController::class, 'cg']);
+        Route::get('/products/cg-net', [CgNetProductController::class, 'cgNet']);
         Route::get('/packages', [PackageController::class, 'index']);
         Route::get('/packages/recommended', [PackageController::class, 'recommended']);
         Route::get('/packages/{id}', [PackageController::class, 'show']);

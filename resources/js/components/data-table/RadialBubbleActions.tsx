@@ -31,7 +31,7 @@ const BUBBLE = 28;
 
 function flattenActions(children: ReactNode): ReactElement[] {
     return Children.toArray(children).flatMap((child) => {
-        if (! isValidElement(child)) {
+        if (!isValidElement(child)) {
             return [];
         }
 
@@ -81,7 +81,7 @@ export function RadialBubbleActions({ children }: RadialBubbleActionsProps) {
     const [origin, setOrigin] = useState({ x: 0, y: 0 });
 
     useLayoutEffect(() => {
-        if (! open || ! triggerRef.current) {
+        if (!open || !triggerRef.current) {
             return;
         }
 
@@ -93,7 +93,7 @@ export function RadialBubbleActions({ children }: RadialBubbleActionsProps) {
     }, [open]);
 
     useEffect(() => {
-        if (! open) {
+        if (!open) {
             return;
         }
 
@@ -139,15 +139,13 @@ export function RadialBubbleActions({ children }: RadialBubbleActionsProps) {
         event.stopPropagation();
         event.preventDefault();
 
-        setOpen((current) => {
-            const next = ! current;
+        const nextOpen = !open;
 
-            if (next) {
-                window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: instanceId }));
-            }
+        if (nextOpen) {
+            window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: instanceId }));
+        }
 
-            return next;
-        });
+        setOpen(nextOpen);
     };
 
     return (
@@ -174,48 +172,53 @@ export function RadialBubbleActions({ children }: RadialBubbleActionsProps) {
             </button>
             {open && typeof document !== 'undefined'
                 ? createPortal(
-                    <div
-                        ref={menuRef}
-                        role="menu"
-                        className="pointer-events-none fixed z-[70]"
-                        style={{ left: origin.x, top: origin.y }}
-                    >
-                        {items.map((item, index) => {
-                            const { x, y, angle } = bubblePosition(index, items.length);
-                            const delay = `${index * 120}ms`;
-                            const timing = `1000ms cubic-bezier(0.16, 1, 0.3, 1) ${delay} both`;
+                      <div
+                          ref={menuRef}
+                          role="menu"
+                          className="pointer-events-none fixed z-[70]"
+                          style={{ left: origin.x, top: origin.y }}
+                      >
+                          {items.map((item, index) => {
+                              const { x, y, angle } = bubblePosition(index, items.length);
+                              const delay = `${index * 120}ms`;
+                              const timing = `1000ms cubic-bezier(0.16, 1, 0.3, 1) ${delay} both`;
 
-                            return (
-                                <div
-                                    key={item.key ?? index}
-                                    role="none"
-                                    className="pointer-events-auto absolute flex items-center justify-center"
-                                    style={{
-                                        width: BUBBLE,
-                                        height: BUBBLE,
-                                        left: x,
-                                        top: y,
-                                        marginLeft: -BUBBLE / 2,
-                                        marginTop: -BUBBLE / 2,
-                                        transformOrigin: `calc(50% - ${x}px) calc(50% - ${y}px)`,
-                                        '--from-angle': '0deg',
-                                        '--to-angle': `${angle}deg`,
-                                        animation: `radial-bubble-in ${timing}`,
-                                    } as CSSProperties}
-                                    onClick={() => setOpen(false)}
-                                >
-                                    <div
-                                        className="flex size-full items-center justify-center"
-                                        style={{ animation: `radial-icon-level ${timing}` } as CSSProperties}
-                                    >
-                                        {cloneElement(item, { size: 'sm', inverted: true } as { size: 'sm'; inverted: true })}
-                                    </div>
-                                </div>
-                            );
-                        })}
-                    </div>,
-                    document.body,
-                )
+                              return (
+                                  <div
+                                      key={`action-${index}`}
+                                      role="none"
+                                      className="pointer-events-auto absolute flex items-center justify-center"
+                                      style={
+                                          {
+                                              width: BUBBLE,
+                                              height: BUBBLE,
+                                              left: x,
+                                              top: y,
+                                              marginLeft: -BUBBLE / 2,
+                                              marginTop: -BUBBLE / 2,
+                                              transformOrigin: `calc(50% - ${x}px) calc(50% - ${y}px)`,
+                                              '--from-angle': '0deg',
+                                              '--to-angle': `${angle}deg`,
+                                              animation: `radial-bubble-in ${timing}`,
+                                          } as CSSProperties
+                                      }
+                                      onClick={() => setOpen(false)}
+                                  >
+                                      <div
+                                          className="flex size-full items-center justify-center"
+                                          style={{ animation: `radial-icon-level ${timing}` } as CSSProperties}
+                                      >
+                                          {cloneElement(item, { size: 'sm', inverted: true } as {
+                                              size: 'sm';
+                                              inverted: true;
+                                          })}
+                                      </div>
+                                  </div>
+                              );
+                          })}
+                      </div>,
+                      document.body,
+                  )
                 : null}
         </div>
     );

@@ -17,6 +17,7 @@ class FinancialSummaryService
      *     top_up_cards: array{
      *         activated: array{count: int, amount: string},
      *         active: array{count: int, amount: string},
+     *         pending: array{count: int, amount: string},
      *         redeemed: array{count: int, amount: string},
      *         blocked: array{count: int, amount: string},
      *         expired: array{count: int, amount: string}
@@ -49,6 +50,12 @@ class FinancialSummaryService
                     'COALESCE(SUM(CASE WHEN status = ? AND activated_at IS NOT NULL THEN amount ELSE 0 END), 0) as active_amount',
                     [TopUpCardStatus::Active->value],
                 )
+                ->selectRaw('COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as pending_count', [
+                    TopUpCardStatus::Pending->value,
+                ])
+                ->selectRaw('COALESCE(SUM(CASE WHEN status = ? THEN amount ELSE 0 END), 0) as pending_amount', [
+                    TopUpCardStatus::Pending->value,
+                ])
                 ->selectRaw('COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as redeemed_count', [
                     TopUpCardStatus::Used->value,
                 ])
@@ -134,6 +141,10 @@ class FinancialSummaryService
                     'active' => [
                         'count' => (int) $cardTotals->active_count,
                         'amount' => $this->money($cardTotals->active_amount),
+                    ],
+                    'pending' => [
+                        'count' => (int) $cardTotals->pending_count,
+                        'amount' => $this->money($cardTotals->pending_amount),
                     ],
                     'redeemed' => [
                         'count' => (int) $cardTotals->redeemed_count,
