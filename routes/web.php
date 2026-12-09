@@ -162,6 +162,12 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
             Route::get('/', [RegionManagementController::class, 'index'])
                 ->middleware('can:regions.menu')
                 ->name('index');
+            Route::post('/validate-import', [RegionManagementController::class, 'validateImport'])
+                ->middleware('can:regions.create')
+                ->name('validate-import');
+            Route::post('/import', [RegionManagementController::class, 'import'])
+                ->middleware('can:regions.create')
+                ->name('import');
 
             Route::post('/states', [RegionManagementController::class, 'storeState'])
                 ->middleware('can:regions.create')

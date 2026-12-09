@@ -1472,6 +1472,33 @@
         "state_deleted": "State deleted",
         "state_name": "State",
         "state_updated": "State updated",
+        "import_success": "State, region, and area records imported.",
+        "import_csv": {
+            "label": "Import CSV",
+            "title": "Import states, regions, and areas",
+            "description": "Use one row per area. Columns: state_name_en, state_name_my, state_name_zh, state_latitude, state_longitude, region_name_en, region_name_my, region_name_zh, region_latitude, region_longitude, area_name_en, area_name_my, area_name_zh, area_latitude, area_longitude.",
+            "file": "CSV file (up to 30 MB)",
+            "required": "Please select a CSV file.",
+            "csv_only": "Please upload a valid CSV file.",
+            "drop_csv_here": "Drop your CSV file here",
+            "drag_drop_csv": "Drag and drop your CSV file here",
+            "browse_csv": "Browse CSV",
+            "check": "Check CSV",
+            "checking": "Checking...",
+            "checked": ":rows CSV rows checked.",
+            "preview": "Ready to create :states states, :regions regions, and :areas areas.",
+            "import": "Import",
+            "importing": "Importing..."
+        },
+        "import_errors": {
+            "no_rows": "The CSV file contains no data rows.",
+            "name_too_long": "The CSV field ':field' exceeds 50 characters at line :line.",
+            "invalid_coordinate": "The CSV field ':field' must be a valid coordinate at line :line.",
+            "duplicate_name": "The :field value ':name' is already used by another record at line :line.",
+            "invalid_value": "The CSV field ':field' is invalid at line :line.",
+            "duplicate_area": "Area ':name' already exists or is duplicated in the CSV at line :line.",
+            "name_mismatch": "The :type name ':name' conflicts with an existing record at line :line."
+        },
         "validation": {
             "latitude_between": "Latitude must be between -90 and 90.",
             "latitude_decimal": "Latitude may have up to 7 decimal places.",
