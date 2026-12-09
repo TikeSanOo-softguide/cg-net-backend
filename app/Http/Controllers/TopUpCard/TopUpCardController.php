@@ -63,14 +63,13 @@ class TopUpCardController extends Controller
         }
 
         $cards = app(TopUpCardHistoryQuery::class)->build($filters)
-            ->paginate(100)
+            ->paginate(15)
             ->withQueryString()
             ->appends(['batch' => $filters['batch'] === '' ? 'all' : $filters['batch']])
             ->through(fn (TopUpCard $card) => $this->payload($card, $canViewPins));
 
         return Inertia::render('TopUpCards/CardHistory', [
             'cards' => $cards,
-            'generated' => $canViewPins ? $request->session()->get('top_up_card_export_batch', []) : [],
             'canViewPins' => $canViewPins,
             'amounts' => $this->amountOptions(),
             'offices' => $this->officeOptions(),
@@ -184,6 +183,11 @@ class TopUpCardController extends Controller
      */
     private function historyFilters(Request $request): array
     {
+        $request->validate([
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+        ]);
+
         $status = $request->string('status')->toString();
         $sort = $request->string('sort')->toString();
         $batch = $request->string('batch')->toString();

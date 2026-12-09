@@ -118,6 +118,7 @@ class TopUpCardManagementTest extends TestCase
                     ->component('TopUpCards/CardImport')
                     ->where('selectedBatch.batch_no', $batch->batch_no)
                     ->where('canViewPins', true)
+                    ->where('cardPage.per_page', 15)
                     ->where('cardPage.total', 2)
                     ->where('cardPage.data.0.serial_no', $firstCard->serial_no)
                     ->where('cardPage.data.0.pin', Crypt::decryptString($firstCard->pin_encrypted)),
@@ -486,12 +487,12 @@ class TopUpCardManagementTest extends TestCase
             ->assertInertia(
                 fn(Assert $page) => $page
                     ->component('TopUpCards/Office')
-                    ->where('offices.data.0.name_en', 'Old office')
-                    ->where('offices.data.0.address_en', 'Old street')
-                    ->where('offices.data.0.phone_num1', '09123456789')
-                    ->where('offices.data.0.telegram_link', null)
-                    ->where('offices.data.0.wechat_link', null)
-                    ->where('offices.data.0.viber_link', null),
+                    ->where('offices.0.name_en', 'Old office')
+                    ->where('offices.0.address_en', 'Old street')
+                    ->where('offices.0.phone_num1', '09123456789')
+                    ->where('offices.0.telegram_link', null)
+                    ->where('offices.0.wechat_link', null)
+                    ->where('offices.0.viber_link', null),
             );
 
         $this->actingAs($actor, 'web')
@@ -798,6 +799,15 @@ class TopUpCardManagementTest extends TestCase
         $actor = Admin::factory()->create();
         $actor->assignRole(AppPermissions::SuperAdmin);
         $batch = Batch::factory()->create(['status' => 'active']);
+        $activeCard = TopUpCard::factory()->create([
+            'batch_id' => $batch->id,
+            'status' => TopUpCardStatus::Active,
+        ]);
+        $usedCard = TopUpCard::factory()->create([
+            'batch_id' => $batch->id,
+            'status' => TopUpCardStatus::Used,
+            'redeemed_at' => now(),
+        ]);
 
         $this->actingAs($actor, 'web')
             ->patch('/top-up-cards/batches/' . $batch->id . '/block')
@@ -806,6 +816,14 @@ class TopUpCardManagementTest extends TestCase
         $this->assertDatabaseHas('batches', [
             'id' => $batch->id,
             'status' => 'blocked',
+        ]);
+        $this->assertDatabaseHas('top_up_card', [
+            'id' => $activeCard->id,
+            'status' => TopUpCardStatus::Blocked->value,
+        ]);
+        $this->assertDatabaseHas('top_up_card', [
+            'id' => $usedCard->id,
+            'status' => TopUpCardStatus::Used->value,
         ]);
         $this->assertDatabaseHas('activity_log', [
             'log_name' => ActivityLogName::TopUpCardBatchImport->value,
@@ -886,10 +904,28 @@ class TopUpCardManagementTest extends TestCase
                     ->where('cards.data.0.id', $matchingCard->id)
                     ->where('cards.data.0.office.name', 'Central Office')
                     ->where('cards.data.0.office.code', '31')
-                    ->where('cards.per_page', 100)
+                    ->where('cards.per_page', 15)
                     ->where('offices.0.code', '31')
                     ->where('filters.office', (string) $office->id),
             );
+    }
+
+    public function test_card_history_rejects_invalid_date_ranges_for_page_and_export(): void
+    {
+        $admin = Admin::factory()->create();
+        $admin->assignRole(AppPermissions::SuperAdmin);
+
+        $this->actingAs($admin, 'web')
+            ->get('/top-up-cards/card-history?from=2026-13-40')
+            ->assertSessionHasErrors('from');
+
+        $this->actingAs($admin, 'web')
+            ->postJson('/top-up-cards/card-history/export', [
+                'from' => '2026-12-10',
+                'to' => '2026-12-09',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('to');
     }
 
     public function test_card_history_shows_available_pins_but_leaves_legacy_hashes_blank(): void
@@ -1011,7 +1047,7 @@ class TopUpCardManagementTest extends TestCase
                 fn (Assert $page) => $page
                     ->component('TopUpCards/CardHistory')
                     ->where('canViewPins', false)
-                    ->has('generated', 0)
+                    ->missing('generated')
                     ->where('cards.data.0.pin', null),
             );
 
@@ -1022,6 +1058,217 @@ class TopUpCardManagementTest extends TestCase
         $this->assertNotContains('PIN', $rows[0]);
         $this->assertSame($card->serial_no, $rows[1][0]);
         $this->assertCount(count($rows[0]), $rows[1]);
+    }
+
+    public function test_batch_import_page_shows_import_date_for_date_range(): void
+    {
+        $actor = Admin::factory()->create();
+        $actor->assignRole(AppPermissions::SuperAdmin);
+        $office = $this->makeOffice('Office 31', 'Main Street', '31');
+        $otherOffice = $this->makeOffice('Office 32', 'Second Street', '32');
+        $batch = Batch::factory()->create();
+        $batch->forceFill(['created_at' => '2026-11-10 12:00:00', 'updated_at' => '2026-11-10 12:00:00'])->save();
+        $outsideRange = Batch::factory()->create();
+        $outsideRange->forceFill(['created_at' => '2026-11-12 12:00:00', 'updated_at' => '2026-11-12 12:00:00'])->save();
+
+        TopUpCard::factory()->create([
+            'batch_id' => $batch->id,
+            'office_id' => $office->id,
+            'amount' => 100,
+            'status' => TopUpCardStatus::Active,
+        ]);
+        TopUpCard::factory()->create([
+            'batch_id' => $batch->id,
+            'office_id' => $office->id,
+            'amount' => 100,
+            'status' => TopUpCardStatus::Used,
+            'redeemed_at' => now(),
+            'ledger_transaction_id' => null,
+        ]);
+        TopUpCard::factory()->create([
+            'batch_id' => $batch->id,
+            'office_id' => $otherOffice->id,
+            'amount' => 50,
+            'status' => TopUpCardStatus::Pending,
+        ]);
+        TopUpCard::factory()->create([
+            'batch_id' => $outsideRange->id,
+            'office_id' => $office->id,
+            'amount' => 100,
+            'status' => TopUpCardStatus::Active,
+        ]);
+        $this->actingAs($actor, 'web')
+            ->get('/top-up-cards/card-import?import_from=2026-11-10&import_to=2026-11-10')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('filters.import_from', '2026-11-10')
+                ->where('filters.import_to', '2026-11-10')
+                ->has('batchPage.data', 1)
+                ->where('batchPage.data.0.imported_at', '2026-11-10'),
+            );
+    }
+
+    public function test_office_page_shows_denomination_statistics_grouped_by_office(): void
+    {
+        $actor = Admin::factory()->create();
+        $actor->assignRole(AppPermissions::SuperAdmin);
+        $office = $this->makeOffice('Office 31', 'Main Street', '31');
+        $otherOffice = $this->makeOffice('Office 32', 'Second Street', '32');
+        $firstBatch = Batch::factory()->create();
+        $secondBatch = Batch::factory()->create();
+        $thirdBatch = Batch::factory()->create();
+        $fourthBatch = Batch::factory()->create();
+        $fifthBatch = Batch::factory()->create();
+
+        TopUpCard::factory()->create([
+            'office_id' => $office->id,
+            'batch_id' => $firstBatch->id,
+            'amount' => 100,
+            'status' => TopUpCardStatus::Active,
+        ]);
+        TopUpCard::factory()->create([
+            'office_id' => $office->id,
+            'batch_id' => $secondBatch->id,
+            'amount' => 100,
+            'status' => TopUpCardStatus::Used,
+            'redeemed_at' => now(),
+        ]);
+        TopUpCard::factory()->create([
+            'office_id' => $office->id,
+            'batch_id' => $fourthBatch->id,
+            'amount' => 100,
+            'status' => TopUpCardStatus::Blocked,
+        ]);
+        TopUpCard::factory()->create([
+            'office_id' => $office->id,
+            'batch_id' => $fifthBatch->id,
+            'amount' => 100,
+            'status' => TopUpCardStatus::Expired,
+        ]);
+        TopUpCard::factory()->create([
+            'office_id' => $otherOffice->id,
+            'batch_id' => $thirdBatch->id,
+            'amount' => 50,
+            'status' => TopUpCardStatus::Pending,
+        ]);
+
+        $this->actingAs($actor, 'web')
+            ->get('/top-up-cards/offices')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('TopUpCards/Office')
+                ->has('denominationStats', 2)
+                ->where('denominationStats.0.office', 'Office 31')
+                ->where('denominationStats.0.office_code', '31')
+                ->where('denominationStats.0.assigned_count', 4)
+                ->where('denominationStats.0.assigned_value', 400)
+                ->where('denominationStats.0.used_count', 1)
+                ->where('denominationStats.0.used_value', 100)
+                ->where('denominationStats.0.blocked_count', 1)
+                ->where('denominationStats.0.blocked_value', 100)
+                ->where('denominationStats.0.expired_count', 1)
+                ->where('denominationStats.0.expired_value', 100)
+                ->where('denominationStats.0.remaining_count', 1)
+                ->where('denominationStats.0.remaining_value', 100)
+                ->where('denominationStats.1.office', 'Office 32')
+                ->where('denominationStats.1.office_code', '32'),
+            );
+    }
+
+    public function test_batch_activation_can_be_reversed_only_before_any_card_is_used(): void
+    {
+        $actor = Admin::factory()->create();
+        $actor->assignRole(AppPermissions::SuperAdmin);
+        $batch = Batch::factory()->create(['status' => 'active', 'expires_at' => '2028-11-10']);
+        $card = TopUpCard::factory()->create([
+            'batch_id' => $batch->id,
+            'status' => TopUpCardStatus::Active,
+            'activated_at' => '2026-11-10',
+            'expires_at' => '2028-11-10',
+        ]);
+
+        $this->actingAs($actor, 'web')
+            ->patch("/top-up-cards/batches/{$batch->id}/reverse-activation")
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('batches', ['id' => $batch->id, 'status' => 'pending', 'expires_at' => null]);
+        $this->assertDatabaseHas('top_up_card', [
+            'id' => $card->id,
+            'status' => 'pending',
+            'activated_at' => null,
+            'expires_at' => null,
+        ]);
+
+        $usedBatch = Batch::factory()->create(['status' => 'active']);
+        TopUpCard::factory()->create([
+            'batch_id' => $usedBatch->id,
+            'status' => TopUpCardStatus::Used,
+            'redeemed_at' => now(),
+        ]);
+
+        $this->patch("/top-up-cards/batches/{$usedBatch->id}/reverse-activation")
+            ->assertRedirect()
+            ->assertSessionHas('import_error', [
+                'title' => 'top_up_cards.reverse_batch_failed',
+                'key' => 'top_up_cards.batch_has_used_cards',
+                'replace' => [],
+            ]);
+        $this->assertDatabaseHas('batches', ['id' => $usedBatch->id, 'status' => 'active']);
+
+        $pendingBatch = Batch::factory()->create(['status' => 'pending']);
+        $this->patch("/top-up-cards/batches/{$pendingBatch->id}/reverse-activation")
+            ->assertRedirect()
+            ->assertSessionHas('import_error.key', 'top_up_cards.batch_not_active');
+
+        $emptyBatch = Batch::factory()->create(['status' => 'active']);
+        $this->patch("/top-up-cards/batches/{$emptyBatch->id}/reverse-activation")
+            ->assertRedirect()
+            ->assertSessionHas('import_error.key', 'top_up_cards.batch_has_no_cards');
+
+        $pendingCardBatch = Batch::factory()->create(['status' => 'active']);
+        TopUpCard::factory()->create([
+            'batch_id' => $pendingCardBatch->id,
+            'status' => TopUpCardStatus::Pending,
+        ]);
+        $this->patch("/top-up-cards/batches/{$pendingCardBatch->id}/reverse-activation")
+            ->assertRedirect()
+            ->assertSessionHas('import_error.key', 'top_up_cards.batch_cards_not_active');
+    }
+
+    public function test_batch_can_be_deleted_only_before_any_card_is_used(): void
+    {
+        $actor = Admin::factory()->create();
+        $actor->assignRole(AppPermissions::SuperAdmin);
+        $batch = Batch::factory()->create();
+        $card = TopUpCard::factory()->create(['batch_id' => $batch->id]);
+
+        $this->actingAs($actor, 'web')
+            ->delete("/top-up-cards/batches/{$batch->id}")
+            ->assertRedirect();
+
+        $this->assertDatabaseMissing('batches', ['id' => $batch->id]);
+        $this->assertDatabaseMissing('top_up_card', ['id' => $card->id]);
+        $this->assertDatabaseHas('activity_log', [
+            'description' => 'top_up_cards_batch_deleted',
+            'subject_id' => $batch->id,
+            'causer_id' => $actor->id,
+        ]);
+
+        $usedBatch = Batch::factory()->create();
+        TopUpCard::factory()->create([
+            'batch_id' => $usedBatch->id,
+            'status' => TopUpCardStatus::Used,
+            'redeemed_at' => now(),
+        ]);
+
+        $this->delete("/top-up-cards/batches/{$usedBatch->id}")
+            ->assertRedirect()
+            ->assertSessionHas('import_error', [
+                'title' => 'top_up_cards.delete_batch_failed',
+                'key' => 'top_up_cards.batch_has_used_cards_cannot_delete',
+                'replace' => [],
+            ]);
+        $this->assertDatabaseHas('batches', ['id' => $usedBatch->id]);
     }
 
     public function test_card_history_export_streams_rows_across_query_chunks(): void
@@ -1117,7 +1364,7 @@ class TopUpCardManagementTest extends TestCase
                 fn(Assert $page) => $page
                     ->component('TopUpCards/CardHistory')
                     ->where('filters.batch', (string) $latestImport->id)
-                    ->has('cards.data', 100)
+                    ->has('cards.data', 15)
                     ->where('cards.total', 102)
                     ->where('cards.data.0.batch_no', '202611120001')
                     ->where(
@@ -1136,7 +1383,7 @@ class TopUpCardManagementTest extends TestCase
                 fn(Assert $page) => $page
                     ->component('TopUpCards/CardHistory')
                     ->where('filters.batch', '')
-                    ->has('cards.data', 100)
+                    ->has('cards.data', 15)
                     ->where(
                         'cards.links',
                         fn($links) => collect($links)->contains(
@@ -1155,7 +1402,7 @@ class TopUpCardManagementTest extends TestCase
                     ->where('filters.batch', '')
                     ->where('cards.current_page', 2)
                     ->where('cards.total', 104)
-                    ->has('cards.data', 4),
+                    ->has('cards.data', 15),
             );
     }
 

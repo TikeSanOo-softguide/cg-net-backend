@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Head, router } from '@inertiajs/react';
 
 import { PageContent } from '@/components/PageContent';
@@ -13,7 +13,6 @@ import { TopUpCardHistoryTable, type CardHistoryExportStatus } from '@/component
 
 type Props = {
     cards: Paginated<TopUpCardRow>;
-    generated: TopUpCardRow[];
     canViewPins: boolean;
     amounts: number[];
     batches: {
@@ -60,16 +59,7 @@ function visitIndex(filters: CardHistoryFilters, onStart?: () => void, onFinish?
     );
 }
 
-export default function CardHistory({
-    cards,
-    batches,
-    generated = [],
-    canViewPins,
-    amounts,
-    offices,
-    stats,
-    filters,
-}: Props) {
+export default function CardHistory({ cards, batches, canViewPins, amounts, offices, stats, filters }: Props) {
     const { t } = useTranslation();
     const [search, setSearch] = useState(filters.search);
     const [tableLoading, setTableLoading] = useState(false);
@@ -81,11 +71,6 @@ export default function CardHistory({
     }, [filters.search]);
 
     useEffect(() => () => window.clearTimeout(debounce.current), []);
-
-    const generatedPins = useMemo(
-        () => Object.fromEntries(generated.filter((card) => card.pin).map((card) => [card.id, card.pin as string])),
-        [generated],
-    );
 
     const cardList = [
         {

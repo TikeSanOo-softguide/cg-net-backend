@@ -162,7 +162,10 @@ export default function AppLayout({ children }: AppLayoutProps) {
 
                 <div className="flex min-h-0 min-w-0 flex-1 flex-col">
                     <TopBar sidebarOpen={expanded} />
-                    <main className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-3 pb-6 sm:px-6 lg:px-8">
+                    <main
+                        scroll-region=""
+                        className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-3 pb-6 sm:px-6 lg:px-8"
+                    >
                         {children}
                     </main>
                 </div>
