@@ -4,16 +4,21 @@ import { PageContent } from '@/components/PageContent';
 import { PageHeader } from '@/components/PageHeader';
 import { RegionDataTable, type RegionFilters } from '@/components/region/shared/RegionDataTable';
 import { RegionFormDialog, type StateRow, type RegionRow, type AreaRow } from '@/components/region/RegionFormDialog';
+import { RegionImportDialog } from '@/components/region/RegionImportDialog';
+import { Button } from '@/components/ui/button';
 import type { Paginated } from '@/components/Pagination';
 import { useTranslation } from '@/hooks/useTranslation';
+import { useCan } from '@/hooks/useCan';
 import { truncateText } from '@/lib/utils';
 
 type RegionIndexProps = {
     states: Paginated<StateRow>;
     stateFilters: RegionFilters;
+    formStates: StateRow[];
 
     regions: Paginated<RegionRow>;
     regionFilters: RegionFilters;
+    formRegions: RegionRow[];
 
     areas: Paginated<AreaRow>;
     areaFilters: RegionFilters;
@@ -37,14 +42,19 @@ type FormTarget =
 export default function RegionIndex({
     states,
     stateFilters,
+    formStates,
     regions,
     regionFilters,
+    formRegions,
     areas,
     areaFilters,
 }: RegionIndexProps) {
     const { t, locale } = useTranslation();
+    const can = useCan();
 
     const [formTarget, setFormTarget] = useState<FormTarget>(null);
+    const [importOpen, setImportOpen] = useState(false);
+    const [importSubmitting, setImportSubmitting] = useState(false);
 
     const getName = (row: StateRow | RegionRow | AreaRow): string => {
         switch (locale) {
@@ -82,7 +92,23 @@ export default function RegionIndex({
             <Head title={t('menu.regions')} />
 
             <PageContent>
-                <PageHeader />
+                <PageHeader
+                    actions={
+                        can('regions.create') ? (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="bg-primary text-white hover:bg-sidebar-item-hover hover:text-white [&_svg]:text-white"
+                                disabled={importSubmitting}
+                                onClick={() => setImportOpen(true)}
+                            >
+                                {t('regions.import_csv.label')}
+                            </Button>
+                        ) : null
+                    }
+                />
+
                 <div className="grid grid-cols-1 items-stretch gap-6 xl:grid-cols-2">
                     <RegionDataTable
                         titleKey="menu.states"
@@ -105,7 +131,7 @@ export default function RegionIndex({
                                 header: t('regions.state_name'),
                                 mobile: 'title',
                                 className: 'font-medium',
-                                cell: (row) => truncateText(getName(row), 50),
+                                cell: (row) => truncateText(getName(row), 20),
                             },
                         ]}
                     />
@@ -131,7 +157,7 @@ export default function RegionIndex({
                                 header: t('regions.region_name'),
                                 mobile: 'title',
                                 className: 'font-medium',
-                                cell: (row) => truncateText(getName(row), 50),
+                                cell: (row) => truncateText(getName(row), 20),
                             },
                             {
                                 id: 'state',
@@ -139,10 +165,10 @@ export default function RegionIndex({
                                 mobile: 'subtitle',
                                 cell: (row) =>
                                     locale === 'my'
-                                        ? truncateText(row.state_name_my ?? row.state_name_en ?? '-', 50)
+                                        ? truncateText(row.state_name_my ?? row.state_name_en ?? '-', 20)
                                         : locale === 'zh'
-                                          ? truncateText(row.state_name_zh ?? row.state_name_en ?? '-', 50)
-                                          : truncateText(row.state_name_en ?? '-', 50),
+                                          ? truncateText(row.state_name_zh ?? row.state_name_en ?? '-', 20)
+                                          : truncateText(row.state_name_en ?? '-', 20),
                             },
                         ]}
                     />
@@ -169,7 +195,7 @@ export default function RegionIndex({
                             header: t('regions.area_name'),
                             mobile: 'title',
                             className: 'font-medium',
-                            cell: (row) => truncateText(getName(row), 50),
+                            cell: (row) => truncateText(getName(row), 30),
                         },
                         {
                             id: 'region',
@@ -177,10 +203,10 @@ export default function RegionIndex({
                             mobile: 'subtitle',
                             cell: (row) =>
                                 locale === 'my'
-                                    ? truncateText(row.region_name_my ?? row.region_name_en ?? '-', 50)
+                                    ? truncateText(row.region_name_my ?? row.region_name_en ?? '-', 30)
                                     : locale === 'zh'
-                                      ? truncateText(row.region_name_zh ?? row.region_name_en ?? '-', 50)
-                                      : truncateText(row.region_name_en ?? '-', 50),
+                                      ? truncateText(row.region_name_zh ?? row.region_name_en ?? '-', 30)
+                                      : truncateText(row.region_name_en ?? '-', 30),
                         },
                         {
                             id: 'state',
@@ -188,10 +214,10 @@ export default function RegionIndex({
                             mobile: 'meta',
                             cell: (row) =>
                                 locale === 'my'
-                                    ? truncateText(row.state_name_my ?? row.state_name_en ?? '-', 50)
+                                    ? truncateText(row.state_name_my ?? row.state_name_en ?? '-', 30)
                                     : locale === 'zh'
-                                      ? truncateText(row.state_name_zh ?? row.state_name_en ?? '-', 50)
-                                      : truncateText(row.state_name_en ?? '-', 50),
+                                      ? truncateText(row.state_name_zh ?? row.state_name_en ?? '-', 30)
+                                      : truncateText(row.state_name_en ?? '-', 30),
                         },
                     ]}
                 />
@@ -207,11 +233,16 @@ export default function RegionIndex({
                     }}
                     type={formTarget.type}
                     item={formTarget.item}
-                    states={states.data}
-                    regions={regions.data}
+                    states={formStates}
+                    regions={formRegions}
                     areas={areas.data}
                 />
             )}
+            <RegionImportDialog
+                open={importOpen}
+                onOpenChange={setImportOpen}
+                onImportingChange={setImportSubmitting}
+            />
         </>
     );
 }

@@ -1472,6 +1472,33 @@
         "state_deleted": "ပြည်နယ် ဖျက်ပြီးပါပြီ။",
         "state_name": "ပြည်နယ်",
         "state_updated": "ပြည်နယ် အပ်ဒိတ်လုပ်ပြီးပါပြီ။",
+        "import_success": "State, Region နှင့် Area မှတ်တမ်းများ တင်သွင်းပြီးပါပြီ။",
+        "import_csv": {
+            "label": "CSV တင်သွင်းရန်",
+            "title": "State၊ Region နှင့် Area တင်သွင်းရန်",
+            "description": "Area တစ်ခုလျှင် CSV row တစ်ကြောင်းသုံးပါ။ ကော်လံအစဉ်: state_name_en, state_name_my, state_name_zh, state_latitude, state_longitude, region_name_en, region_name_my, region_name_zh, region_latitude, region_longitude, area_name_en, area_name_my, area_name_zh, area_latitude, area_longitude။",
+            "file": "CSV ဖိုင် (30 MB အထိ)",
+            "required": "CSV ဖိုင်ကို ရွေးပါ။",
+            "csv_only": "မှန်ကန်သော CSV ဖိုင်ကို တင်ပါ။",
+            "drop_csv_here": "CSV ဖိုင်ကို ဤနေရာတွင် ချထားပါ",
+            "drag_drop_csv": "CSV ဖိုင်ကို ဤနေရာသို့ ဆွဲချပါ",
+            "browse_csv": "CSV ရွေးရန်",
+            "check": "CSV စစ်ဆေးရန်",
+            "checking": "စစ်ဆေးနေသည်...",
+            "checked": "CSV row :rows ကြောင်း စစ်ဆေးပြီးပါပြီ။",
+            "preview": "State :states ခု၊ Region :regions ခုနှင့် Area :areas ခု ဖန်တီးရန် အသင့်ဖြစ်ပါပြီ။",
+            "import": "တင်သွင်းမည်",
+            "importing": "တင်သွင်းနေသည်..."
+        },
+        "import_errors": {
+            "no_rows": "CSV ဖိုင်တွင် ဒေတာ row မရှိပါ။",
+            "name_too_long": "CSV field ':field' တွင် စာလုံးရေ ၅၀ ထက်ပိုနေသည် (row :line)",
+            "invalid_coordinate": "CSV field ':field' သည် မှန်ကန်သော coordinate မဟုတ်ပါ (row :line)",
+            "duplicate_name": "':field' တန်ဖိုး ':name' ကို အခြားမှတ်တမ်းတွင် အသုံးပြုပြီးဖြစ်သည် (row :line)",
+            "invalid_value": "CSV field ':field' သည် မမှန်ကန်ပါ (row :line)",
+            "duplicate_area": "Area ':name' သည် ရှိပြီးသားဖြစ်နေသည် သို့မဟုတ် CSV တွင် ထပ်နေသည် (row :line)",
+            "name_mismatch": ":type အမည် ':name' သည်ရှိပြီးသား မှတ်တမ်းနှင့် မညီညွတ်ပါ (row :line)"
+        },
         "validation": {
             "latitude_between": "လတ္တီကျူသည် -၉၀ နှင့် ၉၀ ကြားတွင် ရှိရမည်။",
             "latitude_decimal": "လတ္တီကျူတွင် ဒသမနေရာ ၇ နေရာဘဲအထိ ပါဝင်နိုင်ပါသည်။",

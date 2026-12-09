@@ -1472,6 +1472,33 @@
         "state_deleted": "省/邦删除成功",
         "state_name": "省/邦",
         "state_updated": "省/邦更新成功",
+        "import_success": "州、地区和区域记录已导入。",
+        "import_csv": {
+            "label": "导入 CSV",
+            "title": "导入州、地区和区域",
+            "description": "每个区域使用一行。列顺序：state_name_en、state_name_my、state_name_zh、state_latitude、state_longitude、region_name_en、region_name_my、region_name_zh、region_latitude、region_longitude、area_name_en、area_name_my、area_name_zh、area_latitude、area_longitude。",
+            "file": "CSV 文件（最大 30 MB）",
+            "required": "请选择 CSV 文件。",
+            "csv_only": "请上传有效的 CSV 文件。",
+            "drop_csv_here": "将 CSV 文件拖放到此处",
+            "drag_drop_csv": "将 CSV 文件拖放到此处",
+            "browse_csv": "浏览 CSV",
+            "check": "检查 CSV",
+            "checking": "正在检查...",
+            "checked": "已检查 :rows 行 CSV。",
+            "preview": "准备创建 :states 个州、:regions 个地区和 :areas 个区域。",
+            "import": "导入",
+            "importing": "正在导入..."
+        },
+        "import_errors": {
+            "no_rows": "CSV 文件没有数据行。",
+            "name_too_long": "CSV 字段 ':field' 在第 :line 行超过 50 个字符。",
+            "invalid_coordinate": "CSV 字段 ':field' 在第 :line 行不是有效坐标。",
+            "duplicate_name": "字段 ':field' 的值 ':name' 已被其他记录使用（第 :line 行）。",
+            "invalid_value": "CSV 字段 ':field' 在第 :line 行无效。",
+            "duplicate_area": "区域 ':name' 已存在或在 CSV 第 :line 行重复。",
+            "name_mismatch": ":type 名称 ':name' 在第 :line 行与现有记录冲突。"
+        },
         "validation": {
             "latitude_between": "纬度必须介于 -90 和 90 之间。",
             "latitude_decimal": "纬度最多只能有 7 位小数。",
