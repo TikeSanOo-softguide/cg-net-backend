@@ -1,6 +1,15 @@
 import { useEffect, type ReactNode } from 'react';
 import { useForm } from '@inertiajs/react';
-import { CalendarIcon, FileTextIcon, HouseIcon, PackageIcon, PhoneIcon, UserIcon, WifiIcon } from 'lucide-react';
+import {
+    CalendarIcon,
+    FileTextIcon,
+    HouseIcon,
+    PackageIcon,
+    PhoneIcon,
+    PinIcon,
+    UserIcon,
+    WifiIcon,
+} from 'lucide-react';
 
 import { FormDialog } from '@/components/FormDialog';
 import {
@@ -19,6 +28,9 @@ export type BroadbandApplicationDetail = {
     id: number;
     contact_phone: string;
     address: string;
+    quantity: number | null;
+    longitude: string | null;
+    latitude: string | null;
     note: string | null;
     status: string;
     contact_name: string;
@@ -233,18 +245,42 @@ export function BroadbandApplicationDetailDialog({
                             label={t('broadband_application.installation_fee')}
                             value={pointsLabel(detail?.installation_fee, t('billing_report.points'))}
                         />
+                        <Field
+                            label={t('top_up_cards.quantity')}
+                            value={request.quantity == null ? '—' : String(request.quantity)}
+                        />
                     </div>
                 </Section>
-
+                <Section icon={PinIcon} title={t('broadband_application.location')}>
+                    <div className="space-y-3">
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            <Field
+                                label={t('regions.latitude')}
+                                value={request.latitude ?? '—'}
+                                copy={request.latitude}
+                                copyLabel={t('requests.copy_latitude')}
+                                mono
+                            />
+                            <Field
+                                label={t('regions.longitude')}
+                                value={request.longitude ?? '—'}
+                                copy={request.longitude}
+                                copyLabel={t('requests.copy_longitude')}
+                                mono
+                            />
+                        </div>
+                    </div>
+                </Section>
                 <Section icon={HouseIcon} title={t('requests.address')}>
-                    <div className="flex items-start gap-1">
-                        <p className="text-sm leading-6 text-foreground">{request.address?.trim() || '—'}</p>
-                        {request.address ? (
-                            <CopyValueButton value={request.address} label={t('requests.copy_address')} />
-                        ) : null}
+                    <div className="space-y-3">
+                        <div className="flex items-start gap-1">
+                            <p className="text-sm leading-6 text-foreground">{request.address?.trim() || '—'}</p>
+                            {request.address ? (
+                                <CopyValueButton value={request.address} label={t('requests.copy_address')} />
+                            ) : null}
+                        </div>
                     </div>
                 </Section>
-
                 {request.note?.trim() ? (
                     <Section icon={FileTextIcon} title={t('requests.note')}>
                         <p className="text-sm leading-6 whitespace-pre-wrap text-foreground">{request.note}</p>

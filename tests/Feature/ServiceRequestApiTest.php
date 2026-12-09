@@ -75,6 +75,9 @@ class ServiceRequestApiTest extends TestCase
                 'month_cycle' => 1,
                 'month_cycle_unit' => '月',
             ],
+            'quantity' => 2,
+            'longitude' => 96.1234567,
+            'latitude' => 16.9876543,
             'address' => 'Customer address',
             'contact_phone' => '09922345678',
             'note' => 'Please install soon.',
@@ -94,9 +97,12 @@ class ServiceRequestApiTest extends TestCase
             ->assertJsonPath('data.service_type', 'FTTH')
             ->assertJsonPath('data.ticket_number', 'INT' . now()->format('md') . '0001')
             ->assertJsonPath('data.package_detail.product_id', '249')
+            ->assertJsonPath('data.quantity', 2)
             ->assertJsonPath('data.contact_phone', '959922345678')
             ->assertJsonPath('data.status', 'under_review')
             ->assertJsonMissingPath('data.photos');
+        $this->assertEqualsWithDelta(96.1234567, (float) $response->json('data.longitude'), 0.0000001);
+        $this->assertEqualsWithDelta(16.9876543, (float) $response->json('data.latitude'), 0.0000001);
         Http::assertSentCount(1);
         Http::assertSent(fn($request) => str_contains($request['text'], '📡 NEW BROADBAND INSTALLATION'));
         $application = InstallationApplication::query()->findOrFail($response->json('data.id'));
@@ -107,13 +113,16 @@ class ServiceRequestApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.id', $application->id);
 
-        $this->withToken($token)
+        $updateResponse = $this->withToken($token)
             ->put(
                 '/api/installation-application/' . $application->id,
                 [
                     ...$applicationData,
                     'contact_name' => 'Updated Customer',
                     'address' => 'Updated customer address',
+                    'quantity' => 3,
+                    'longitude' => 96.2,
+                    'latitude' => 16.9,
                     'photos' => [
                         UploadedFile::fake()->image('updated-front.jpg'),
                         UploadedFile::fake()->image('updated-back.jpg'),
@@ -126,7 +135,10 @@ class ServiceRequestApiTest extends TestCase
             ->assertJsonPath('level', 'success')
             ->assertJsonPath('data.contact_name', 'Updated Customer')
             ->assertJsonPath('data.address', 'Updated customer address')
+            ->assertJsonPath('data.quantity', 3)
             ->assertJsonMissingPath('data.photos');
+        $this->assertEqualsWithDelta(96.2, (float) $updateResponse->json('data.longitude'), 0.0000001);
+        $this->assertEqualsWithDelta(16.9, (float) $updateResponse->json('data.latitude'), 0.0000001);
         Http::assertSentCount(2);
         Http::assertSent(fn($request) => str_contains($request['text'], '🔄 BROADBAND INSTALLATION UPDATED'));
 

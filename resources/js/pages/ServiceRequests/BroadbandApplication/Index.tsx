@@ -24,6 +24,9 @@ type BroadbandApplication = {
     notification_unread: boolean;
     contact_phone: string;
     address: string;
+    quantity: number | null;
+    longitude: string | null;
+    latitude: string | null;
     note: string | null;
     status: string;
     created_at: string;
