@@ -36,7 +36,7 @@ enum ChatConversationStatus: string
         return $this === self::WaitingAgent;
     }
 
-    // `with_agent` is a legacy alias for a live conversation; new assignments use `open`.
+    // `open` remains live for legacy assigned conversations.
     public function isLive(): bool
     {
         return $this === self::Open || $this === self::WithAgent;

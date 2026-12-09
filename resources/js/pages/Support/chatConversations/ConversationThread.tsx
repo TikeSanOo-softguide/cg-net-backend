@@ -12,7 +12,6 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
@@ -28,6 +27,7 @@ type ReplyLanguage = 'en' | 'my' | 'zh';
 type ConversationThreadProps = {
     conversation: Conversation | null;
     insertedMessage?: string;
+    onInsertedMessageConsumed: () => void;
     canReply: boolean;
     canManage: boolean;
     quickReplies: QuickReply[];
@@ -43,6 +43,7 @@ function localizedReply(reply: QuickReply, language: ReplyLanguage): string {
 export function ConversationThread({
     conversation,
     insertedMessage,
+    onInsertedMessageConsumed,
     canReply,
     canManage,
     quickReplies,
@@ -53,7 +54,7 @@ export function ConversationThread({
     const closeForm = useForm({ message: '', conversation: '' });
     const acceptForm = useForm({ conversation: '' });
     const messagesContainerRef = useRef<HTMLDivElement | null>(null);
-    const composerInputRef = useRef<HTMLInputElement | null>(null);
+    const composerInputRef = useRef<HTMLTextAreaElement | null>(null);
     const previousConversationIdRef = useRef<number | null>(null);
     const previousLastMessageIdRef = useRef<number | undefined>(undefined);
     const wasNearBottomRef = useRef(true);
@@ -86,8 +87,19 @@ export function ConversationThread({
     const messageCount = conversation?.messages.length ?? 0;
 
     useEffect(() => {
-        if (insertedMessage) form.setData('message', insertedMessage);
-    }, [insertedMessage]);
+        if (!insertedMessage) return;
+
+        form.setData('message', insertedMessage);
+        onInsertedMessageConsumed();
+    }, [insertedMessage, onInsertedMessageConsumed]);
+
+    useLayoutEffect(() => {
+        const textarea = composerInputRef.current;
+        if (!textarea) return;
+
+        textarea.style.height = 'auto';
+        textarea.style.height = `${Math.min(textarea.scrollHeight, 120)}px`;
+    }, [form.data.message]);
 
     useLayoutEffect(() => {
         const conversationId = conversation?.id ?? null;
@@ -142,7 +154,7 @@ export function ConversationThread({
         wasNearBottomRef.current = true;
     };
 
-    const handleComposerKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    const handleComposerKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
         if (!quickReplyPanelOpen || event.nativeEvent.isComposing) return;
 
         if (event.key === 'Escape') {
@@ -179,7 +191,7 @@ export function ConversationThread({
 
     const closeConversation = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        if (!conversation || !closeForm.data.message.trim()) return;
+        if (!closeForm.data.message.trim()) return;
 
         closeForm.transform((data) => ({ message: data.message.trim() }));
         closeForm.post(`/support/conversations/${conversation.id}/close`, {
@@ -191,7 +203,9 @@ export function ConversationThread({
         });
     };
 
-    const isLive = conversation.status === 'open' || conversation.status === 'with_agent';
+    const isLive =
+        conversation.status === 'with_agent' ||
+        (conversation.status === 'open' && (conversation.channel !== 'staff' || conversation.agent !== null));
     const currentAgentId = auth.user?.id;
 
     const isAssignedToAnotherAgent =
@@ -209,17 +223,6 @@ export function ConversationThread({
         closeForm.setData('message', selectedClosingReply ? localizedReply(selectedClosingReply, closingLanguage) : '');
         closeForm.clearErrors();
         setCloseDialogOpen(true);
-    };
-
-    const selectClosingReply = (value: string) => {
-        const replyId = Number(value);
-        const reply = closingReplies.find((item) => item.id === replyId);
-
-        setSelectedClosingReplyId(replyId);
-        if (reply) {
-            closeForm.setData('message', localizedReply(reply, closingLanguage));
-            closeForm.clearErrors();
-        }
     };
 
     const selectClosingLanguage = (value: string) => {
@@ -285,8 +288,7 @@ export function ConversationThread({
                             <span className="hidden lg:inline">{t('support.chat_conversations.accept')}</span>
                         </Button>
                     ) : null}
-
-                    {canManage && canReply && conversation.status === 'open' && !isAssignedToAnotherAgent ? (
+                    {canManage && canReply && isLive && !isAssignedToAnotherAgent ? (
                         <Button
                             type="button"
                             size="sm"
@@ -314,52 +316,73 @@ export function ConversationThread({
                         wasNearBottomRef.current = isNearBottom;
                         setShowScrollToBottom(!isNearBottom);
                     }}
-                    className="absolute inset-0 space-y-4 overflow-y-auto p-4 sm:p-6"
+                    className="absolute inset-0 space-y-4 overflow-y-auto overflow-x-hidden bg-muted/10 p-4 sm:p-6"
                 >
-                    {conversation.messages.map((message) => {
-                        const isAgent = message.sender_type === 'agent';
-                        return (
-                            <div
-                                key={message.id}
-                                className={cn('flex items-end gap-2', isAgent ? 'justify-end' : 'justify-start')}
-                            >
-                                {!isAgent ? (
-                                    <Avatar
-                                        name={conversation.user?.name ?? t('support.chat_conversations.guest')}
-                                        small
-                                    />
-                                ) : null}
+                    {conversation.messages.length === 0 ? (
+                        <div className="flex h-full flex-col items-center justify-center text-center">
+                            <p className="text-sm font-medium text-foreground">
+                                {t('support.chat_conversations.empty_conversation_title')}
+                            </p>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                                {t('support.chat_conversations.empty_conversation_description')}
+                            </p>
+                        </div>
+                    ) : (
+                        conversation.messages.map((message) => {
+                            const isAgent = message.sender_type === 'agent';
+                            return (
                                 <div
-                                    className={cn('max-w-[82%] sm:max-w-[70%]', isAgent ? 'items-end' : 'items-start')}
+                                    key={message.id}
+                                    className={cn(
+                                        'flex min-w-0 items-end gap-2',
+                                        isAgent ? 'justify-end' : 'justify-start',
+                                    )}
                                 >
+                                    {!isAgent ? (
+                                        <Avatar
+                                            name={conversation.user?.name ?? t('support.chat_conversations.guest')}
+                                            small
+                                        />
+                                    ) : null}
                                     <div
                                         className={cn(
-                                            'max-w-full rounded-xl px-3.5 py-2.5 text-xs leading-relaxed',
-                                            isAgent
-                                                ? 'rounded-br-sm bg-primary text-primary-foreground'
-                                                : 'rounded-bl-sm bg-muted text-foreground',
+                                            'flex min-w-0 max-w-[82%] flex-col sm:max-w-[70%]',
+                                            isAgent ? 'items-end' : 'items-start',
                                         )}
                                     >
-                                        {message.attachment_url ? (
-                                            <img
-                                                src={message.attachment_url}
-                                                alt={t('support.chat_conversations.attachment')}
-                                                className={cn(
-                                                    'max-h-80 max-w-full rounded-md object-contain',
-                                                    message.message && 'mb-2',
-                                                )}
-                                            />
-                                        ) : null}
-                                        {message.message ||
-                                            (!message.attachment_url && t('support.chat_conversations.attachment'))}
+                                        <div
+                                            className={cn(
+                                                'max-w-full rounded-xl px-3.5 py-2.5 text-xs leading-relaxed',
+                                                'whitespace-pre-wrap break-words',
+                                                isAgent
+                                                    ? 'rounded-br-sm bg-primary text-primary-foreground'
+                                                    : 'rounded-bl-sm bg-muted text-foreground',
+                                            )}
+                                        >
+                                            {message.attachment_url ? (
+                                                <img
+                                                    src={message.attachment_url}
+                                                    alt={t('support.chat_conversations.attachment')}
+                                                    className={cn(
+                                                        'max-h-80 max-w-full rounded-md object-contain',
+                                                        message.message && 'mb-2',
+                                                    )}
+                                                />
+                                            ) : null}
+                                            {message.message ||
+                                                (!message.attachment_url && t('support.chat_conversations.attachment'))}
+                                        </div>
+                                        <time
+                                            dateTime={message.created_at}
+                                            className="mt-1 text-[10px] text-muted-foreground"
+                                        >
+                                            {formatDateTime(message.created_at)}
+                                        </time>
                                     </div>
-                                    <p className="mt-1 text-[10px] text-muted-foreground">
-                                        {formatDateTime(message.created_at)}
-                                    </p>
                                 </div>
-                            </div>
-                        );
-                    })}
+                            );
+                        })
+                    )}
                 </div>
                 {showScrollToBottom ? (
                     <Button
@@ -401,7 +424,7 @@ export function ConversationThread({
                                     variant="ghost"
                                     size="icon"
                                     className="size-7 shrink-0"
-                                    aria-label={t('support.chat_conversations.close')}
+                                    aria-label={t('common.close')}
                                     onClick={() => setQuickReplyPanelDismissed(true)}
                                 >
                                     <XIcon />
@@ -462,9 +485,11 @@ export function ConversationThread({
                         </div>
                     ) : null}
                     <div className="flex items-end gap-2 rounded-lg border border-border bg-background p-2 focus-within:ring-2 focus-within:ring-ring/30">
-                        <Input
+                        <Textarea
                             ref={composerInputRef}
                             value={form.data.message}
+                            rows={1}
+                            maxLength={2000}
                             onChange={(event) => {
                                 form.setData('message', event.target.value);
                                 form.clearErrors('message');
@@ -473,7 +498,7 @@ export function ConversationThread({
                             }}
                             onKeyDown={handleComposerKeyDown}
                             placeholder={t('support.chat_conversations.type_message')}
-                            className="h-8 min-h-8 flex-1 border-0 bg-transparent px-1 shadow-none focus-visible:ring-0"
+                            className="max-h-[120px] min-h-8 flex-1 resize-none border-0 bg-transparent px-1 py-1.5 shadow-none focus-visible:ring-0"
                         />
                         <Button
                             type="submit"
@@ -502,10 +527,6 @@ export function ConversationThread({
                     ) : null}
                     <p className="mt-1 text-right text-[10px] text-muted-foreground">{form.data.message.length}/2000</p>
                 </form>
-            ) : conversation.status === 'closed' ? (
-                <p className="border-t border-border bg-muted/30 px-4 py-3 text-center text-xs text-muted-foreground">
-                    {t('support.chat_conversations.closed_read_only')}
-                </p>
             ) : !isLive ? (
                 <p className="border-t border-border bg-muted/30 px-4 py-3 text-center text-xs text-muted-foreground">
                     {t(
@@ -540,7 +561,6 @@ export function ConversationThread({
                         <div className="space-y-2">
                             <Label htmlFor="closing-message">{t('support.chat_conversations.final_message')}</Label>
                             <Textarea
-                                id="closing-message"
                                 value={closeForm.data.message}
                                 maxLength={2000}
                                 onChange={(event) => {

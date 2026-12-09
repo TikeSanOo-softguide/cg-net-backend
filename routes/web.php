@@ -353,6 +353,12 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
                 ->middleware('can:support.menu')
                 ->group(function () {
                     Route::get('/', [ChatConversationsController::class, 'index'])->name('chat-conversations.index');
+                    Route::get('/customers/search', [ChatConversationsController::class, 'searchCustomers'])
+                        ->middleware('can:support.create')
+                        ->name('chat-conversations.customers.search');
+                    Route::post('/', [ChatConversationsController::class, 'startConversation'])
+                        ->middleware('can:support.create')
+                        ->name('chat-conversations.store');
                     Route::get('/{conversation}', [ChatConversationsController::class, 'show'])->name(
                         'chat-conversations.show',
                     );
