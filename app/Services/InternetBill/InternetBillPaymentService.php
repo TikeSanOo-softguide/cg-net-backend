@@ -172,6 +172,12 @@ class InternetBillPaymentService
             throw new RuntimeException('Internet payment details were not saved with the ledger debit.');
         }
 
+        // // TEMP: force processing so the app can be tested. Remove after the test.
+        // return $this->leaveProcessing($pendingTransaction, $accountNumber, [
+        //     'outcome' => 'unknown',
+        //     'message' => 'The provider did not confirm the payment.',
+        // ]);
+
         $billingResponse = $this->submitRecharge($billPayment);
 
         return match ($billingResponse['outcome']) {
@@ -334,7 +340,7 @@ class InternetBillPaymentService
                 if (
                     $accountInfo === null ||
                     $currentProduct === null ||
-                    ! $this->rechargeDetailsStillValid($accountInfo, $payment, $currentProduct)
+                    !$this->rechargeDetailsStillValid($accountInfo, $payment, $currentProduct)
                 ) {
                     $status = [
                         'outcome' => 'unknown',
@@ -451,11 +457,11 @@ class InternetBillPaymentService
         if ($requested === '' || $requested === $current['product_id']) {
             return [
                 'product' => $current,
-                'snapshot' => $this->productSnapshot($accountInfo),
+                'snapshot' => $this->productSnapshot($accountInfo, $accountInfo),
             ];
         }
 
-        $line = trim((string) ($accountInfo['productLine'] ?? $accountInfo['product_line'] ?? ''));
+        $line = trim((string) ($accountInfo['productLine'] ?? ($accountInfo['product_line'] ?? '')));
         $speed = trim((string) ($accountInfo['productSpeed'] ?? ''));
 
         try {
@@ -465,10 +471,10 @@ class InternetBillPaymentService
         }
 
         if (
-            $catalogProduct === null
-            || $line === ''
-            || $speed === ''
-            || ! $this->catalog->isMatchingBillTerm($catalogProduct, $line, $speed)
+            $catalogProduct === null ||
+            $line === '' ||
+            $speed === '' ||
+            !$this->catalog->isMatchingBillTerm($catalogProduct, $line, $speed)
         ) {
             return [
                 'error' => $this->coded(422, MessageCode::FtthProductUnavailable, [
@@ -479,10 +485,7 @@ class InternetBillPaymentService
             ];
         }
 
-        $product = $this->normalizeProductDetails(
-            $catalogProduct['productID'],
-            $catalogProduct['productPrice'],
-        );
+        $product = $this->normalizeProductDetails($catalogProduct['productID'], $catalogProduct['productPrice']);
 
         if ($product === null) {
             return ['error' => $this->coded(502, MessageCode::FtthBillingFailed)];
@@ -490,7 +493,7 @@ class InternetBillPaymentService
 
         return [
             'product' => $product,
-            'snapshot' => $this->productSnapshot($catalogProduct),
+            'snapshot' => $this->productSnapshot($catalogProduct, $accountInfo),
         ];
     }
 
@@ -498,28 +501,25 @@ class InternetBillPaymentService
      * @param  array<string, mixed>  $accountInfo
      * @param  array{product_id: string, product_price: float}  $currentProduct
      */
-    protected function rechargeDetailsStillValid(
-        array $accountInfo,
-        BillPayment $payment,
-        array $currentProduct,
-    ): bool {
+    protected function rechargeDetailsStillValid(array $accountInfo, BillPayment $payment, array $currentProduct): bool
+    {
         if (
-            $currentProduct['product_id'] === $payment->product_id
-            && $currentProduct['product_price'] === (float) $payment->product_price
+            $currentProduct['product_id'] === $payment->product_id &&
+            $currentProduct['product_price'] === (float) $payment->product_price
         ) {
             return true;
         }
 
         $snapshot = is_array($payment->snapshot) ? $payment->snapshot : [];
-        $accountLine = trim((string) ($accountInfo['productLine'] ?? $accountInfo['product_line'] ?? ''));
+        $accountLine = trim((string) ($accountInfo['productLine'] ?? ($accountInfo['product_line'] ?? '')));
         $accountSpeed = trim((string) ($accountInfo['productSpeed'] ?? ''));
         $paidLine = trim((string) ($snapshot['product_line'] ?? ''));
         $paidSpeed = trim((string) ($snapshot['product_speed'] ?? ''));
 
-        return $accountLine !== ''
-            && $accountSpeed !== ''
-            && $accountLine === $paidLine
-            && $accountSpeed === $paidSpeed;
+        return $accountLine !== '' &&
+            $accountSpeed !== '' &&
+            $accountLine === $paidLine &&
+            $accountSpeed === $paidSpeed;
     }
 
     /**
@@ -831,7 +831,6 @@ class InternetBillPaymentService
             'order_no' => $billPayment?->order_no,
             'account' => $accountNumber ?? $billPayment?->broadband_account_number,
             'service_type' => $billPayment?->service_type,
-            'customer_name' => $transaction->wallet?->user?->name,
             'amount' => $transaction->amount,
             'package' => [
                 'product_id' => $billPayment?->product_id ?? ($snapshot['product_id'] ?? null),
@@ -1241,7 +1240,7 @@ class InternetBillPaymentService
      * @param  array<string, mixed>  $product
      * @return array<string, mixed>
      */
-    protected function productSnapshot(array $product): array
+    protected function productSnapshot(array $product, array $accountInfo = []): array
     {
         return [
             'product_id' => $product['productID'] ?? null,

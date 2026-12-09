@@ -202,6 +202,7 @@ class TransactionHistoryApiTest extends TestCase
                 'product_id' => 'pkg-20',
                 'product_name' => 'Home 20',
                 'product_speed' => '20Mbps',
+                'total_data' => '12G',
             ],
         ]);
 
@@ -245,6 +246,7 @@ class TransactionHistoryApiTest extends TestCase
             ->assertJsonPath('data.package.product_id', 'pkg-20')
             ->assertJsonPath('data.package.product_name', 'Home 20')
             ->assertJsonPath('data.package.product_speed', '20Mbps')
+            ->assertJsonPath('data.package.total_data', '12G')
             ->assertJsonPath('data.title_code', 'MSG-PKG-005');
 
         $this->withToken($token, 'Bearer')

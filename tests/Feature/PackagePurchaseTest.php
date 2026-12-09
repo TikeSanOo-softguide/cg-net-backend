@@ -158,7 +158,8 @@ class PackagePurchaseTest extends TestCase
                 ->assertJsonPath('data.package.product_line', 'test-line')
                 ->assertJsonPath('data.package.product_speed', (string) $this->mbps)
                 ->assertJsonPath('data.package.month_cycle', 6)
-                ->assertJsonPath('data.package.month_cycle_unit', '月');
+                ->assertJsonPath('data.package.month_cycle_unit', '月')
+                ->assertJsonPath('data.package.total_data', '12G');
 
             $account = $response->json('data.credentials.account');
             $password = $response->json('data.credentials.password');

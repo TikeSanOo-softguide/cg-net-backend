@@ -74,6 +74,7 @@ class InternetBillPaymentTest extends TestCase
 
                 return [
                     'account' => $account,
+                    'name' => 'Broadband Account Holder',
                     'productID' => 'ftth-product-1',
                     'productName' => 'FTTH 100M',
                     'productPrice' => 1000,
@@ -543,7 +544,6 @@ class InternetBillPaymentTest extends TestCase
             )
             ->assertJsonPath('data.account', $user->broadband_account_number)
             ->assertJsonPath('data.service_type', 'FTTH')
-            ->assertJsonPath('data.customer_name', $user->name)
             ->assertJsonPath('data.package.product_id', 'ftth-product-1')
             ->assertJsonPath('data.package.product_name', 'FTTH 100M')
             ->assertJsonPath('data.package.product_line', 'FTTH')
@@ -819,7 +819,6 @@ class InternetBillPaymentTest extends TestCase
             ->assertJsonPath('success', false)
             ->assertJsonPath('message', 'External billing payment failed. Wallet was refunded.')
             ->assertJsonPath('data.account', $user->broadband_account_number)
-            ->assertJsonPath('data.customer_name', $user->name)
             ->assertJsonPath('data.status', 'failed')
             ->assertJsonPath('data.billing_status', 'failed')
             ->assertJsonPath('data.created_at', fn(string $createdAt) => !empty($createdAt))
@@ -831,7 +830,6 @@ class InternetBillPaymentTest extends TestCase
                     'order_no',
                     'account',
                     'service_type',
-                    'customer_name',
                     'amount',
                     'package' => [
                         'product_id',
@@ -969,7 +967,6 @@ class InternetBillPaymentTest extends TestCase
             ->assertJsonPath('data.status', 'processing')
             ->assertJsonPath('data.account', $user->broadband_account_number)
             ->assertJsonPath('data.service_type', 'FTTH')
-            ->assertJsonPath('data.customer_name', $user->name)
             ->assertJsonPath('data.package.product_name', 'FTTH 100M')
             ->assertJsonPath('data.package.product_speed', '100M')
             ->assertJsonPath('data.created_at', fn(string $createdAt) => !empty($createdAt))
@@ -980,7 +977,6 @@ class InternetBillPaymentTest extends TestCase
                     'order_no',
                     'account',
                     'service_type',
-                    'customer_name',
                     'amount',
                     'package' => [
                         'product_id',
@@ -1080,7 +1076,6 @@ class InternetBillPaymentTest extends TestCase
             ->assertJsonPath('message', 'Internet bill payment already processed.')
             ->assertJsonPath('data.status', 'completed')
             ->assertJsonPath('data.account', $user->broadband_account_number)
-            ->assertJsonPath('data.customer_name', $user->name)
             ->assertJsonPath('data.confirmed_at', fn(string $confirmedAt) => !empty($confirmedAt))
             ->assertJsonStructure([
                 'data' => [
@@ -1088,7 +1083,6 @@ class InternetBillPaymentTest extends TestCase
                     'order_no',
                     'account',
                     'service_type',
-                    'customer_name',
                     'amount',
                     'package' => [
                         'product_id',
@@ -1145,7 +1139,6 @@ class InternetBillPaymentTest extends TestCase
             ->assertJsonPath('data.billing_status', 'failed')
             ->assertJsonPath('data.status', 'failed')
             ->assertJsonPath('data.account', $user->broadband_account_number)
-            ->assertJsonPath('data.customer_name', $user->name)
             ->assertJsonPath('data.confirmed_at', fn(string $confirmedAt) => !empty($confirmedAt))
             ->assertJsonPath('data.refund_transaction_no', fn(string $transactionNo) => !empty($transactionNo))
             ->assertJsonStructure([
@@ -1154,7 +1147,6 @@ class InternetBillPaymentTest extends TestCase
                     'order_no',
                     'account',
                     'service_type',
-                    'customer_name',
                     'amount',
                     'package' => [
                         'product_id',
