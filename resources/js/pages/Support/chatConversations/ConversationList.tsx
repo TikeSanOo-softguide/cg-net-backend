@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/react';
-import { MessageCircleIcon, SearchIcon } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { MessageSquarePlusIcon, SearchIcon, XIcon } from 'lucide-react';
 
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
@@ -7,19 +8,35 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { appTimezone, formatTime as formatAppTime } from '@/lib/utils';
 
 import type { ChatFilters, ConversationSummary } from './types';
+import { ToolbarIconButton } from '@/components/data-table/toolbar';
 
-type ConversationListProps = { conversations: ConversationSummary[]; filters: ChatFilters; selectedId?: number };
+type ConversationListProps = {
+    conversations: ConversationSummary[];
+    totalConversationCount: number;
+    filters: ChatFilters;
+    selectedId?: number;
+    canCreate: boolean;
+    onCreate: () => void;
+};
 
 const statusFilters = [
     { value: '', key: 'all' },
     { value: 'bot', key: 'bot' },
     { value: 'waiting_agent', key: 'pending' },
     { value: 'open', key: 'open' },
-    { value: 'closed', key: 'closed' },
+    { value: 'unread', key: 'unread' },
 ];
 
-export function ConversationList({ conversations, filters, selectedId }: ConversationListProps) {
+export function ConversationList({
+    conversations,
+    totalConversationCount,
+    filters,
+    selectedId,
+    canCreate,
+    onCreate,
+}: ConversationListProps) {
     const { t } = useTranslation();
+    const [search, setSearch] = useState(filters.search ?? '');
     const visit = (params: Record<string, string | undefined>) => {
         router.get(
             '/support/conversations',
@@ -28,23 +45,51 @@ export function ConversationList({ conversations, filters, selectedId }: Convers
         );
     };
 
+    useEffect(() => {
+        setSearch(filters.search ?? '');
+    }, [filters.search]);
+
     return (
         <aside className="flex min-h-0 min-w-0 flex-col overflow-hidden border-b border-border bg-background lg:border-b-0 lg:border-r">
             <div className="border-b border-border px-4 py-4">
                 <div className="mb-3 flex items-center justify-between">
                     <h2 className="text-sm font-semibold text-foreground">
-                        {t('support.chat_conversations.conversations')}
+                        {t('support.chat_conversations.conversations')} ({totalConversationCount})
                     </h2>
-                    <MessageCircleIcon className="size-4 text-muted-foreground" />
+                    {canCreate ? (
+                        <ToolbarIconButton
+                            label={t('support.chat_conversations.new_chat')}
+                            icon={MessageSquarePlusIcon}
+                            prominent
+                            onClick={onCreate}
+                        />
+                    ) : null}
                 </div>
                 <div className="relative">
                     <SearchIcon className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
                     <Input
-                        defaultValue={filters.search ?? ''}
-                        onChange={(event) => visit({ search: event.target.value || undefined })}
+                        value={search}
+                        onChange={(event) => {
+                            const value = event.target.value;
+                            setSearch(value);
+                            visit({ search: value || undefined });
+                        }}
                         placeholder={t('support.chat_conversations.search_conversations')}
-                        className="h-9 pl-9 text-xs"
+                        className="h-9 pl-9 pr-9 text-xs"
                     />
+                    {search ? (
+                        <button
+                            type="button"
+                            aria-label={t('common.clear')}
+                            onClick={() => {
+                                setSearch('');
+                                visit({ search: undefined });
+                            }}
+                            className="absolute right-2 top-1/2 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+                        >
+                            <XIcon className="size-3.5" strokeWidth={2} />
+                        </button>
+                    ) : null}
                 </div>
                 <div className="mt-3 flex gap-1 overflow-x-auto pb-0.5">
                     {statusFilters.map((status) => (
@@ -76,7 +121,11 @@ export function ConversationList({ conversations, filters, selectedId }: Convers
                             onClick={() =>
                                 router.get(
                                     '/support/conversations',
-                                    { conversation: conversation.id },
+                                    {
+                                        conversation: conversation.id,
+                                        search: filters.search,
+                                        status: filters.status,
+                                    },
                                     { preserveState: true, preserveScroll: true },
                                 )
                             }
@@ -143,7 +192,11 @@ export function ConversationList({ conversations, filters, selectedId }: Convers
                         onClick={() =>
                             router.get(
                                 '/support/conversations',
-                                { conversation: conversation.id },
+                                {
+                                    conversation: conversation.id,
+                                    search: filters.search,
+                                    status: filters.status,
+                                },
                                 { preserveState: true, preserveScroll: true },
                             )
                         }
@@ -159,7 +212,7 @@ export function ConversationList({ conversations, filters, selectedId }: Convers
                                     {conversation.user?.name ?? t('support.chat_conversations.guest')}
                                 </span>
                                 <span className="shrink-0 text-[10px] text-muted-foreground">
-                                    {formatTime(conversation.updated_at)}
+                                    {formatTime(conversation.latest_message?.created_at ?? conversation.updated_at)}
                                 </span>
                             </span>
                             <span className="mt-1 block truncate text-[11px] text-muted-foreground">

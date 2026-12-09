@@ -14,6 +14,7 @@ export type ChatMessage = {
 
 export type ConversationSummary = {
     id: number;
+    channel: string;
     status: string;
     user: Person | null;
     agent: Person | null;
