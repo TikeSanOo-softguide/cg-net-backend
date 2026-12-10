@@ -14,7 +14,7 @@ abstract class CreateServiceRequest extends FormRequest
      */
     abstract protected function requestModel(): string;
 
-    protected function pendingRequestColumn(): string
+    protected function pendingRequestColumn(): ?string
     {
         return 'broadband_account_number';
     }
@@ -22,9 +22,14 @@ abstract class CreateServiceRequest extends FormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {
+            $column = $this->pendingRequestColumn();
+
+            if ($column === null) {
+                return;
+            }
+
             $user = $this->user();
             $requestModel = $this->requestModel();
-            $column = $this->pendingRequestColumn();
             $identifier = $column === 'user_id' ? $user?->getAuthIdentifier() : $this->input($column);
 
             if (
