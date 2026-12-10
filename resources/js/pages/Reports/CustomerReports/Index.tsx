@@ -9,7 +9,7 @@ import {
     Users,
     UserRoundX,
 } from 'lucide-react';
-import { DonutChart } from '@/components/ui/charts';
+import { DistributionChart } from '@/components/ui/charts';
 import { BackButton } from '@/components/BackButton';
 import { PageContent } from '@/components/PageContent';
 import { PageHeader } from '@/components/PageHeader';
@@ -40,6 +40,8 @@ type Props = {
         not_connected_users: number;
         total_wallet_points: number;
     };
+    service_distribution: DistributionItem[];
+    network_distribution: DistributionItem[];
 };
 
 type DonutSegment = {
@@ -48,7 +50,19 @@ type DonutSegment = {
     color: string;
 };
 
-export default function CustomerReportsIndex({ filters: reportFilters, years, summary }: Props) {
+type DistributionItem = {
+    name: string;
+    value: number;
+    percentage: number;
+};
+
+export default function CustomerReportsIndex({
+    filters: reportFilters,
+    years,
+    summary,
+    service_distribution,
+    network_distribution,
+}: Props) {
     const { t } = useTranslation();
     const returnTo = useReturnTo('/reports');
     const [filters, setFilters] = useState(reportFilters);
@@ -119,6 +133,24 @@ export default function CustomerReportsIndex({ filters: reportFilters, years, su
         { name: t('customers.connected'), value: summary.connected_users, color: '#0EA5E9' },
         { name: t('customers.not_connected'), value: summary.not_connected_users, color: '#F59E0B' },
     ];
+    const serviceSegments = service_distribution.map((item, index) => ({
+        name:
+            item.name === 'FTTH'
+                ? t('customer_report.service_ftth')
+                : item.name === 'CG'
+                  ? t('customer_report.service_cg')
+                  : item.name === 'CG Router'
+                    ? t('customer_report.service_cg_router')
+                    : t('customer_report.unknown'),
+        value: item.value,
+        color: ['#4F46E5', '#14B8A6', '#94A3B8', '#F59E0B'][index % 4],
+    }));
+    const networkColors = ['#0EA5E9', '#8B5CF6', '#F59E0B', '#22C55E', '#E11D48', '#64748B'];
+    const networkSegments = network_distribution.map((item, index) => ({
+        name: item.name === 'Unknown' ? t('customer_report.unknown') : item.name,
+        value: item.value,
+        color: networkColors[index % networkColors.length],
+    }));
 
     return (
         <>
@@ -268,7 +300,7 @@ export default function CustomerReportsIndex({ filters: reportFilters, years, su
                 </div>
 
                 <section className="grid gap-3 lg:grid-cols-2" aria-label={t('menu.customer_reports')}>
-                    <DonutChart
+                    <DistributionChart
                         data={statusSegments}
                         title={t('customer_report.user_status_breakdown')}
                         description={t('customer_report.total_users')}
@@ -276,13 +308,29 @@ export default function CustomerReportsIndex({ filters: reportFilters, years, su
                         total={summary.total_users}
                         totalLabel={t('customer_report.total_users')}
                     />
-                    <DonutChart
+                    <DistributionChart
                         data={broadbandSegments}
                         title={t('customer_report.broadband_breakdown')}
                         description={t('customer_report.total_users')}
                         icon={<PieChartIcon className="size-3.5" strokeWidth={1.85} />}
                         total={summary.total_users}
                         totalLabel={t('customer_report.total_users')}
+                    />
+                    <DistributionChart
+                        data={serviceSegments}
+                        title={t('customer_report.service_type_distribution')}
+                        description={t('customer_report.percentage_distribution')}
+                        total={summary.total_users}
+                        totalLabel={t('customer_report.users')}
+                        icon={<PieChartIcon className="size-3.5" strokeWidth={1.85} />}
+                    />
+                    <DistributionChart
+                        data={networkSegments}
+                        title={t('customer_report.network_type_distribution')}
+                        description={t('customer_report.percentage_distribution')}
+                        total={summary.total_users}
+                        totalLabel={t('customer_report.users')}
+                        icon={<PieChartIcon className="size-3.5" strokeWidth={1.85} />}
                     />
                 </section>
             </PageContent>

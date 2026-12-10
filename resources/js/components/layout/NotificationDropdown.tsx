@@ -142,9 +142,10 @@ function notificationIcon(item: AdminNotification | RecentNotification): LucideI
 
 type NotificationDropdownProps = {
     unread: number;
+    requestPermission: () => Promise<void>;
 };
 
-export function NotificationDropdown({ unread }: NotificationDropdownProps) {
+export function NotificationDropdown({ unread, requestPermission }: NotificationDropdownProps) {
     const { t } = useTranslation();
     const { auth, recentNotifications = [], totalAdminNotifications = 0 } = usePage().props;
     const canViewNotifications = auth?.permissions?.includes('notifications.view') ?? false;
@@ -260,14 +261,26 @@ export function NotificationDropdown({ unread }: NotificationDropdownProps) {
                 variant="ghost"
                 size="icon"
                 className={cn('group relative size-10', navbarActionClass)}
-                aria-label={t('common.notifications')}
+                aria-label={
+                    unreadCount > 0
+                        ? `${t('common.notifications')} (${t('common.notifications_new').replace(':count', String(unreadCount))})`
+                        : t('common.notifications')
+                }
                 aria-expanded={open}
                 aria-haspopup="dialog"
-                onClick={() => setOpen((current) => !current)}
+                onClick={() => {
+                    setOpen((current) => !current);
+                    void requestPermission().catch((error: unknown) => {
+                        console.warn('Unable to request notification permission.', error);
+                    });
+                }}
             >
                 <BellIcon className={navbarIconClass} strokeWidth={1.9} />
                 {unreadCount > 0 ? (
-                    <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full border-2 border-background bg-danger px-0.5 text-[9px] font-semibold leading-none text-danger-foreground">
+                    <span
+                        aria-hidden="true"
+                        className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full border-2 border-background bg-danger px-0.5 text-[9px] font-semibold leading-none text-danger-foreground"
+                    >
                         {unreadCount > 9 ? '9+' : unreadCount}
                     </span>
                 ) : null}
