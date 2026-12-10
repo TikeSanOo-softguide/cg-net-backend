@@ -367,10 +367,20 @@ type DonutChartProps = {
     icon?: ReactNode;
     total?: number;
     totalLabel?: string;
+    legendColumns?: number;
     className?: string;
 };
 
-export function DonutChart({ data, title, description, icon, total, totalLabel, className }: DonutChartProps) {
+export function DonutChart({
+    data,
+    title,
+    description,
+    icon,
+    total,
+    totalLabel,
+    legendColumns = 1,
+    className,
+}: DonutChartProps) {
     const tooltipMotion = useTooltipMotion();
     const hasData = data.some((item) => item.value > 0);
     const chartData = hasData ? data : [{ name: '', value: 1, color: 'var(--muted)' }];
@@ -395,8 +405,8 @@ export function DonutChart({ data, title, description, icon, total, totalLabel, 
             />
             <CardContent className="px-4 pb-3.5 pt-0 sm:px-5">
                 {hasData ? (
-                    <div className="dashboard-chart flex h-40 flex-col sm:h-44">
-                        <div className="min-h-0 flex-1 outline-none">
+                    <div className="dashboard-chart flex flex-col">
+                        <div className="h-40 shrink-0 outline-none sm:h-44">
                             <ResponsiveContainer width="100%" height="100%">
                                 <PieChart
                                     accessibilityLayer={false}
@@ -448,17 +458,30 @@ export function DonutChart({ data, title, description, icon, total, totalLabel, 
                                 </PieChart>
                             </ResponsiveContainer>
                         </div>
-                        <ul className="flex shrink-0 flex-wrap justify-center gap-x-3 gap-y-1 px-1 pt-1">
+                        <ul
+                            className={
+                                legendColumns > 1
+                                    ? 'grid shrink-0 gap-x-3 gap-y-1 px-1 pt-1'
+                                    : 'flex shrink-0 flex-wrap justify-center gap-x-3 gap-y-1 px-1 pt-1'
+                            }
+                            style={
+                                legendColumns > 1
+                                    ? { gridTemplateColumns: `repeat(${legendColumns}, minmax(0, 1fr))` }
+                                    : undefined
+                            }
+                        >
                             {data.map((slice) => (
                                 <li
                                     key={slice.name}
-                                    className="flex max-w-full items-center gap-1.5 text-[10px] text-muted-foreground"
+                                    className="flex min-w-0 max-w-full items-center gap-1.5 text-[10px] text-muted-foreground"
                                 >
                                     <span
                                         className="size-2 shrink-0 rounded-[2px]"
                                         style={{ background: slice.color }}
                                     />
-                                    <span className="truncate text-foreground/80">{slice.name}</span>
+                                    <span className="truncate text-foreground/80">
+                                        {slice.name} ({slice.value.toLocaleString()})
+                                    </span>
                                 </li>
                             ))}
                         </ul>

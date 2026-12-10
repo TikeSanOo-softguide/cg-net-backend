@@ -754,8 +754,8 @@
         "date": "Date",
         "delete_description": "This request will be removed from the dashboard list.",
         "delete_title": "Delete this service request?",
-        "cg_bill_payments": "CG bill payments",
-        "ftth_bill_payments": "FTTH bill payments",
+        "cg_bill_payments": "CG Recharge Orders",
+        "ftth_bill_payments": "FTTH Recharge Orders",
         "hide_legend": "Hide legend",
         "image_upload_dashed": "Dashed square",
         "image_upload_examples": "Image upload",
@@ -790,7 +790,7 @@
         "type": "Type",
         "users": "users",
         "welcome_back": "Welcome back",
-        "wifi_package_orders": "Wi-Fi package orders"
+        "wifi_package_orders": "CG-NET package orders"
     },
     "eod_report": {
         "account": "Ledger account",
@@ -1023,7 +1023,7 @@
         "notifications": "Notifications",
         "package_management": "Packages",
         "package_orders": "CG-NET Orders",
-        "package_orders_description": "Review customer package purchases and their activation details.",
+        "package_orders_description": "View customer package purchase records.",
         "packages": "Packages",
         "packages_description": "Search, filter, and manage internet packages and plans.",
         "cg_products": "Packages",
@@ -1217,11 +1217,11 @@
                 "package_order_refunded": "Available placeholders: {amount}, {order_no}, {product_name}, {transaction_no}, {refund_transaction_no}."
             },
             "type_descriptions": {
-                "bill_alert": "Sent when a customer's internet account is nearing expiry.",
-                "ftth_bill_payment_completed": "Sent after an internet bill payment succeeds.",
-                "ftth_bill_payment_processing": "Sent while an internet bill payment is being processed.",
-                "ftth_bill_payment_refunded": "Sent when an internet bill payment fails and is refunded.",
-                "package_order_completed": "Sent after a package purchase succeeds.",
+                "bill_alert": "Sent when an account is nearing expiry.",
+                "ftth_bill_payment_completed": "Sent when a bill payment succeeds.",
+                "ftth_bill_payment_processing": "Sent while a bill payment is being processed.",
+                "ftth_bill_payment_refunded": "Sent when a bill payment fails and is refunded.",
+                "package_order_completed": "Sent when a package purchase succeeds.",
                 "package_order_processing": "Sent while a package purchase is being processed.",
                 "package_order_refunded": "Sent when a package purchase fails and is refunded."
             },
@@ -1229,13 +1229,13 @@
             "title_my": "Title (Myanmar)",
             "title_zh": "Title (Chinese)",
             "types": {
-                "bill_alert": "Internet bill due alert",
-                "ftth_bill_payment_completed": "Internet payment successful",
-                "ftth_bill_payment_processing": "Internet payment processing",
-                "ftth_bill_payment_refunded": "Internet payment refunded",
-                "package_order_completed": "Package purchase successful",
-                "package_order_processing": "Package purchase processing",
-                "package_order_refunded": "Package purchase refunded"
+                "bill_alert": "(FTTH, CG) Account renewal alert",
+                "ftth_bill_payment_completed": "(FTTH, CG) Bill payment successful",
+                "ftth_bill_payment_processing": "(FTTH, CG) Bill payment processing",
+                "ftth_bill_payment_refunded": "(FTTH, CG) Bill payment refunded",
+                "package_order_completed": "CG-NET package purchase successful",
+                "package_order_processing": "CG-NET package purchase processing",
+                "package_order_refunded": "CG-NET package purchase refunded"
             },
             "updated": "Notification template updated.",
             "validation": {
@@ -2309,6 +2309,13 @@
         "reveal_pin": "Reveal PIN",
         "search_placeholder": "Search serial number",
         "serial_no": "Serial no",
+        "statuses": {
+            "active": "Active",
+            "blocked": "Blocked",
+            "expired": "Expired",
+            "pending": "Pending",
+            "used": "Used"
+        },
         "summary_cards": ":count cards",
         "summary_value": ":value total",
         "to_date": "End Date",
@@ -2425,17 +2432,17 @@
             "note_required": "Please enter a reason.",
             "note_max": "The reason may not be greater than 500 characters."
         },
-        "review_completed": "Internet payment marked successful.",
-        "review_refunded": "Internet payment refunded.",
-        "review_unavailable": "This Internet payment is no longer awaiting review. Refresh the payment and try again.",
+        "review_completed": "Payment marked successful.",
+        "review_refunded": "Payment refunded.",
+        "review_unavailable": "This payment is no longer awaiting review. Refresh the payment and try again.",
         "type": "Transaction type",
         "types": {
             "adjustment": "Adjustment",
-            "cg_bill": "CG Bill Payment",
-            "ftth_bill": "FTTH Bill Payment",
+            "cg_bill": "CG Recharge Order",
+            "ftth_bill": "FTTH Recharge Order",
             "refund": "Refund",
             "topup": "Top up",
-            "wifi_package": "Wi-Fi Package Payment"
+            "wifi_package": "CG-NET Package Order"
         }
     },
     "type": {

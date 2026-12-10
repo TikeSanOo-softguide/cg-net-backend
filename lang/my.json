@@ -790,7 +790,7 @@
         "type": "အမျိုးအစား",
         "users": "အသုံးပြုသူများ",
         "welcome_back": "ပြန်လည်ကြိုဆိုပါတယ်",
-        "wifi_package_orders": "Wi-Fi ပက်ကေ့ချ်မှာယူမှုများ"
+        "wifi_package_orders": "CG-NET ပက်ကေ့ချ်ဝယ်ယူမှုများ"
     },
     "eod_report": {
         "account": "လယ်ဂျာအကောင့်",
@@ -1022,8 +1022,8 @@
         "notification_templates_description": "ဘာသာစကားမျိုးစုံဖြင့် အကြောင်းကြားစာပုံစံများကို ပြင်ဆင်ပါ။",
         "notifications": "အကြောင်းကြားစာများ",
         "package_management": "ပက်ကေ့ချ်များ",
-        "package_orders": "ပက်ကေ့ချ် မှာယူမှုများ",
-        "package_orders_description": "သုံးစွဲသူများ၏ ပက်ကေ့ချ်ဝယ်ယူမှုများနှင့် အသက်သွင်းမှုအသေးစိတ်များကို ကြည့်ရှုပါ။",
+        "package_orders": "CG-NET အော်ဒါများ",
+        "package_orders_description": "ပက်ကေ့ချ်ဝယ်ယူထားသော သုံးစွဲသူများ၏ မှတ်တမ်းကို ကြည့်ရှုပါ။",
         "packages": "ပက်ကေ့ချ်များ",
         "packages_description": "အင်တာနက် ပက်ကေ့ချ်များကို ရှာဖွေ၊ စစ်ထုတ်၊ စီမံပါ။",
         "cg_products": "ပက်ကေ့ချ်များ",
@@ -1217,25 +1217,25 @@
                 "package_order_refunded": "အသုံးပြုနိုင်သော စာသားအစားထိုးများ: {amount}, {order_no}, {product_name}, {transaction_no}, {refund_transaction_no}။"
             },
             "type_descriptions": {
-                "bill_alert": "အင်တာနက်အကောင့် သက်တမ်းကုန်ဆုံးရန် နီးကပ်လာသောအခါ ပို့သည်။",
-                "ftth_bill_payment_completed": "အင်တာနက်ဘေလ်ပေးချေမှု အောင်မြင်သည့်အခါ ပို့သည်။",
-                "ftth_bill_payment_processing": "အင်တာနက်ဘေလ်ပေးချေမှု လုပ်ဆောင်နေစဉ် ပို့သည်။",
-                "ftth_bill_payment_refunded": "အင်တာနက်ဘေလ်ပေးချေမှု မအောင်မြင်၍ ငွေပြန်အမ်းသည့်အခါ ပို့သည်။",
+                "bill_alert": "အကောင့် သက်တမ်းကုန်ဆုံးရန် နီးကပ်လာသောအခါ ပို့သည်။",
+                "ftth_bill_payment_completed": "ဘေလ်ပေးချေမှု အောင်မြင်သည့်အခါ ပို့သည်။",
+                "ftth_bill_payment_processing": "ဘေလ်ပေးချေမှု လုပ်ဆောင်နေစဉ် ပို့သည်။",
+                "ftth_bill_payment_refunded": "ဘေလ်ပေးချေမှု မအောင်မြင်၍ ငွေပြန်အမ်းသည့်အခါ ပို့သည်။",
                 "package_order_completed": "ပက်ကေ့ချ်ဝယ်ယူမှု အောင်မြင်သည့်အခါ ပို့သည်။",
                 "package_order_processing": "ပက်ကေ့ချ်ဝယ်ယူမှု လုပ်ဆောင်နေစဉ် ပို့သည်။",
-                "package_order_refunded": "ပက်ကေ့ချ်ဝယ်ယူမှု မအောင်မြင်၍ ငွေပြန်အမ်းသည့်အခါ ပို့သည်။"
+                "package_order_refunded": "ပက်ကေ့ချ်ဝယ်ယူမှု မအောင်မြင်၍ ငွေပြန်အမ်းသည့်အခါ ပို့သည်"
             },
             "title_en": "ခေါင်းစဉ် (အင်္ဂလိပ်)",
             "title_my": "ခေါင်းစဉ် (မြန်မာ)",
             "title_zh": "ခေါင်းစဉ် (တရုတ်)",
             "types": {
-                "bill_alert": "Internet ဘေလ်ပေးချေရန် သတိပေးချက်",
-                "ftth_bill_payment_completed": "Internet ဘေလ်ပေးချေမှု အောင်မြင်",
-                "ftth_bill_payment_processing": "Internet ဘေလ်ပေးချေမှု လုပ်ဆောင်နေဆဲ",
-                "ftth_bill_payment_refunded": "Internet ဘေလ်ပေးချေမှု ပြန်အမ်းပြီး",
-                "package_order_completed": "ပက်ကေ့ချ်ဝယ်ယူမှု အောင်မြင်",
-                "package_order_processing": "ပက်ကေ့ချ်ဝယ်ယူမှု လုပ်ဆောင်နေဆဲ",
-                "package_order_refunded": "ပက်ကေ့ချ်ဝယ်ယူမှု ငွေပြန်အမ်းပြီး"
+                "bill_alert": "(FTTH, CG) အကောင့် သက်တမ်းတိုးရန် သတိပေးချက်",
+                "ftth_bill_payment_completed": "(FTTH, CG) ဘေလ်ပေးချေမှု အောင်မြင်",
+                "ftth_bill_payment_processing": "(FTTH, CG) ဘေလ်ပေးချေမှု လုပ်ဆောင်နေဆဲ",
+                "ftth_bill_payment_refunded": "(FTTH, CG) ဘေလ်ပေးချေမှု ငွေပြန်အမ်းပြီး",
+                "package_order_completed": "CG-NET ပက်ကေ့ချ်ဝယ်ယူမှု အောင်မြင်",
+                "package_order_processing": "CG-NET ပက်ကေ့ချ်ဝယ်ယူမှု လုပ်ဆောင်နေဆဲ",
+                "package_order_refunded": "CG-NET ပက်ကေ့ချ်ဝယ်ယူမှု ငွေပြန်အမ်းပြီး"
             },
             "updated": "အကြောင်းကြားစာ ပုံစံကို ပြင်ဆင်ပြီးပါပြီ။",
             "validation": {
@@ -2309,6 +2309,13 @@
         "reveal_pin": "PIN ပြရန်",
         "search_placeholder": "စီးရီးနံပါတ် ရှာရန်",
         "serial_no": "စီးရီးနံပါတ်",
+        "statuses": {
+            "active": "အသုံးပြုဆဲ",
+            "blocked": "ပိတ်ဆို့ထား",
+            "expired": "သက်တမ်းကုန်",
+            "pending": "စောင့်ဆိုင်း",
+            "used": "အသုံးပြုပြီး"
+        },
         "summary_cards": "ကတ် :count ကတ်",
         "summary_value": "စုစုပေါင်း :value",
         "to_date": "ပြီးဆုံးရက်",
@@ -2423,9 +2430,9 @@
             "note_required": "အကြောင်းပြချက် ထည့်သွင်းပါ။",
             "note_max": "အကြောင်းပြချက်သည် စာလုံးရေ ၅၀၀ ထက် မကျော်ရပါ။"
         },
-        "review_completed": "Internet ငွေပေးချေမှုကို အောင်မြင်သည်ဟု သတ်မှတ်ပြီးပါပြီ။",
-        "review_refunded": "Internet ငွေပေးချေမှုကို ငွေပြန်အမ်းပြီးပါပြီ။",
-        "review_unavailable": "ဤ Internet ငွေပေးချေမှုကို ပြန်လည်စစ်ဆေးရန် မစောင့်ဆိုင်းတော့ပါ။ ငွေပေးချေမှုကို ပြန်ဖွင့်ပြီး ထပ်မံကြိုးစားပါ။",
+        "review_completed": "ငွေပေးချေမှုကို အောင်မြင်သည်ဟု သတ်မှတ်ပြီးပါပြီ။",
+        "review_refunded": "ငွေပေးချေမှုကို ငွေပြန်အမ်းပြီးပါပြီ။",
+        "review_unavailable": "ဤ ငွေပေးချေမှုသည် ပြန်လည်စစ်ဆေးရန် မဟုတ်တော့ပါ။ ငွေပေးချေမှုစာမျက်နှာကို ပြန်ဖွင့်ပြီး ထပ်မံကြိုးစားပါ။",
         "search": "ရှာဖွေရန်",
         "search_placeholder": "လုပ်ဆောင်မှု၊ အော်ဒါ၊ သုံးစွဲသူ၊ အကြောင်းပြချက် ရှာရန်",
         "type": "လုပ်ဆောင်မှု အမျိုးအစား",
@@ -2435,7 +2442,7 @@
             "ftth_bill": "FTTH ဘေလ်ပေးချေမှု",
             "refund": "ငွေပြန်အမ်း",
             "topup": "ငွေဖြည့်",
-            "wifi_package": "Wi-Fi ပက်ကေ့ချ်ပေးချေမှု"
+            "wifi_package": "CG-NET ပက်ကေ့ချ်ဝယ်ယူမှု"
         }
     },
     "type": {

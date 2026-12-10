@@ -89,7 +89,7 @@ export default function LanguageSwitcher({ className, compact = false }: { class
                     <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.18)]">
                         <LanguagesIcon className="size-3.5" strokeWidth={1.8} />
                     </span>
-                    {! compact ? (
+                    {!compact ? (
                         <span className="pr-1 text-[11px] font-semibold tracking-[0.18em] uppercase">
                             {current.code}
                         </span>

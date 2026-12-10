@@ -14,7 +14,12 @@ import { SearchInput } from '@/components/SearchInput';
 import { toast } from '@/hooks/use-toast';
 import { useCan } from '@/hooks/useCan';
 import { useTranslation } from '@/hooks/useTranslation';
-import { CardHistoryFilters, formatTopUpAmount, formatTopUpDateTime, type TopUpCardRow } from '@/lib/top-up-cards';
+import {
+    CardHistoryFilters,
+    formatTopUpAmount,
+    formatTopUpDateTime,
+    type TopUpCardRow,
+} from '@/lib/top-up-cards';
 import { TopUpCardPinCell } from '@/components/top-up-cards/TopUpCardPinCell';
 import { formatDate } from '@/lib/utils';
 import { DatePicker } from '../ui/date-picker';
@@ -415,11 +420,11 @@ export function TopUpCardHistoryTable({
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="all">{t('top_up_cards.office.all_status')}</SelectItem>
-                                    <SelectItem value="pending">{t('status.pending')}</SelectItem>
-                                    <SelectItem value="active">{t('status.active')}</SelectItem>
-                                    <SelectItem value="used">{t('status.used')}</SelectItem>
-                                    <SelectItem value="blocked">{t('status.blocked')}</SelectItem>
-                                    <SelectItem value="expired">{t('status.expired')}</SelectItem>
+                                    <SelectItem value="pending">{t('top_up_cards.statuses.pending')}</SelectItem>
+                                    <SelectItem value="active">{t('top_up_cards.statuses.active')}</SelectItem>
+                                    <SelectItem value="used">{t('top_up_cards.statuses.used')}</SelectItem>
+                                    <SelectItem value="blocked">{t('top_up_cards.statuses.blocked')}</SelectItem>
+                                    <SelectItem value="expired">{t('top_up_cards.statuses.expired')}</SelectItem>
                                 </SelectContent>
                             </Select>
                         </FormField>
@@ -490,7 +495,9 @@ export function TopUpCardHistoryTable({
                         id: 'status',
                         header: t('common.status'),
                         mobile: 'badge',
-                        cell: (row) => <StatusBadge status={row.status} />,
+                        cell: (row) => (
+                            <StatusBadge status={row.status} translationPrefix="top_up_cards.statuses" />
+                        ),
                     },
                     {
                         id: 'activated_at',
@@ -583,7 +590,7 @@ export function TopUpCardHistoryTable({
                                 <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider block mb-1">
                                     {t('common.status')}
                                 </span>
-                                <StatusBadge status={viewing.status} />
+                                <StatusBadge status={viewing.status} translationPrefix="top_up_cards.statuses" />
                             </div>
                         </div>
 

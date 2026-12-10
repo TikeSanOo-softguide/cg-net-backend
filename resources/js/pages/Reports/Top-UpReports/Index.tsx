@@ -37,8 +37,21 @@ type Props = {
     summary: { total_cards: number; used_cards: number; left_cards: number };
     trend: { label: string; generated: number; redeemed: number }[];
     hasCards: boolean;
-    officeDistribution: { name: string | null; code: string | null; cards: number; percentage: number }[];
-    offices: { value: string; label: string; code: string | null }[];
+    officeDistribution: {
+        name_en: string | null;
+        name_mm: string | null;
+        name_zh: string | null;
+        code: string | null;
+        cards: number;
+        percentage: number;
+    }[];
+    offices: {
+        value: string;
+        name_en: string;
+        name_mm: string;
+        name_zh: string;
+        code: string | null;
+    }[];
     amounts: string[];
 };
 
@@ -55,7 +68,7 @@ export default function TopUpReportsIndex({
     offices,
     amounts,
 }: Props) {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const [filters, setFilters] = useState(reportFilters);
     const [dateError, setDateError] = useState<string>();
     const [isLoading, setIsLoading] = useState(false);
@@ -113,10 +126,17 @@ export default function TopUpReportsIndex({
             icon: CreditCard,
         },
     ];
-    const pieData = officeDistribution.map((office) => ({
-        ...office,
-        name: office.name ? `${office.name}${office.code ? ` (${office.code})` : ''}` : t('top_up_report.unassigned'),
-    }));
+    const officeName = (office: { name_en: string | null; name_mm: string | null; name_zh: string | null }) =>
+        locale === 'my' ? office.name_mm : locale === 'zh' ? office.name_zh : office.name_en;
+
+    const pieData = officeDistribution.map((office) => {
+        const name = officeName(office);
+
+        return {
+            ...office,
+            name: name ?? t('top_up_report.unassigned'),
+        };
+    });
 
     return (
         <>
@@ -242,7 +262,12 @@ export default function TopUpReportsIndex({
                                             <SelectItem value="all">{t('top_up_report.all_offices')}</SelectItem>
                                             {offices.map((office) => (
                                                 <SelectItem key={office.value} value={office.value}>
-                                                    {office.code} : {office.label}
+                                                    {office.code} :{' '}
+                                                    {locale === 'my'
+                                                        ? office.name_mm
+                                                        : locale === 'zh'
+                                                          ? office.name_zh
+                                                          : office.name_en}
                                                 </SelectItem>
                                             ))}
                                         </SelectContent>
@@ -360,6 +385,7 @@ export default function TopUpReportsIndex({
                         icon={<PieChartIcon className="size-3.5" strokeWidth={1.85} />}
                         total={summary.total_cards}
                         totalLabel={t('top_up_report.total_cards')}
+                        legendColumns={2}
                     />
                 </div>
             </PageContent>

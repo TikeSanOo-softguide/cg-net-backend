@@ -11,7 +11,11 @@ import { FormField } from '@/components/ui/form-field';
 import { SearchInput } from '@/components/SearchInput';
 import { SearchableSelect } from '@/components/SearchableSelect';
 import { useTranslation } from '@/hooks/useTranslation';
-import { CardHistoryFilters, formatTopUpAmount, formatTopUpDateTime } from '@/lib/top-up-cards';
+import {
+    CardHistoryFilters,
+    formatTopUpAmount,
+    formatTopUpDateTime,
+} from '@/lib/top-up-cards';
 import { formatDate } from '@/lib/utils';
 import { TopUpCardPinCell } from '@/components/top-up-cards/TopUpCardPinCell';
 
@@ -221,11 +225,11 @@ export function TopUpCardBatchCardsTable({
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="all">{t('top_up_cards.office.all_status')}</SelectItem>
-                                <SelectItem value="pending">{t('status.pending')}</SelectItem>
-                                <SelectItem value="active">{t('status.active')}</SelectItem>
-                                <SelectItem value="used">{t('status.used')}</SelectItem>
-                                <SelectItem value="blocked">{t('status.blocked')}</SelectItem>
-                                <SelectItem value="expired">{t('status.expired')}</SelectItem>
+                                <SelectItem value="pending">{t('top_up_cards.statuses.pending')}</SelectItem>
+                                <SelectItem value="active">{t('top_up_cards.statuses.active')}</SelectItem>
+                                <SelectItem value="used">{t('top_up_cards.statuses.used')}</SelectItem>
+                                <SelectItem value="blocked">{t('top_up_cards.statuses.blocked')}</SelectItem>
+                                <SelectItem value="expired">{t('top_up_cards.statuses.expired')}</SelectItem>
                             </SelectContent>
                         </Select>
                     </FormField>
@@ -289,7 +293,9 @@ export function TopUpCardBatchCardsTable({
                     header: t('common.status'),
                     mobile: 'badge',
                     sortable: true,
-                    cell: (row) => <StatusBadge status={row.status} />,
+                    cell: (row) => (
+                        <StatusBadge status={row.status} translationPrefix="top_up_cards.statuses" />
+                    ),
                 },
                 {
                     id: 'generate_date',
