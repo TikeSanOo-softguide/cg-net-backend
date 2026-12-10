@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useForm } from '@inertiajs/react';
 import {
     CalendarIcon,
@@ -23,6 +23,9 @@ import { CopyValueButton } from '@/components/CopyValueButton';
 import { REQUEST_STATUS, type RequestStatus } from '@/lib/CommonNameConst';
 import { formatPhoneInternational } from '@/lib/phone';
 import { cn, formatDate } from '@/lib/utils';
+
+const reverseGeocodeCache = new Map<string, string>();
+let nextReverseGeocodeRequestAt = 0;
 
 export type BroadbandApplicationDetail = {
     id: number;
@@ -58,6 +61,73 @@ export type BroadbandApplicationDetail = {
         username: string;
     } | null;
 };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null;
+}
+
+function reverseGeocodeName(data: unknown): string | null {
+    if (!isRecord(data)) {
+        return null;
+    }
+
+    if (typeof data.name === 'string' && data.name.trim()) {
+        return data.name.trim();
+    }
+
+    const address = isRecord(data.address) ? data.address : {};
+    const addressName = [
+        'amenity',
+        'tourism',
+        'shop',
+        'leisure',
+        'building',
+        'neighbourhood',
+        'suburb',
+        'village',
+        'town',
+        'city',
+        'county',
+        'state',
+    ]
+        .map((key) => address[key])
+        .find((value): value is string => typeof value === 'string' && value.trim() !== '');
+
+    if (addressName) {
+        return addressName.trim();
+    }
+
+    return typeof data.display_name === 'string' && data.display_name.trim() ? data.display_name.trim() : null;
+}
+
+async function waitForReverseGeocodeSlot(signal: AbortSignal): Promise<void> {
+    const delay = Math.max(0, nextReverseGeocodeRequestAt - Date.now());
+
+    if (delay > 0) {
+        await new Promise<void>((resolve, reject) => {
+            const timeout = window.setTimeout(() => {
+                signal.removeEventListener('abort', abort);
+                resolve();
+            }, delay);
+            const abort = () => {
+                window.clearTimeout(timeout);
+                reject(new DOMException('Aborted', 'AbortError'));
+            };
+
+            signal.addEventListener('abort', abort, { once: true });
+
+            if (signal.aborted) {
+                abort();
+            }
+        });
+    }
+
+    if (signal.aborted) {
+        throw new DOMException('Aborted', 'AbortError');
+    }
+
+    nextReverseGeocodeRequestAt = Date.now() + 1000;
+}
 
 function Section({
     icon: Icon,
@@ -121,16 +191,90 @@ export function BroadbandApplicationDetailDialog({
     statuses: string[];
     canUpdate: boolean;
 }) {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const nextStatus =
         request?.status === REQUEST_STATUS.UNDER_REVIEW ? REQUEST_STATUS.APPROVED : REQUEST_STATUS.UNDER_REVIEW;
     const { setData, patch, transform } = useForm<{ status: RequestStatus }>({ status: nextStatus });
+    const latitude = request?.latitude?.trim() ? Number(request.latitude) : null;
+    const longitude = request?.longitude?.trim() ? Number(request.longitude) : null;
+    const hasCoordinates =
+        latitude !== null &&
+        longitude !== null &&
+        Number.isFinite(latitude) &&
+        Number.isFinite(longitude) &&
+        latitude >= -90 &&
+        latitude <= 90 &&
+        longitude >= -180 &&
+        longitude <= 180;
+    const coordinateKey = hasCoordinates ? `${latitude},${longitude}` : '';
+    const [locationLookup, setLocationLookup] = useState<{
+        coordinateKey: string;
+        status: 'loading' | 'success' | 'error';
+        name?: string;
+    } | null>(null);
 
     useEffect(() => {
         if (request) {
             setData('status', nextStatus);
         }
     }, [request?.id, request?.status, statuses]);
+
+    useEffect(() => {
+        if (!open || !hasCoordinates || latitude === null || longitude === null) {
+            setLocationLookup(null);
+
+            return;
+        }
+
+        const cachedName = reverseGeocodeCache.get(coordinateKey);
+        if (cachedName) {
+            setLocationLookup({ coordinateKey, status: 'success', name: cachedName });
+
+            return;
+        }
+
+        const controller = new AbortController();
+        setLocationLookup({ coordinateKey, status: 'loading' });
+
+        void (async () => {
+            try {
+                await waitForReverseGeocodeSlot(controller.signal);
+                const url = new URL('https://nominatim.openstreetmap.org/reverse');
+                url.searchParams.set('format', 'jsonv2');
+                url.searchParams.set('lat', String(latitude));
+                url.searchParams.set('lon', String(longitude));
+                url.searchParams.set('zoom', '18');
+                url.searchParams.set('addressdetails', '1');
+                url.searchParams.set('accept-language', locale);
+
+                const response = await fetch(url, {
+                    headers: { Accept: 'application/json' },
+                    signal: controller.signal,
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Reverse geocoding failed with status ${response.status}`);
+                }
+
+                const name = reverseGeocodeName(await response.json());
+                if (!name) {
+                    throw new Error('No location name was returned');
+                }
+
+                reverseGeocodeCache.set(coordinateKey, name);
+                setLocationLookup({ coordinateKey, status: 'success', name });
+            } catch (error) {
+                if (controller.signal.aborted) {
+                    return;
+                }
+
+                console.error('Unable to look up the installation location.', error);
+                setLocationLookup({ coordinateKey, status: 'error' });
+            }
+        })();
+
+        return () => controller.abort();
+    }, [open, hasCoordinates, latitude, longitude, coordinateKey, locale]);
 
     if (!request) {
         return null;
@@ -246,7 +390,7 @@ export function BroadbandApplicationDetailDialog({
                             value={pointsLabel(detail?.installation_fee, t('billing_report.points'))}
                         />
                         <Field
-                            label={t('top_up_cards.quantity')}
+                            label={t('broadband_application.quantity')}
                             value={request.quantity == null ? '—' : String(request.quantity)}
                         />
                     </div>
@@ -269,6 +413,36 @@ export function BroadbandApplicationDetailDialog({
                                 mono
                             />
                         </div>
+                        {open && hasCoordinates && latitude !== null && longitude !== null ? (
+                            <>
+                                <div>
+                                    <p className="text-[11px] text-muted-foreground">
+                                        {t('broadband_application.nearest_location')}
+                                    </p>
+                                    <p className="mt-0.5 text-sm font-medium text-foreground" aria-live="polite">
+                                        {locationLookup?.coordinateKey === coordinateKey &&
+                                        locationLookup.status === 'success'
+                                            ? locationLookup.name
+                                            : locationLookup?.coordinateKey === coordinateKey &&
+                                                locationLookup.status === 'error'
+                                              ? t('broadband_application.location_lookup_error')
+                                              : t('broadband_application.location_lookup_loading')}
+                                    </p>
+                                </div>
+                                <iframe
+                                    title={t('broadband_application.location_map')}
+                                    className="h-56 w-full rounded-lg border border-border/60"
+                                    loading="lazy"
+                                    src={`https://www.openstreetmap.org/export/embed.html?bbox=${longitude - 0.005}%2C${latitude - 0.005}%2C${longitude + 0.005}%2C${latitude + 0.005}&layer=mapnik&marker=${latitude}%2C${longitude}`}
+                                />
+                                <a
+                                    className="text-xs text-muted-foreground underline"
+                                    href="https://www.openstreetmap.org/copyright"
+                                    target="_blank"
+                                    rel="noreferrer"
+                                ></a>
+                            </>
+                        ) : null}
                     </div>
                 </Section>
                 <Section icon={HouseIcon} title={t('requests.address')}>

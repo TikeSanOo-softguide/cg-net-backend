@@ -158,6 +158,43 @@ class ServiceRequestApiTest extends TestCase
         $this->assertSoftDeleted('installation_applications', ['id' => $application->id]);
     }
 
+    public function test_customer_can_create_broadband_application_while_another_is_under_review(): void
+    {
+        config([
+            'services.telegram.bot_token' => 'test-bot-token',
+            'services.telegram.chat_id' => 'test-chat-id',
+        ]);
+        Http::fake([
+            'https://api.telegram.org/*' => Http::response(['ok' => true], 200),
+        ]);
+
+        $user = User::factory()->create();
+        $token = $user->createToken('service-requests')->plainTextToken;
+        InstallationApplication::factory()->create([
+            'user_id' => $user->id,
+            'status' => 'under_review',
+        ]);
+
+        $this->withToken($token)
+            ->postJson('/api/installation-application/create', [
+                'contact_name' => 'Test Customer',
+                'service_type' => 'FTTH',
+                'package_detail' => [
+                    'product_id' => '249',
+                    'product_name' => '100M office',
+                    'product_price' => 2000,
+                    'installation_fee' => 500,
+                    'month_cycle' => 1,
+                ],
+                'address' => 'Customer address',
+                'contact_phone' => '95922345678',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.status', 'under_review');
+
+        $this->assertDatabaseCount('installation_applications', 2);
+    }
+
     public function test_broadband_application_stores_cg_router_as_the_service_type(): void
     {
         Storage::fake('public');

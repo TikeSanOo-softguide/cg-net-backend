@@ -13,9 +13,9 @@ class CreateBroadbandApplicationRequest extends CreateServiceRequest
         return InstallationApplication::class;
     }
 
-    protected function pendingRequestColumn(): string
+    protected function pendingRequestColumn(): ?string
     {
-        return 'user_id';
+        return null;
     }
 
     public function authorize(): bool
