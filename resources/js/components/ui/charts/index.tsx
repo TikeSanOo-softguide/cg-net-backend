@@ -498,6 +498,126 @@ export function DonutChart({
     );
 }
 
+type DistributionChartProps = {
+    data: PieSlice[];
+    title: string;
+    description?: string;
+    icon?: ReactNode;
+    total?: number;
+    totalLabel?: string;
+    className?: string;
+};
+
+export function DistributionChart({
+    data,
+    title,
+    description,
+    icon,
+    total,
+    totalLabel,
+    className,
+}: DistributionChartProps) {
+    const hasData = data.some((item) => item.value > 0);
+    const denominator = data.reduce((sum, item) => sum + item.value, 0);
+
+    return (
+        <Card
+            className={
+                className ?? 'h-full gap-0 overflow-hidden border-border/70 py-0 shadow-[0_8px_24px_rgb(23_50_54/0.06)]'
+            }
+        >
+            <ChartHeader
+                title={title}
+                description={description}
+                icon={icon}
+                action={
+                    typeof total === 'number' ? (
+                        <span className="inline-flex h-6 shrink-0 items-center rounded-[6px] bg-muted px-2 text-[11px] font-semibold tabular-nums text-foreground/80">
+                            {total.toLocaleString()} {totalLabel ?? 'Users'}
+                        </span>
+                    ) : null
+                }
+                className="flex flex-row items-start justify-between gap-3 space-y-0 px-4 pb-2 pt-3.5 sm:px-5"
+            />
+            <CardContent className="grid min-h-44 grid-cols-2 items-center gap-3 px-4 pb-4 pt-1 sm:px-5">
+                {hasData ? (
+                    <>
+                        <div className="relative h-40 min-w-0">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <PieChart accessibilityLayer={false} style={{ outline: 'none' }}>
+                                    <Pie
+                                        key={JSON.stringify(data)}
+                                        data={data}
+                                        dataKey="value"
+                                        nameKey="name"
+                                        cx="50%"
+                                        cy="50%"
+                                        innerRadius="58%"
+                                        outerRadius="82%"
+                                        startAngle={90}
+                                        endAngle={-270}
+                                        paddingAngle={1.5}
+                                        stroke="#fff"
+                                        strokeWidth={2}
+                                        isAnimationActive
+                                        animationDuration={500}
+                                    >
+                                        {data.map((slice, index) => (
+                                            <Cell
+                                                key={`${slice.name}-${index}`}
+                                                fill={slice.color}
+                                                stroke="#fff"
+                                                strokeWidth={2}
+                                                style={{ outline: 'none' }}
+                                            />
+                                        ))}
+                                    </Pie>
+                                </PieChart>
+                            </ResponsiveContainer>
+                            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                                <span className="text-[10px] text-muted-foreground">Total</span>
+                                <span className="font-heading text-lg font-semibold tabular-nums">
+                                    {total?.toLocaleString() ?? denominator.toLocaleString()}
+                                </span>
+                            </div>
+                        </div>
+                        <div className="flex min-w-0 flex-col gap-2.5">
+                            {data.map((item) => {
+                                const percentage = denominator > 0 ? (item.value / denominator) * 100 : 0;
+                                return (
+                                    <div key={item.name} className="min-w-0">
+                                        <div className="mb-1 flex items-center justify-between gap-2 text-[10px]">
+                                            <span className="flex min-w-0 items-center gap-1.5">
+                                                <span
+                                                    className="size-2 shrink-0 rounded-[2px]"
+                                                    style={{ background: item.color }}
+                                                />
+                                                <span className="truncate text-foreground/80">{item.name}</span>
+                                            </span>
+                                            <span className="shrink-0 tabular-nums text-muted-foreground">
+                                                ({item.value}){' '}
+                                                <b className="ml-1 text-foreground">{percentage.toFixed(1)}%</b>
+                                            </span>
+                                        </div>
+                                        <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                                            <div
+                                                className="h-full rounded-full transition-[width] duration-500"
+                                                style={{ width: `${percentage}%`, background: item.color }}
+                                            />
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </>
+                ) : (
+                    <p className="col-span-2 text-center text-[12px] text-muted-foreground">No data available</p>
+                )}
+            </CardContent>
+        </Card>
+    );
+}
+
 type BarValue = {
     label: string;
     value: number;

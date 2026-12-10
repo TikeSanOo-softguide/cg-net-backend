@@ -610,7 +610,15 @@
         "suspended_users": "ဆိုင်းငံ့ထားသော အသုံးပြုသူများ",
         "total_users": "မှတ်ပုံတင်ထားသော အသုံးပြုသူများ",
         "total_wallet_points": "ပိုက်ဆံအိတ် ပွိုင့်စုစုပေါင်း",
-        "user_status_breakdown": "အသုံးပြုသူ အခြေအနေ အချိုးအစား"
+        "user_status_breakdown": "အသုံးပြုသူ အခြေအနေ အချိုးအစား",
+        "service_type_distribution": "ဝန်ဆောင်မှုအမျိုးအစားအလိုက် သုံးစွဲသူများ ဖြန့်ဝေမှု",
+        "network_type_distribution": "ကွန်ရက်အမျိုးအစား (လိုင်း) အလိုက် သုံးစွဲသူများ ဖြန့်ဝေမှု",
+        "percentage_distribution": "ရာခိုင်နှုန်းအခြေပြု ဖြန့်ဝေမှု",
+        "service_ftth": "FTTH",
+        "service_cg": "CG",
+        "service_cg_router": "CG Router",
+        "unknown": "မချိတ်ရသေး",
+        "users": "ဦး"
     },
     "customers": {
         "account_already_bound": "ဤအကောင့်သည် ဤသုံးစွဲသူနှင့် ချိတ်ပြီးသား ဖြစ်သည်။",

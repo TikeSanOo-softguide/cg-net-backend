@@ -610,7 +610,15 @@
         "suspended_users": "已停用用户",
         "total_users": "APP用户",
         "total_wallet_points": "钱包积分总额",
-        "user_status_breakdown": "用户状态分布"
+        "user_status_breakdown": "用户状态分布",
+        "service_type_distribution": "按服务类型划分的客户分布",
+        "network_type_distribution": "按网络类型（线路）划分的客户分布",
+        "percentage_distribution": "基于百分比的分布",
+        "service_ftth": "FTTH",
+        "service_cg": "CG",
+        "service_cg_router": "CG Router",
+        "unknown": "未知",
+        "users": "用户"
     },
     "customers": {
         "account_already_bound": "该账户已绑定到此客户。",
