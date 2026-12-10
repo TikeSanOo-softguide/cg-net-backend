@@ -610,7 +610,15 @@
         "suspended_users": "Suspended users",
         "total_users": "Registered users",
         "total_wallet_points": "Total wallet points",
-        "user_status_breakdown": "User status breakdown"
+        "user_status_breakdown": "User status breakdown",
+        "service_type_distribution": "Customer distribution by Service Type",
+        "network_type_distribution": "Customer distribution by Network Type (Line)",
+        "percentage_distribution": "Percentage-based distribution",
+        "service_ftth": "FTTH",
+        "service_cg": "CG",
+        "service_cg_router": "CG Router",
+        "unknown": "Unknown",
+        "users": "Users"
     },
     "customers": {
         "account_already_bound": "This account is already bound to this customer.",

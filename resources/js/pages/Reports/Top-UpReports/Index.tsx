@@ -11,7 +11,7 @@ import {
     TicketPlus,
     TrendingUpIcon,
 } from 'lucide-react';
-import { DonutChart, TrendChart } from '@/components/ui/charts';
+import { DistributionChart, TrendChart } from '@/components/ui/charts';
 import { PageContent } from '@/components/PageContent';
 import { PageHeader } from '@/components/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -374,7 +374,7 @@ export default function TopUpReportsIndex({
                         ]}
                     />
 
-                    <DonutChart
+                    <DistributionChart
                         data={pieData.map((office, index) => ({
                             name: office.name ?? t('top_up_report.unassigned'),
                             value: office.cards,
@@ -385,7 +385,6 @@ export default function TopUpReportsIndex({
                         icon={<PieChartIcon className="size-3.5" strokeWidth={1.85} />}
                         total={summary.total_cards}
                         totalLabel={t('top_up_report.total_cards')}
-                        legendColumns={2}
                     />
                 </div>
             </PageContent>
