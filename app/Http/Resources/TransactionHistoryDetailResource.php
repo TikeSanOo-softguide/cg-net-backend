@@ -71,6 +71,7 @@ class TransactionHistoryDetailResource extends JsonResource
             'product_speed' => $snapshot['product_speed'] ?? null,
             'month_cycle' => $snapshot['month_cycle'] ?? ($snapshot['term_cycle'] ?? ($snapshot['term_months'] ?? null)),
             'month_cycle_unit' => $snapshot['month_cycle_unit'] ?? ($snapshot['term_cycle_unit'] ?? null),
+            'total_data' => $snapshot['total_data'] ?? null,
         ];
     }
 

@@ -1148,6 +1148,7 @@ class BuyPackageService
                 'month_cycle' => $order->snapshot['term_cycle'] ?? ($order->snapshot['term_months'] ?? null),
                 'month_cycle_unit' =>
                     $order->snapshot['term_cycle_unit'] ?? ($order->snapshot['month_cycle_unit'] ?? '月'),
+                'total_data' => $order->snapshot['total_data'] ?? null,
             ],
             'transaction_no' => $transaction->transaction_no,
             'customer_package_id' => $customerPackage->id,

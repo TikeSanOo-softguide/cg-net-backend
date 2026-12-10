@@ -36,6 +36,7 @@ type BatchTableRow = {
     total_value: number;
     quantity: number;
     status: string;
+    imported_at: string | null;
     expires_at: string | null;
 };
 
@@ -74,17 +75,22 @@ type Props = {
     returnFilters: {
         batch: string;
         status: string;
+        import_from: string;
+        import_to: string;
     };
     importProgress: ImportProgress | null;
     filters: {
         batch: string;
         status: string;
+        import_from: string;
+        import_to: string;
     };
 };
 
 type PageProps = {
     flash?: {
         import_error?: {
+            title?: string;
             key: string;
             replace?: Record<string, string | number>;
         } | null;
@@ -93,6 +99,7 @@ type PageProps = {
 };
 
 type ImportError = {
+    title?: string;
     key: string;
     replace?: Record<string, string | number>;
 };
@@ -103,6 +110,8 @@ function visitCardImport(filters: Props['filters']) {
         {
             batch: filters.batch,
             status: filters.status,
+            import_from: filters.import_from || undefined,
+            import_to: filters.import_to || undefined,
         },
         {
             preserveState: true,
@@ -132,12 +141,16 @@ export default function CardImportPage({
     const [importSubmitting, setImportSubmitting] = useState(false);
     const [batchFilter, setBatchFilter] = useState(filters.batch);
     const [statusFilter, setStatusFilter] = useState(filters.status);
+    const [importFrom, setImportFrom] = useState(filters.import_from);
+    const [importTo, setImportTo] = useState(filters.import_to);
     const pollInFlight = useRef(false);
     const previousImportStatus = useRef(importProgress?.status);
     const importIsProcessing = importSubmitting || importProgress?.status === 'processing';
     const batchListUrl = `/top-up-cards/card-import?${new URLSearchParams({
         batch: returnFilters.batch || 'all',
         status: returnFilters.status || 'all',
+        import_from: returnFilters.import_from,
+        import_to: returnFilters.import_to,
     }).toString()}`;
     const cardStatItems = [
         {
@@ -184,7 +197,9 @@ export default function CardImportPage({
     useEffect(() => {
         setBatchFilter(filters.batch);
         setStatusFilter(filters.status);
-    }, [filters.batch, filters.status]);
+        setImportFrom(filters.import_from);
+        setImportTo(filters.import_to);
+    }, [filters.batch, filters.status, filters.import_from, filters.import_to]);
 
     useEffect(() => {
         if (flash?.import_error) {
@@ -242,10 +257,7 @@ export default function CardImportPage({
                     pollInFlight.current = false;
 
                     if (completedImport) {
-                        router.reload({
-                            only: ['batchPage', 'batches'],
-                            preserveUrl: true,
-                        });
+                        router.reload({ only: ['batchPage', 'batches'], preserveUrl: true });
                     }
                 },
             });
@@ -266,6 +278,19 @@ export default function CardImportPage({
         visitCardImport({
             batch: nextBatch,
             status: nextStatus,
+            import_from: importFrom,
+            import_to: importTo,
+        });
+    };
+
+    const refreshImportDates = (nextFrom: string, nextTo: string) => {
+        setImportFrom(nextFrom);
+        setImportTo(nextTo);
+        visitCardImport({
+            batch: batchFilter,
+            status: statusFilter,
+            import_from: nextFrom,
+            import_to: nextTo,
         });
     };
 
@@ -376,9 +401,12 @@ export default function CardImportPage({
                             batches={batches}
                             batchFilter={batchFilter}
                             statusFilter={statusFilter}
+                            importFrom={importFrom}
+                            importTo={importTo}
                             importProcessing={importIsProcessing}
                             onBatchChange={(value) => refreshCards(value === 'all' ? '' : value, statusFilter)}
                             onStatusChange={(value) => refreshCards(batchFilter, value === 'all' ? '' : value)}
+                            onImportDateChange={(from, to) => refreshImportDates(from, to)}
                             onCheckImport={checkImport}
                             onImport={importCards}
                         />
@@ -397,7 +425,7 @@ export default function CardImportPage({
                     <DialogHeader className="text-left">
                         <DialogTitle className="flex items-center gap-2 text-danger">
                             <CircleAlertIcon className="size-5" />
-                            {t('csv.import_errors.title')}
+                            {t(importError?.title ?? 'csv.import_errors.title')}
                         </DialogTitle>
                         <DialogDescription className="whitespace-pre-wrap text-left text-foreground">
                             {importErrorMessage}

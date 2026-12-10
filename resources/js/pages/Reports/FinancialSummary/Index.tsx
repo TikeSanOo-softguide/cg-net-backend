@@ -43,6 +43,7 @@ type Summary = {
     top_up_cards: {
         activated: CountedAmount;
         active: CountedAmount;
+        pending?: CountedAmount;
         redeemed: CountedAmount;
         blocked?: CountedAmount;
         expired?: CountedAmount;
@@ -440,6 +441,14 @@ export default function FinancialSummaryIndex({ snapshot, snapshotId, snapshots,
                             label={t('financial_summary_report.active_cards')}
                             value={snapshot?.top_up_cards.active.amount}
                             count={snapshot?.top_up_cards.active.count}
+                            countLabel={t('financial_summary_report.card_count')}
+                            icon={CreditCard}
+                            locale={locale}
+                        />
+                        <MetricCard
+                            label={t('financial_summary_report.pending_cards')}
+                            value={snapshot?.top_up_cards.pending?.amount}
+                            count={snapshot?.top_up_cards.pending?.count}
                             countLabel={t('financial_summary_report.card_count')}
                             icon={CreditCard}
                             locale={locale}

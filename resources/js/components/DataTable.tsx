@@ -71,6 +71,7 @@ type DataTableProps<T> = {
     clientPageSize?: number;
     href?: (row: T) => string | undefined;
     onView?: (row: T) => void;
+    viewLabel?: string;
     actions?: (row: T) => ReactNode;
     directActions?: boolean;
     numbered?: boolean;
@@ -117,6 +118,7 @@ export function DataTable<T>({
     clientPageSize = 10,
     href,
     onView,
+    viewLabel,
     actions,
     directActions = false,
     numbered = true,
@@ -264,7 +266,7 @@ export function DataTable<T>({
             <>
                 {canView ? (
                     <TableActionButton
-                        label={t('common.view')}
+                        label={viewLabel ?? t('common.view')}
                         icon={EyeIcon}
                         href={onView ? undefined : to}
                         onClick={

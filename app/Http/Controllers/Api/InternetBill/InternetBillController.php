@@ -99,7 +99,7 @@ class InternetBillController extends Controller
                 'month_cycle' => $monthCycle,
                 'month_cycle_unit' => $monthCycleUnit,
                 'end_time' => $this->accountText($account, ['endtime', 'endTime', 'end_time']),
-                'customer_name' => $this->accountText($account, ['name', 'customerName', 'customer_name']),
+                'customer_name' => $this->accountText($account, ['name']),
                 'phone' => $this->accountText($account, ['mobile', 'phone']),
                 'address' => $this->accountText($account, ['address']),
                 'outstanding_amount' => $price,

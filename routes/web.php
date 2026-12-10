@@ -448,6 +448,12 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
             Route::patch('/batches/{batch}/activate', [TopUpCardBatchController::class, 'activateBatch'])
                 ->middleware('can:top-up-cards.update')
                 ->name('batches.activate');
+            Route::patch('/batches/{batch}/reverse-activation', [TopUpCardBatchController::class, 'reverseBatchActivation'])
+                ->middleware('can:top-up-cards.update')
+                ->name('batches.reverse-activation');
+            Route::delete('/batches/{batch}', [TopUpCardBatchController::class, 'destroyBatch'])
+                ->middleware('can:top-up-cards.delete')
+                ->name('batches.destroy');
             Route::post('/offices/validate-import', [TopUpCardBatchController::class, 'validateImport'])
                 ->middleware('can:top-up-cards.create')
                 ->name('offices.validate-import');
