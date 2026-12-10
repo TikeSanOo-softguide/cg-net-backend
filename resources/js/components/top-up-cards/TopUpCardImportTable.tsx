@@ -116,10 +116,10 @@ export function TopUpCardImportTable({
 
                                 <SelectContent>
                                     <SelectItem value="all">{t('common.all')}</SelectItem>
-                                    <SelectItem value="pending">{t('status.pending')}</SelectItem>
-                                    <SelectItem value="active">{t('status.active')}</SelectItem>
-                                    <SelectItem value="expired">{t('status.expired')}</SelectItem>
-                                    <SelectItem value="blocked">{t('status.blocked')}</SelectItem>
+                                    <SelectItem value="pending">{t('top_up_cards.statuses.pending')}</SelectItem>
+                                    <SelectItem value="active">{t('top_up_cards.statuses.active')}</SelectItem>
+                                    <SelectItem value="expired">{t('top_up_cards.statuses.expired')}</SelectItem>
+                                    <SelectItem value="blocked">{t('top_up_cards.statuses.blocked')}</SelectItem>
                                 </SelectContent>
                             </Select>
                         </FormField>
@@ -202,7 +202,9 @@ export function TopUpCardImportTable({
                         id: 'status',
                         header: t('common.status'),
                         mobile: 'badge',
-                        cell: (row) => <StatusBadge status={row.status} />,
+                        cell: (row) => (
+                            <StatusBadge status={row.status} translationPrefix="top_up_cards.statuses" />
+                        ),
                     },
                     {
                         id: 'expires_at',

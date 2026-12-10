@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { useTranslation } from '@/hooks/useTranslation';
 import { appTimezone, formatTime as formatAppTime } from '@/lib/utils';
+import { useChatAlerts } from '@/hooks/useChatAlerts';
 
 import type { ChatFilters, ConversationSummary } from './types';
 import { ToolbarIconButton } from '@/components/data-table/toolbar';
@@ -27,6 +28,15 @@ const statusFilters = [
     { value: 'unread', key: 'unread' },
 ];
 
+type ChatMessageCreatedEvent = {
+    conversation_id: number;
+    message: {
+        sender_type: string;
+        message: string | null;
+        attachment_path: string | null;
+    };
+};
+
 export function ConversationList({
     conversations,
     totalConversationCount,
@@ -37,6 +47,9 @@ export function ConversationList({
 }: ConversationListProps) {
     const { t } = useTranslation();
     const [search, setSearch] = useState(filters.search ?? '');
+    const { notify, requestPermission } = useChatAlerts();
+    const guestLabel = t('support.chat_conversations.guest');
+    const attachmentLabel = t('support.chat_conversations.attachment');
     const visit = (params: Record<string, string | undefined>) => {
         router.get(
             '/support/conversations',
@@ -48,6 +61,53 @@ export function ConversationList({
     useEffect(() => {
         setSearch(filters.search ?? '');
     }, [filters.search]);
+
+    useEffect(() => {
+        const echo = window.Echo;
+        if (!echo) return;
+
+        const channels = conversations.map((conversation) => {
+            const channelName = `chat.conversation.${conversation.id}`;
+            const channel = echo.private(channelName);
+
+            channel.listen('.chat.message.created', (event: ChatMessageCreatedEvent) => {
+                if (event.message.sender_type === 'customer') {
+                    const conversation = conversations.find((item) => item.id === event.conversation_id);
+                    const customerName = conversation?.user?.name ?? guestLabel;
+                    const body = event.message.message ?? attachmentLabel;
+
+                    notify(customerName, body, `/support/conversations?conversation=${event.conversation_id}`);
+                }
+
+                router.reload({
+                    only: ['conversations', 'totalConversationCount'],
+                });
+            });
+
+            return channelName;
+        });
+
+        return () => {
+            channels.forEach((channelName) => {
+                echo.leave(channelName);
+            });
+        };
+    }, [attachmentLabel, conversations, guestLabel, notify, selectedId]);
+
+    const selectConversation = (conversationId: number) => {
+        void requestPermission().catch((error: unknown) => {
+            console.warn('Unable to request chat notification permission.', error);
+        });
+        router.get(
+            '/support/conversations',
+            {
+                conversation: conversationId,
+                search: filters.search,
+                status: filters.status,
+            },
+            { preserveState: true, preserveScroll: true },
+        );
+    };
 
     return (
         <aside className="flex min-h-0 min-w-0 flex-col overflow-hidden border-b border-border bg-background lg:border-b-0 lg:border-r">
@@ -118,17 +178,7 @@ export function ConversationList({
                         <button
                             key={conversation.id}
                             type="button"
-                            onClick={() =>
-                                router.get(
-                                    '/support/conversations',
-                                    {
-                                        conversation: conversation.id,
-                                        search: filters.search,
-                                        status: filters.status,
-                                    },
-                                    { preserveState: true, preserveScroll: true },
-                                )
-                            }
+                            onClick={() => selectConversation(conversation.id)}
                             className="flex w-16 shrink-0 flex-col items-center gap-1.5"
                         >
                             <span className="relative">
@@ -189,17 +239,7 @@ export function ConversationList({
                     <button
                         key={conversation.id}
                         type="button"
-                        onClick={() =>
-                            router.get(
-                                '/support/conversations',
-                                {
-                                    conversation: conversation.id,
-                                    search: filters.search,
-                                    status: filters.status,
-                                },
-                                { preserveState: true, preserveScroll: true },
-                            )
-                        }
+                        onClick={() => selectConversation(conversation.id)}
                         className={cn(
                             'flex w-full gap-3 border-b border-border px-4 py-3 text-left transition-colors hover:bg-muted/50',
                             selectedId === conversation.id && 'bg-primary/5 shadow-[inset_2px_0_0_hsl(var(--primary))]',

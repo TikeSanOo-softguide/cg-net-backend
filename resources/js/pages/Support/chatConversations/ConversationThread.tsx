@@ -1,7 +1,17 @@
-import { useForm, usePage } from '@inertiajs/react';
-import { ArrowDownIcon, ChevronDownIcon, LockKeyholeIcon, SendIcon, UserCheckIcon, XIcon } from 'lucide-react';
+import { router, useForm, usePage } from '@inertiajs/react';
+import {
+    AlertCircleIcon,
+    ArrowDownIcon,
+    CheckIcon,
+    ChevronDownIcon,
+    ClockIcon,
+    LockKeyholeIcon,
+    SendIcon,
+    UserCheckIcon,
+    XIcon,
+} from 'lucide-react';
 import type { FormEvent, KeyboardEvent } from 'react';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -19,7 +29,7 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { cn } from '@/lib/utils';
 import type { PageProps } from '@/types';
 
-import { Avatar, formatDateTime } from './ConversationList';
+import { Avatar } from './ConversationList';
 import type { Conversation, QuickReply } from './types';
 
 type ReplyLanguage = 'en' | 'my' | 'zh';
@@ -31,6 +41,71 @@ type ConversationThreadProps = {
     canReply: boolean;
     canManage: boolean;
     quickReplies: QuickReply[];
+};
+
+type PendingMessage = {
+    id: string;
+    conversationId: number;
+    lastMessageIdBeforeSend: number;
+    text: string;
+    status: 'sending' | 'failed';
+    created_at: string;
+};
+
+const dateKey = (iso: string) => {
+    const d = new Date(iso);
+    return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+};
+
+function Divider({ label, tone = 'muted' }: { label: string; tone?: 'muted' | 'primary' }) {
+    return (
+        <div className="flex items-center gap-3 py-1" role="separator">
+            <span className="h-px flex-1 bg-border" />
+            <span
+                className={cn('text-[10px] font-medium', tone === 'primary' ? 'text-primary' : 'text-muted-foreground')}
+            >
+                {label}
+            </span>
+            <span className="h-px flex-1 bg-border" />
+        </div>
+    );
+}
+
+function formatDayLabel(iso: string, locale: string, t: (key: string) => string): string {
+    const d = new Date(iso);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const date = `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())}`;
+    const weekday = d.toLocaleDateString(locale === 'my' ? 'en-US' : locale, { weekday: 'short' });
+
+    const now = new Date();
+    const yesterday = new Date();
+    yesterday.setDate(now.getDate() - 1);
+
+    if (dateKey(iso) === dateKey(now.toISOString())) return `Today, ${date} (${weekday})`;
+    if (dateKey(iso) === dateKey(yesterday.toISOString())) return `Yesterday, ${date} (${weekday})`;
+    return `${date} (${weekday})`;
+}
+
+function MessageStatusIcon({ status, onRetry }: { status: 'sending' | 'sent' | 'failed'; onRetry?: () => void }) {
+    if (status === 'sending') {
+        return <ClockIcon className="size-3 shrink-0 text-muted-foreground" aria-label="Sending" />;
+    }
+    if (status === 'failed') {
+        return (
+            <button type="button" onClick={onRetry} aria-label="Retry" className="shrink-0 text-danger">
+                <AlertCircleIcon className="size-3.5" />
+            </button>
+        );
+    }
+    return <CheckIcon className="size-3.5 shrink-0 text-primary" aria-label="Sent" />;
+}
+
+const formatDateTime = (date: string) => {
+    return new Date(date).toLocaleTimeString('en-US', {
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true,
+    });
 };
 
 function localizedReply(reply: QuickReply, language: ReplyLanguage): string {
@@ -85,13 +160,44 @@ export function ConversationThread({
               : 'en';
     const lastMessageId = conversation?.messages.at(-1)?.id;
     const messageCount = conversation?.messages.length ?? 0;
+    const [pendingMessages, setPendingMessages] = useState<PendingMessage[]>([]);
+    const conversationPending = pendingMessages.filter((m) => m.conversationId === conversation?.id);
+    const [lastReadId, setLastReadId] = useState<number | null>(null);
+
+    useLayoutEffect(() => {
+        if (!conversation) return;
+
+        const agentMessages = conversation.messages.filter((message) => message.sender_type === 'agent');
+        if (agentMessages.length === 0) return;
+
+        setPendingMessages((current) => {
+            const matchedMessageIds = new Set<number>();
+            const next = current.filter((pending) => {
+                if (pending.conversationId !== conversation.id) return true;
+
+                const matchingMessage = agentMessages.find(
+                    (message) =>
+                        message.id > pending.lastMessageIdBeforeSend &&
+                        !matchedMessageIds.has(message.id) &&
+                        message.message === pending.text,
+                );
+                if (!matchingMessage) return true;
+
+                matchedMessageIds.add(matchingMessage.id);
+                return false;
+            });
+
+            return next.length === current.length ? current : next;
+        });
+    }, [conversation?.id, conversation?.messages]);
 
     useEffect(() => {
         if (!insertedMessage) return;
 
         form.setData('message', insertedMessage);
         onInsertedMessageConsumed();
-    }, [insertedMessage, onInsertedMessageConsumed]);
+        setLastReadId(conversation?.messages.at(-1)?.id ?? null);
+    }, [insertedMessage, onInsertedMessageConsumed, conversation?.id]);
 
     useLayoutEffect(() => {
         const textarea = composerInputRef.current;
@@ -100,6 +206,13 @@ export function ConversationThread({
         textarea.style.height = 'auto';
         textarea.style.height = `${Math.min(textarea.scrollHeight, 120)}px`;
     }, [form.data.message]);
+
+    useLayoutEffect(() => {
+        const container = messagesContainerRef.current;
+        if (container && conversationPending.length > 0) {
+            container.scrollTop = container.scrollHeight;
+        }
+    }, [conversationPending.length]);
 
     useLayoutEffect(() => {
         const conversationId = conversation?.id ?? null;
@@ -169,19 +282,45 @@ export function ConversationThread({
         }
     };
 
-    const sendMessage = () => {
-        if (!canReply || quickReplyPanelOpen || !form.data.message.trim()) return;
-
-        pendingAgentSendRef.current = true;
-        setSendFailed(false);
-        form.post(`/support/conversations/${conversation.id}/messages`, {
-            preserveScroll: true,
-            onSuccess: () => form.reset(),
-            onError: () => {
-                pendingAgentSendRef.current = false;
-                setSendFailed(true);
+    const postMessage = (localId: string, conversationId: number, text: string) => {
+        router.post(
+            `/support/conversations/${conversationId}/messages`,
+            { message: text },
+            {
+                preserveScroll: true,
+                onSuccess: () => setPendingMessages((list) => list.filter((m) => m.id !== localId)),
+                onError: () =>
+                    setPendingMessages((list) => list.map((m) => (m.id === localId ? { ...m, status: 'failed' } : m))),
             },
-        });
+        );
+    };
+
+    const sendMessage = () => {
+        const text = form.data.message.trim();
+        if (!canReply || quickReplyPanelOpen || !text) return;
+
+        const localId = `local-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        setPendingMessages((list) => [
+            ...list,
+            {
+                id: localId,
+                conversationId: conversation.id,
+                lastMessageIdBeforeSend: conversation.messages.reduce(
+                    (latestId, message) => Math.max(latestId, message.id),
+                    0,
+                ),
+                text,
+                status: 'sending',
+                created_at: new Date().toISOString(),
+            },
+        ]);
+        form.reset();
+        postMessage(localId, conversation.id, text);
+    };
+
+    const retryMessage = (pending: PendingMessage) => {
+        setPendingMessages((list) => list.map((m) => (m.id === pending.id ? { ...m, status: 'sending' } : m)));
+        postMessage(pending.id, pending.conversationId, pending.text);
     };
 
     const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -328,61 +467,90 @@ export function ConversationThread({
                             </p>
                         </div>
                     ) : (
-                        conversation.messages.map((message) => {
+                        conversation.messages.map((message, index) => {
                             const isAgent = message.sender_type === 'agent';
+                            const previous = conversation.messages[index - 1];
+                            const showDay = !previous || dateKey(previous.created_at) !== dateKey(message.created_at);
+                            const showLastRead = lastReadId !== null && previous?.id === lastReadId && !isAgent;
                             return (
-                                <div
-                                    key={message.id}
-                                    className={cn(
-                                        'flex min-w-0 items-end gap-2',
-                                        isAgent ? 'justify-end' : 'justify-start',
-                                    )}
-                                >
-                                    {!isAgent ? (
-                                        <Avatar
-                                            name={conversation.user?.name ?? t('support.chat_conversations.guest')}
-                                            small
-                                        />
-                                    ) : null}
+                                <Fragment key={message.id}>
+                                    {showDay ? <Divider label={formatDayLabel(message.created_at, locale, t)} /> : null}
+                                    {showLastRead ? <Divider label="Last read" tone="primary" /> : null}
                                     <div
                                         className={cn(
-                                            'flex min-w-0 max-w-[82%] flex-col sm:max-w-[70%]',
-                                            isAgent ? 'items-end' : 'items-start',
+                                            'flex min-w-0 items-end gap-2',
+                                            isAgent ? 'justify-end' : 'justify-start',
                                         )}
                                     >
+                                        {!isAgent ? (
+                                            <Avatar
+                                                name={conversation.user?.name ?? t('support.chat_conversations.guest')}
+                                                small
+                                            />
+                                        ) : null}
                                         <div
                                             className={cn(
-                                                'max-w-full rounded-xl px-3.5 py-2.5 text-xs leading-relaxed',
-                                                'whitespace-pre-wrap break-words',
-                                                isAgent
-                                                    ? 'rounded-br-sm bg-primary text-primary-foreground'
-                                                    : 'rounded-bl-sm bg-muted text-foreground',
+                                                'flex min-w-0 max-w-[82%] flex-col sm:max-w-[70%]',
+                                                isAgent ? 'items-end' : 'items-start',
                                             )}
                                         >
-                                            {message.attachment_url ? (
-                                                <img
-                                                    src={message.attachment_url}
-                                                    alt={t('support.chat_conversations.attachment')}
-                                                    className={cn(
-                                                        'max-h-80 max-w-full rounded-md object-contain',
-                                                        message.message && 'mb-2',
-                                                    )}
-                                                />
-                                            ) : null}
-                                            {message.message ||
-                                                (!message.attachment_url && t('support.chat_conversations.attachment'))}
+                                            <div
+                                                className={cn(
+                                                    'max-w-full rounded-xl px-3.5 py-2.5 text-xs leading-relaxed',
+                                                    'whitespace-pre-wrap break-words',
+                                                    isAgent
+                                                        ? 'rounded-br-sm bg-primary text-primary-foreground'
+                                                        : 'rounded-bl-sm bg-muted text-foreground',
+                                                )}
+                                            >
+                                                {message.attachment_url ? (
+                                                    <img
+                                                        src={message.attachment_url}
+                                                        alt={t('support.chat_conversations.attachment')}
+                                                        className={cn(
+                                                            'max-h-80 max-w-full rounded-md object-contain',
+                                                            message.message && 'mb-2',
+                                                        )}
+                                                    />
+                                                ) : null}
+                                                {message.message ||
+                                                    (!message.attachment_url &&
+                                                        t('support.chat_conversations.attachment'))}
+                                            </div>
+                                            <div className="mt-1 flex w-fit flex-nowrap items-center justify-end gap-1 whitespace-nowrap">
+                                                <time
+                                                    dateTime={message.created_at}
+                                                    className="text-[10px] leading-none whitespace-nowrap text-muted-foreground"
+                                                >
+                                                    {formatDateTime(message.created_at)}
+                                                </time>
+                                                {isAgent ? <MessageStatusIcon status="sent" /> : null}
+                                            </div>
                                         </div>
-                                        <time
-                                            dateTime={message.created_at}
-                                            className="mt-1 text-[10px] text-muted-foreground"
-                                        >
-                                            {formatDateTime(message.created_at)}
-                                        </time>
                                     </div>
-                                </div>
+                                </Fragment>
                             );
                         })
                     )}
+                    {conversationPending.map((pending) => (
+                        <div key={pending.id} className="flex min-w-0 items-end justify-end gap-2">
+                            <div className="flex min-w-0 max-w-[82%] flex-col items-end sm:max-w-[70%]">
+                                <div className="max-w-full rounded-xl rounded-br-sm bg-primary px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap text-primary-foreground [overflow-wrap:anywhere]">
+                                    {pending.text}
+                                </div>
+
+                                <div className="mt-1 flex w-fit flex-nowrap items-center justify-end gap-1 whitespace-nowrap">
+                                    <time
+                                        dateTime={pending.created_at}
+                                        className="text-[10px] leading-none whitespace-nowrap text-muted-foreground"
+                                    >
+                                        {formatDateTime(pending.created_at)}
+                                    </time>
+                                    <MessageStatusIcon status={pending.status} onRetry={() => retryMessage(pending)} />
+                                </div>
+                            </div>
+                        </div>
+                    ))}
                 </div>
                 {showScrollToBottom ? (
                     <Button
@@ -500,11 +668,7 @@ export function ConversationThread({
                             placeholder={t('support.chat_conversations.type_message')}
                             className="max-h-[120px] min-h-8 flex-1 resize-none border-0 bg-transparent px-1 py-1.5 shadow-none focus-visible:ring-0"
                         />
-                        <Button
-                            type="submit"
-                            size="sm"
-                            disabled={form.processing || quickReplyPanelOpen || !form.data.message.trim()}
-                        >
+                        <Button type="submit" size="sm" disabled={quickReplyPanelOpen || !form.data.message.trim()}>
                             <SendIcon />{' '}
                             {form.processing
                                 ? t('support.chat_conversations.sending')
