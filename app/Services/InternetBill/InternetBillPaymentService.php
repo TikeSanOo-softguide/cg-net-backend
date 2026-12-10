@@ -360,6 +360,7 @@ class InternetBillPaymentService
 
         if ($status['outcome'] === 'success') {
             $this->markPaymentSuccessful($transaction, $accountNumber, $status);
+            $this->refreshCompletedAccountSnapshot($transaction, $accountNumber);
 
             return;
         }
@@ -652,6 +653,8 @@ class InternetBillPaymentService
             );
         }
 
+        $this->refreshCompletedAccountSnapshot($completedTransaction, $accountNumber);
+
         return $this->coded(200, MessageCode::FtthPaid, [
             'data' => $this->paymentResponseData(
                 $completedTransaction,
@@ -832,6 +835,8 @@ class InternetBillPaymentService
             'account' => $accountNumber ?? $billPayment?->broadband_account_number,
             'service_type' => $billPayment?->service_type,
             'amount' => $transaction->amount,
+            'customer_name' => $snapshot['customer_name'] ?? null,
+            'end_time' => $snapshot['end_time'] ?? null,
             'package' => [
                 'product_id' => $billPayment?->product_id ?? ($snapshot['product_id'] ?? null),
                 'product_name' => $snapshot['product_name'] ?? null,
@@ -1250,7 +1255,143 @@ class InternetBillPaymentService
             'month_cycle_unit' => $product['monthCycleUnit'] ?? null,
             'product_line' => $product['productLine'] ?? null,
             'product_speed' => $product['productSpeed'] ?? null,
+            ...$this->accountSnapshotExtras($accountInfo),
         ];
+    }
+
+    /**
+     * After a confirmed recharge, re-read AccountInfo for the new due date.
+     * Payment success is never rolled back if this lookup fails.
+     */
+    protected function refreshCompletedAccountSnapshot(
+        LedgerTransaction $transaction,
+        string $accountNumber,
+    ): void {
+        $payment = $transaction->billPayment ?? $transaction->billPayment()->first();
+        $serviceType = is_string($payment?->service_type) ? $payment->service_type : '';
+
+        if ($payment === null || $serviceType === '' || $accountNumber === '') {
+            return;
+        }
+
+        $snapshot = is_array($payment->snapshot) ? $payment->snapshot : [];
+        $previousEndTime = $this->nullableText($snapshot['end_time_before'] ?? null);
+
+        try {
+            $account = $this->accountInfo->find($serviceType, $accountNumber);
+        } catch (Throwable $exception) {
+            Log::warning('AccountInfo lookup after bill payment success failed.', [
+                'ledger_transaction_id' => $transaction->id,
+                'account_number' => $accountNumber,
+                'service_type' => $serviceType,
+                'exception' => $exception->getMessage(),
+            ]);
+            $this->persistKnownDueDate($payment, $transaction, $snapshot, $previousEndTime);
+
+            return;
+        }
+
+        if (!is_array($account)) {
+            $this->persistKnownDueDate($payment, $transaction, $snapshot, $previousEndTime);
+
+            return;
+        }
+
+        $name = $this->accountCustomerName($account);
+        if ($name !== null) {
+            $snapshot['customer_name'] = $name;
+        }
+
+        $updatedEndTime = $this->accountEndTime($account);
+        $endTime = $updatedEndTime ?? $previousEndTime;
+        if ($endTime !== null) {
+            $snapshot['end_time'] = $endTime;
+        }
+
+        $payment->update(['snapshot' => $snapshot]);
+        $transaction->setRelation('billPayment', $payment->fresh());
+    }
+
+    /**
+     * @param  array<string, mixed>  $snapshot
+     */
+    protected function persistKnownDueDate(
+        BillPayment $payment,
+        LedgerTransaction $transaction,
+        array $snapshot,
+        ?string $endTime,
+    ): void {
+        if ($endTime === null || trim((string) ($snapshot['end_time'] ?? '')) !== '') {
+            return;
+        }
+
+        $snapshot['end_time'] = $endTime;
+        $payment->update(['snapshot' => $snapshot]);
+        $transaction->setRelation('billPayment', $payment->fresh());
+    }
+
+    /**
+     * @param  array<string, mixed>  $account
+     * @return array<string, mixed>
+     */
+    protected function accountSnapshotExtras(array $account): array
+    {
+        $extras = [];
+        $name = $this->accountCustomerName($account);
+        if ($name !== null) {
+            $extras['customer_name'] = $name;
+        }
+
+        $endTime = $this->accountEndTime($account);
+        if ($endTime !== null) {
+            $extras['end_time_before'] = $endTime;
+        }
+
+        return $extras;
+    }
+
+    /**
+     * @param  array<string, mixed>  $account
+     */
+    protected function accountCustomerName(array $account): ?string
+    {
+        return $this->firstAccountText($account, ['name', 'customer_name', 'account_name']);
+    }
+
+    /**
+     * @param  array<string, mixed>  $account
+     */
+    protected function accountEndTime(array $account): ?string
+    {
+        return $this->firstAccountText($account, ['endtime', 'endTime', 'end_time']);
+    }
+
+    /**
+     * @param  array<string, mixed>  $account
+     * @param  list<string>  $keys
+     */
+    protected function firstAccountText(array $account, array $keys): ?string
+    {
+        foreach ($keys as $key) {
+            $text = $this->nullableText($account[$key] ?? null);
+            if ($text !== null) {
+                return $text;
+            }
+        }
+
+        return null;
+    }
+
+    protected function nullableText(mixed $value): ?string
+    {
+        if (is_string($value) && trim($value) !== '') {
+            return trim($value);
+        }
+        if (is_int($value) || is_float($value)) {
+            return (string) $value;
+        }
+
+        return null;
     }
 
     /**

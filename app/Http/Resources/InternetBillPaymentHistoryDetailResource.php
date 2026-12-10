@@ -22,6 +22,9 @@ class InternetBillPaymentHistoryDetailResource extends JsonResource
             'type' => $this->type->value,
             'order_no' => $payment->order_no,
             'account' => $payment->broadband_account_number,
+            'account_name' => $snapshot['customer_name'] ?? null,
+            'customer_name' => $snapshot['customer_name'] ?? null,
+            'end_time' => $snapshot['end_time'] ?? null,
             'service_type' => $payment->service_type,
             'amount' => $this->amount,
             'package' => [

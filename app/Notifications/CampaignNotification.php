@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Enums\NotificationActionType;
 use App\Models\User;
+use App\Support\FcmPush;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
@@ -64,7 +65,7 @@ class CampaignNotification extends Notification implements ShouldQueue
                     ],
                 ],
             ])
-            ->android(['priority' => 'high'])
-            ->ios(['payload' => ['aps' => ['sound' => 'default', 'badge' => $unreadCount]]]);
+            ->android(FcmPush::android())
+            ->ios(FcmPush::ios($unreadCount));
     }
 }

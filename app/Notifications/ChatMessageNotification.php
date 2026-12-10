@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Enums\ChatConversationChannel;
 use App\Models\User;
+use App\Support\FcmPush;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
@@ -63,7 +64,7 @@ class ChatMessageNotification extends Notification implements ShouldQueue
                     ],
                 ],
             ])
-            ->android(['priority' => 'high'])
-            ->ios(['payload' => ['aps' => ['sound' => 'default']]]);
+            ->android(FcmPush::android())
+            ->ios(FcmPush::ios());
     }
 }

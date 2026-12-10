@@ -6,6 +6,7 @@ use App\Enums\NotificationCategory;
 use App\Enums\NotificationTemplateType;
 use App\Models\NotificationTemplate;
 use App\Models\User;
+use App\Support\FcmPush;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
@@ -56,7 +57,7 @@ class InstallationApplicationStatusNotification extends Notification implements 
             notification: new FcmNotification(title: $content['title'], body: $content['description']),
         ))
             ->data($data)
-            ->android(['priority' => 'high'])
-            ->ios(['payload' => ['aps' => ['sound' => 'default', 'badge' => $unreadCount]]]);
+            ->android(FcmPush::android())
+            ->ios(FcmPush::ios($unreadCount));
     }
 }

@@ -5,6 +5,7 @@ namespace App\Notifications;
 use App\Enums\NotificationActionType;
 use App\Enums\NotificationCategory;
 use App\Models\User;
+use App\Support\FcmPush;
 use Illuminate\Notifications\Notification;
 use NotificationChannels\Fcm\FcmChannel;
 use NotificationChannels\Fcm\FcmMessage;
@@ -63,7 +64,7 @@ class InternetBillDueNotification extends Notification
                     ],
                 ],
             ])
-            ->android(['priority' => 'high'])
-            ->ios(['payload' => ['aps' => ['sound' => 'default', 'badge' => $unreadCount]]]);
+            ->android(FcmPush::android())
+            ->ios(FcmPush::ios($unreadCount));
     }
 }

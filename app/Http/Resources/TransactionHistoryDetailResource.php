@@ -35,6 +35,9 @@ class TransactionHistoryDetailResource extends JsonResource
             'title_code' => $messageCode,
             'description_code' => $messageCode,
             'account' => $bill?->broadband_account_number,
+            'account_name' => $this->billAccountName($bill),
+            'customer_name' => $this->billAccountName($bill),
+            'end_time' => $this->billEndTime($bill),
             'service_type' => $bill?->service_type,
             'order_no' => $bill?->order_no ?? $order?->order_no,
             'remark' => $bill?->remark,
@@ -73,6 +76,22 @@ class TransactionHistoryDetailResource extends JsonResource
             'month_cycle_unit' => $snapshot['month_cycle_unit'] ?? ($snapshot['term_cycle_unit'] ?? null),
             'total_data' => $snapshot['total_data'] ?? null,
         ];
+    }
+
+    private function billAccountName(?BillPayment $bill): ?string
+    {
+        $snapshot = is_array($bill?->snapshot) ? $bill->snapshot : [];
+        $name = $snapshot['customer_name'] ?? null;
+
+        return is_string($name) && trim($name) !== '' ? trim($name) : null;
+    }
+
+    private function billEndTime(?BillPayment $bill): ?string
+    {
+        $snapshot = is_array($bill?->snapshot) ? $bill->snapshot : [];
+        $endTime = $snapshot['end_time'] ?? null;
+
+        return is_string($endTime) && trim($endTime) !== '' ? trim($endTime) : null;
     }
 
     private function maskedSerial(?string $serial): ?string
