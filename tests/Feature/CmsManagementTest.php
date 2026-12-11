@@ -17,6 +17,7 @@ use App\Models\News;
 use App\Models\Promotion;
 use App\Models\PushSchedule;
 use App\Models\Service;
+use App\Models\SocialLink;
 use App\Models\User;
 use App\Notifications\AdminPushNotification;
 use App\Notifications\CampaignNotification;
@@ -650,6 +651,144 @@ class CmsManagementTest extends TestCase
                     ->where('items.data.0.id', $contact->id)
                     ->where('items.data.0.contact_point', '+959333333333'),
             );
+    }
+
+    public function test_admins_can_manage_social_links_and_frontend_can_read_them(): void
+    {
+        $admin = Admin::factory()->create();
+
+        $this->actingAs($admin, 'web')
+            ->from('/cms/contacts')
+            ->post('/cms/social-links', [
+                'platform' => 'Facebook',
+                'url' => 'https://facebook.com/cgnet',
+            ])
+            ->assertRedirect('/cms/contacts')
+            ->assertSessionHasNoErrors();
+
+        $socialLink = SocialLink::query()->firstOrFail();
+
+        $this->actingAs($admin, 'web')
+            ->from('/cms/contacts')
+            ->put('/cms/social-links/' . $socialLink->id, [
+                'platform' => 'TikTok',
+                'url' => 'https://www.tiktok.com/@cgnet',
+            ])
+            ->assertRedirect('/cms/contacts')
+            ->assertSessionHasNoErrors();
+
+        $this->getJson('/api/web-app/social-links')
+            ->assertOk()
+            ->assertJsonPath('data.0.platform', 'TikTok')
+            ->assertJsonPath('data.0.url', 'https://www.tiktok.com/@cgnet');
+
+        $this->actingAs($admin, 'web')
+            ->delete('/cms/social-links/' . $socialLink->id)
+            ->assertRedirect('/cms/contacts');
+
+        $this->assertSoftDeleted($socialLink);
+        $this->getJson('/api/web-app/social-links')->assertJsonCount(0, 'data');
+    }
+
+    public function test_social_links_reject_non_http_urls(): void
+    {
+        $admin = Admin::factory()->create();
+
+        $this->actingAs($admin, 'web')
+            ->from('/cms/contacts')
+            ->post('/cms/social-links', [
+                'platform' => 'Website',
+                'url' => 'javascript:alert(1)',
+            ])
+            ->assertRedirect('/cms/contacts')
+            ->assertSessionHasErrors('url');
+
+        $this->assertDatabaseCount('social_links', 0);
+    }
+
+    public function test_social_link_required_errors_are_translated_for_all_locales(): void
+    {
+        $admin = Admin::factory()->create();
+        $socialLink = SocialLink::query()->create([
+            'platform' => 'Facebook',
+            'url' => 'https://facebook.com/cgnet',
+        ]);
+        $messages = [
+            'en' => [
+                'platform' => 'Please enter a platform or name.',
+                'url' => 'Please enter a URL.',
+            ],
+            'my' => [
+                'platform' => 'ပလက်ဖောင်း သို့မဟုတ် အမည် ထည့်ပါ။',
+                'url' => 'URL ထည့်ပါ။',
+            ],
+            'zh' => [
+                'platform' => '请输入平台或名称。',
+                'url' => '请输入 URL。',
+            ],
+        ];
+
+        foreach ($messages as $locale => $expected) {
+            $this->withSession(['locale' => $locale])
+                ->actingAs($admin, 'web')
+                ->from('/cms/contacts')
+                ->post('/cms/social-links', [])
+                ->assertRedirect('/cms/contacts')
+                ->assertSessionHasErrors($expected);
+
+            $this->withSession(['locale' => $locale])
+                ->actingAs($admin, 'web')
+                ->from('/cms/contacts')
+                ->put('/cms/social-links/' . $socialLink->id, [])
+                ->assertRedirect('/cms/contacts')
+                ->assertSessionHasErrors($expected);
+        }
+    }
+
+    public function test_social_link_visibility_can_be_toggled_and_is_reflected_in_public_api(): void
+    {
+        $admin = Admin::factory()->create();
+
+        $this->actingAs($admin, 'web')
+            ->from('/cms/contacts')
+            ->post('/cms/social-links', [
+                'platform' => 'Facebook',
+                'url' => 'https://facebook.com/cgnet',
+            ])
+            ->assertRedirect('/cms/contacts')
+            ->assertSessionHasNoErrors();
+
+        $socialLink = SocialLink::query()->firstOrFail();
+        $this->assertTrue($socialLink->is_active);
+        $this->getJson('/api/web-app/social-links')->assertJsonCount(1, 'data');
+
+        $this->actingAs($admin, 'web')
+            ->from('/cms/contacts')
+            ->put('/cms/social-links/' . $socialLink->id, [
+                'platform' => $socialLink->platform,
+                'url' => $socialLink->url,
+                'is_active' => false,
+            ])
+            ->assertRedirect('/cms/contacts')
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('social_links', [
+            'id' => $socialLink->id,
+            'is_active' => false,
+        ]);
+        $this->getJson('/api/web-app/social-links')->assertJsonCount(0, 'data');
+
+        $this->actingAs($admin, 'web')
+            ->from('/cms/contacts')
+            ->put('/cms/social-links/' . $socialLink->id, [
+                'platform' => $socialLink->platform,
+                'url' => $socialLink->url,
+                'is_active' => true,
+            ])
+            ->assertRedirect('/cms/contacts')
+            ->assertSessionHasNoErrors();
+
+        $this->getJson('/api/web-app/social-links')->assertJsonCount(1, 'data');
     }
 
     public function test_gallery_update_returns_to_its_current_page(): void

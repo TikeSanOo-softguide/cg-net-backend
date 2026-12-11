@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\BroadbandAccount\BroadbandAccountController;
 use App\Http\Controllers\Api\Category\CategoryController;
 use App\Http\Controllers\Api\ChatFlow\ChatFlowController;
 use App\Http\Controllers\Api\Contact\ContactController;
+use App\Http\Controllers\Api\Contact\SocialLinkController;
 use App\Http\Controllers\Api\Customer\ProfileController;
 use App\Http\Controllers\Api\DeviceToken\DeviceTokenController;
 use App\Http\Controllers\Api\InternetBill\InternetBillController;
@@ -63,6 +64,7 @@ Route::middleware('throttle:60,1')->group(function () {
         Route::get('/news/{slug}', [NewsController::class, 'show']);
         Route::get('/banners', [BannerController::class, 'show']);
         Route::get('/contacts', [ContactController::class, 'show']);
+        Route::get('/social-links', [SocialLinkController::class, 'show']);
         Route::get('/gallery', [GalleryController::class, 'index']);
         Route::get('/promotions', [PromotionController::class, 'index']);
         Route::get('/promotions/{slug}', [PromotionController::class, 'show']);

@@ -25,6 +25,8 @@ class OfficeResource extends JsonResource
                 'my' => $this->address_mm,
                 'zh' => $this->address_zh,
             ],
+            'latitude' => $this->latitude,
+            'longitude' => $this->longitude,
             'phone_numbers' => array_values(
                 array_filter(
                     [$this->phone_num1, $this->phone_num2, $this->phone_num3],

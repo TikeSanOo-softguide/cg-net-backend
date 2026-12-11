@@ -11,6 +11,7 @@ use App\Http\Controllers\Cms\GalleryController;
 use App\Http\Controllers\Cms\NewsController;
 use App\Http\Controllers\Cms\PromotionController;
 use App\Http\Controllers\Cms\ServiceController;
+use App\Http\Controllers\Cms\SocialLinkController;
 use App\Http\Controllers\Customer\CustomerController;
 use App\Http\Controllers\Dashboard\DashboardController;
 use App\Http\Controllers\Locale\LocaleController;
@@ -247,6 +248,15 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
                     ->middleware('can:cms.delete')
                     ->name($name . '.destroy');
             }
+            Route::post('/social-links', [SocialLinkController::class, 'store'])
+                ->middleware('can:cms.create')
+                ->name('social-links.store');
+            Route::put('/social-links/{socialLink}', [SocialLinkController::class, 'update'])
+                ->middleware('can:cms.update')
+                ->name('social-links.update');
+            Route::delete('/social-links/{socialLink}', [SocialLinkController::class, 'destroy'])
+                ->middleware('can:cms.delete')
+                ->name('social-links.destroy');
         });
 
     Route::prefix('notifications')
@@ -448,7 +458,10 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
             Route::patch('/batches/{batch}/activate', [TopUpCardBatchController::class, 'activateBatch'])
                 ->middleware('can:top-up-cards.update')
                 ->name('batches.activate');
-            Route::patch('/batches/{batch}/reverse-activation', [TopUpCardBatchController::class, 'reverseBatchActivation'])
+            Route::patch('/batches/{batch}/reverse-activation', [
+                TopUpCardBatchController::class,
+                'reverseBatchActivation',
+            ])
                 ->middleware('can:top-up-cards.update')
                 ->name('batches.reverse-activation');
             Route::delete('/batches/{batch}', [TopUpCardBatchController::class, 'destroyBatch'])

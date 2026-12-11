@@ -6,6 +6,8 @@ export type OfficeFormValues = {
     address_en: string;
     address_mm: string;
     address_zh: string;
+    latitude: string;
+    longitude: string;
     phone_num1: string;
     phone_num2: string;
     phone_num3: string;
@@ -27,6 +29,8 @@ const fields: OfficeField[] = [
     'address_en',
     'address_mm',
     'address_zh',
+    'latitude',
+    'longitude',
     'phone_num1',
     'phone_num2',
     'phone_num3',
@@ -37,6 +41,29 @@ const fields: OfficeField[] = [
 
 export function validateOfficeField(field: OfficeField, data: OfficeFormValues, t: Translate): string | undefined {
     const value = data[field].trim();
+
+    if (field === 'latitude' || field === 'longitude') {
+        if (value === '') {
+            return undefined;
+        }
+
+        if (!/^-?(?:\d+\.?\d*|\.\d+)$/.test(value)) {
+            return t(`regions.validation.${field}_between`);
+        }
+
+        const coordinate = Number(value);
+        const min = field === 'latitude' ? -90 : -180;
+        const max = field === 'latitude' ? 90 : 180;
+        if (!Number.isFinite(coordinate) || coordinate < min || coordinate > max) {
+            return t(`regions.validation.${field}_between`);
+        }
+
+        if ((value.split('.')[1]?.length ?? 0) > 7) {
+            return t(`regions.validation.${field}_decimal`);
+        }
+
+        return undefined;
+    }
 
     if (field === 'cd') {
         if (value === '') {

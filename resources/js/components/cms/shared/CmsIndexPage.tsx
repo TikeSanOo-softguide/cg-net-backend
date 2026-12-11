@@ -36,6 +36,7 @@ type CmsIndexPageProps<T extends { id: number }> = {
     onCreate?: () => void;
     onEdit?: (row: T) => void;
     formDialog?: ReactNode;
+    extraContent?: ReactNode;
     extraFilters?: ReactNode;
     showSearch?: boolean;
     permissionPrefix?: string;
@@ -57,6 +58,7 @@ export function CmsIndexPage<T extends { id: number }>({
     onCreate,
     onEdit,
     formDialog,
+    extraContent,
     extraFilters,
     showSearch = true,
     permissionPrefix = 'cms',
@@ -225,6 +227,7 @@ export function CmsIndexPage<T extends { id: number }>({
                 )}
                 columns={columns}
             />
+            {extraContent}
             {formDialog}
             <ConfirmDialog
                 open={pendingIds.length === 1}
