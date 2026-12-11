@@ -15,6 +15,9 @@ class RealPackageActivationService implements PackageActivationServiceInterface
 
     public function activate(User $user, Package $package, PackageOrder $packageOrder): PackageActivationResult
     {
+        // TEMP: force processing so the app can be tested. Remove after the test.
+        // return PackageActivationResult::pending('The provider did not confirm the activation.');
+
         $account = (string) $packageOrder->account;
         $password = (string) $packageOrder->activation_password;
         $productId = (string) $packageOrder->product_id;

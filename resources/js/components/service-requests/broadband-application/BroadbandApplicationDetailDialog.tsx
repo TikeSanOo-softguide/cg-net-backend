@@ -25,7 +25,6 @@ import { formatPhoneInternational } from '@/lib/phone';
 import { cn, formatDate } from '@/lib/utils';
 
 const reverseGeocodeCache = new Map<string, string>();
-let nextReverseGeocodeRequestAt = 0;
 
 export type BroadbandApplicationDetail = {
     id: number;
@@ -49,6 +48,7 @@ export type BroadbandApplicationDetail = {
         installation_fee?: number | string;
         month_cycle?: number | string;
         month_cycle_unit?: string;
+        location_description?: string;
     } | null;
     user: {
         id: number;
@@ -62,71 +62,21 @@ export type BroadbandApplicationDetail = {
     } | null;
 };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null;
+function storedLocationName(request: BroadbandApplicationDetail | null): string | null {
+    const value = request?.package_detail?.location_description?.trim();
+
+    return value ? value : null;
 }
 
-function reverseGeocodeName(data: unknown): string | null {
-    if (!isRecord(data)) {
+function reverseGeocodeAddress(data: unknown): string | null {
+    if (typeof data !== 'object' || data === null) {
         return null;
     }
 
-    if (typeof data.name === 'string' && data.name.trim()) {
-        return data.name.trim();
-    }
+    const payload = data as { data?: { address?: unknown }; address?: unknown };
+    const address = payload.data?.address ?? payload.address;
 
-    const address = isRecord(data.address) ? data.address : {};
-    const addressName = [
-        'amenity',
-        'tourism',
-        'shop',
-        'leisure',
-        'building',
-        'neighbourhood',
-        'suburb',
-        'village',
-        'town',
-        'city',
-        'county',
-        'state',
-    ]
-        .map((key) => address[key])
-        .find((value): value is string => typeof value === 'string' && value.trim() !== '');
-
-    if (addressName) {
-        return addressName.trim();
-    }
-
-    return typeof data.display_name === 'string' && data.display_name.trim() ? data.display_name.trim() : null;
-}
-
-async function waitForReverseGeocodeSlot(signal: AbortSignal): Promise<void> {
-    const delay = Math.max(0, nextReverseGeocodeRequestAt - Date.now());
-
-    if (delay > 0) {
-        await new Promise<void>((resolve, reject) => {
-            const timeout = window.setTimeout(() => {
-                signal.removeEventListener('abort', abort);
-                resolve();
-            }, delay);
-            const abort = () => {
-                window.clearTimeout(timeout);
-                reject(new DOMException('Aborted', 'AbortError'));
-            };
-
-            signal.addEventListener('abort', abort, { once: true });
-
-            if (signal.aborted) {
-                abort();
-            }
-        });
-    }
-
-    if (signal.aborted) {
-        throw new DOMException('Aborted', 'AbortError');
-    }
-
-    nextReverseGeocodeRequestAt = Date.now() + 1000;
+    return typeof address === 'string' && address.trim() ? address.trim() : null;
 }
 
 function Section({
@@ -206,7 +156,12 @@ export function BroadbandApplicationDetailDialog({
         latitude <= 90 &&
         longitude >= -180 &&
         longitude <= 180;
-    const coordinateKey = hasCoordinates ? `${latitude},${longitude}` : '';
+    const storedName = storedLocationName(request);
+    const coordinateKey = storedName
+        ? `stored:${request?.id ?? ''}:${storedName}`
+        : hasCoordinates
+          ? `${latitude},${longitude}`
+          : '';
     const [locationLookup, setLocationLookup] = useState<{
         coordinateKey: string;
         status: 'loading' | 'success' | 'error';
@@ -220,7 +175,20 @@ export function BroadbandApplicationDetailDialog({
     }, [request?.id, request?.status, statuses]);
 
     useEffect(() => {
-        if (!open || !hasCoordinates || latitude === null || longitude === null) {
+        if (!open) {
+            setLocationLookup(null);
+
+            return;
+        }
+
+        if (storedName) {
+            reverseGeocodeCache.set(coordinateKey, storedName);
+            setLocationLookup({ coordinateKey, status: 'success', name: storedName });
+
+            return;
+        }
+
+        if (!hasCoordinates || latitude === null || longitude === null) {
             setLocationLookup(null);
 
             return;
@@ -238,17 +206,15 @@ export function BroadbandApplicationDetailDialog({
 
         void (async () => {
             try {
-                await waitForReverseGeocodeSlot(controller.signal);
-                const url = new URL('https://nominatim.openstreetmap.org/reverse');
-                url.searchParams.set('format', 'jsonv2');
-                url.searchParams.set('lat', String(latitude));
-                url.searchParams.set('lon', String(longitude));
-                url.searchParams.set('zoom', '18');
-                url.searchParams.set('addressdetails', '1');
-                url.searchParams.set('accept-language', locale);
+                const url = new URL('/service-requests/installations/reverse-geocode', window.location.origin);
+                url.searchParams.set('latitude', String(latitude));
+                url.searchParams.set('longitude', String(longitude));
 
                 const response = await fetch(url, {
-                    headers: { Accept: 'application/json' },
+                    headers: {
+                        Accept: 'application/json',
+                        'Accept-Language': locale,
+                    },
                     signal: controller.signal,
                 });
 
@@ -256,7 +222,7 @@ export function BroadbandApplicationDetailDialog({
                     throw new Error(`Reverse geocoding failed with status ${response.status}`);
                 }
 
-                const name = reverseGeocodeName(await response.json());
+                const name = reverseGeocodeAddress(await response.json());
                 if (!name) {
                     throw new Error('No location name was returned');
                 }
@@ -274,7 +240,7 @@ export function BroadbandApplicationDetailDialog({
         })();
 
         return () => controller.abort();
-    }, [open, hasCoordinates, latitude, longitude, coordinateKey, locale]);
+    }, [open, hasCoordinates, latitude, longitude, coordinateKey, locale, storedName]);
 
     if (!request) {
         return null;
@@ -413,22 +379,24 @@ export function BroadbandApplicationDetailDialog({
                                 mono
                             />
                         </div>
+                        {open && (storedName || (hasCoordinates && latitude !== null && longitude !== null)) ? (
+                            <div>
+                                <p className="text-[11px] text-muted-foreground">
+                                    {t('broadband_application.nearest_location')}
+                                </p>
+                                <p className="mt-0.5 text-sm font-medium text-foreground" aria-live="polite">
+                                    {locationLookup?.coordinateKey === coordinateKey &&
+                                    locationLookup.status === 'success'
+                                        ? locationLookup.name
+                                        : locationLookup?.coordinateKey === coordinateKey &&
+                                            locationLookup.status === 'error'
+                                          ? t('broadband_application.location_lookup_error')
+                                          : t('broadband_application.location_lookup_loading')}
+                                </p>
+                            </div>
+                        ) : null}
                         {open && hasCoordinates && latitude !== null && longitude !== null ? (
                             <>
-                                <div>
-                                    <p className="text-[11px] text-muted-foreground">
-                                        {t('broadband_application.nearest_location')}
-                                    </p>
-                                    <p className="mt-0.5 text-sm font-medium text-foreground" aria-live="polite">
-                                        {locationLookup?.coordinateKey === coordinateKey &&
-                                        locationLookup.status === 'success'
-                                            ? locationLookup.name
-                                            : locationLookup?.coordinateKey === coordinateKey &&
-                                                locationLookup.status === 'error'
-                                              ? t('broadband_application.location_lookup_error')
-                                              : t('broadband_application.location_lookup_loading')}
-                                    </p>
-                                </div>
                                 <iframe
                                     title={t('broadband_application.location_map')}
                                     className="h-56 w-full rounded-lg border border-border/60"
