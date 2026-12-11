@@ -105,15 +105,14 @@ class LoginController extends Controller
         $user = User::query()->where('phone', $request->validated('phone'))->first();
         $latestAuthEvent = $user ? UserLog::latestAuthenticationEventFor($user) : null;
         $boundDeviceId = $latestAuthEvent?->deviceId();
-
-        $isBound = $boundDeviceId !== null;
-        $sameDevice = $isBound && hash_equals($boundDeviceId, $request->validated('device_id'));
-
         $hasActiveToken =
             $user
                 ?->tokens()
                 ->where(fn($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
                 ->exists() ?? false;
+
+        $isBound = $hasActiveToken && $boundDeviceId !== null;
+        $sameDevice = $isBound && hash_equals($boundDeviceId, $request->validated('device_id'));
 
         $showAlert = $hasActiveToken && !$sameDevice;
         $payload = [

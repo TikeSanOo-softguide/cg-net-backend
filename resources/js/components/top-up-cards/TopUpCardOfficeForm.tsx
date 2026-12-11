@@ -10,9 +10,11 @@ import { validateOffice, validateOfficeField, type OfficeFormValues } from '@/li
 
 export type OfficeRow = Omit<
     OfficeFormValues,
-    'phone_num2' | 'phone_num3' | 'telegram_link' | 'wechat_link' | 'viber_link'
+    'phone_num2' | 'phone_num3' | 'telegram_link' | 'wechat_link' | 'viber_link' | 'latitude' | 'longitude'
 > & {
     id: number;
+    latitude: string | null;
+    longitude: string | null;
     phone_num2: string | null;
     phone_num3: string | null;
     telegram_link: string | null;
@@ -45,6 +47,8 @@ const officeContactFields: OfficeField[] = [
     'telegram_link',
     'wechat_link',
     'viber_link',
+    'latitude',
+    'longitude',
 ];
 
 const emptyValues: OfficeFormValues = {
@@ -55,6 +59,8 @@ const emptyValues: OfficeFormValues = {
     address_en: '',
     address_mm: '',
     address_zh: '',
+    latitude: '',
+    longitude: '',
     phone_num1: '',
     phone_num2: '',
     phone_num3: '',
@@ -71,6 +77,8 @@ const untouched: TouchedFields = {
     address_en: false,
     address_mm: false,
     address_zh: false,
+    latitude: false,
+    longitude: false,
     phone_num1: false,
     phone_num2: false,
     phone_num3: false,
@@ -92,6 +100,8 @@ function initialValues(item: OfficeRow | null): OfficeFormValues {
         address_en: item.address_en,
         address_mm: item.address_mm,
         address_zh: item.address_zh,
+        latitude: item.latitude ?? '',
+        longitude: item.longitude ?? '',
         phone_num1: item.phone_num1,
         phone_num2: item.phone_num2 ?? '',
         phone_num3: item.phone_num3 ?? '',
@@ -133,6 +143,8 @@ export function TopUpCardOfficeForm({ item, onClose }: TopUpCardOfficeFormProps)
             address_en: true,
             address_mm: true,
             address_zh: true,
+            latitude: true,
+            longitude: true,
             phone_num1: true,
             phone_num2: true,
             phone_num3: true,
@@ -164,7 +176,11 @@ export function TopUpCardOfficeForm({ item, onClose }: TopUpCardOfficeFormProps)
                             return (
                                 <FormField
                                     key={field}
-                                    label={t(`top_up_cards.office.${field}`)}
+                                    label={
+                                        field === 'latitude' || field === 'longitude'
+                                            ? t(`regions.${field}`)
+                                            : t(`top_up_cards.office.${field}`)
+                                    }
                                     htmlFor={`office-${field}`}
                                     required={required || isCode}
                                     error={error}
@@ -186,8 +202,27 @@ export function TopUpCardOfficeForm({ item, onClose }: TopUpCardOfficeFormProps)
                                     ) : (
                                         <Input
                                             id={`office-${field}`}
-                                            type={isCode ? 'text' : field.startsWith('phone_num') ? 'tel' : 'text'}
+                                            type={
+                                                isCode
+                                                    ? 'text'
+                                                    : field === 'latitude' || field === 'longitude'
+                                                      ? 'number'
+                                                      : field.startsWith('phone_num')
+                                                        ? 'tel'
+                                                        : 'text'
+                                            }
                                             inputMode={isCode ? 'numeric' : undefined}
+                                            step={field === 'latitude' || field === 'longitude' ? 'any' : undefined}
+                                            min={field === 'latitude' ? -90 : field === 'longitude' ? -180 : undefined}
+                                            max={field === 'latitude' ? 90 : field === 'longitude' ? 180 : undefined}
+                                            onKeyDown={(event) => {
+                                                if (
+                                                    (field === 'latitude' || field === 'longitude') &&
+                                                    ['e', 'E'].includes(event.key)
+                                                ) {
+                                                    event.preventDefault();
+                                                }
+                                            }}
                                             maxLength={
                                                 isCode
                                                     ? 2

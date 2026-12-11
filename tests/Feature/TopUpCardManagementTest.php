@@ -490,6 +490,8 @@ class TopUpCardManagementTest extends TestCase
                     ->where('offices.0.name_en', 'Old office')
                     ->where('offices.0.address_en', 'Old street')
                     ->where('offices.0.phone_num1', '09123456789')
+                    ->where('offices.0.latitude', null)
+                    ->where('offices.0.longitude', null)
                     ->where('offices.0.telegram_link', null)
                     ->where('offices.0.wechat_link', null)
                     ->where('offices.0.viber_link', null),
@@ -504,6 +506,8 @@ class TopUpCardManagementTest extends TestCase
                 'address_en' => 'Updated Street',
                 'address_mm' => 'ပြင်ဆင်ထားသော လိပ်စာ',
                 'address_zh' => '更新后的地址',
+                'latitude' => '16.8661',
+                'longitude' => '96.1951',
                 'phone_num1' => '09223456780',
                 'phone_num2' => '09223456781',
                 'phone_num3' => null,
@@ -521,6 +525,8 @@ class TopUpCardManagementTest extends TestCase
             'address_en' => 'Updated Street',
             'address_mm' => 'ပြင်ဆင်ထားသော လိပ်စာ',
             'address_zh' => '更新后的地址',
+            'latitude' => '16.8661000',
+            'longitude' => '96.1951000',
             'cd' => '42',
             'phone_num1' => '09223456780',
             'phone_num2' => '09223456781',
@@ -549,6 +555,46 @@ class TopUpCardManagementTest extends TestCase
             'subject_id' => $office->id,
             'causer_id' => $actor->id,
         ]);
+    }
+
+    public function test_office_coordinates_are_optional_and_validated(): void
+    {
+        $actor = Admin::factory()->create();
+        $actor->assignRole(AppPermissions::SuperAdmin);
+        $payload = [
+            'name_en' => 'Coordinates Office',
+            'name_mm' => 'တည်နေရာရုံး',
+            'name_zh' => '坐标网点',
+            'cd' => '43',
+            'address_en' => 'Main Street',
+            'address_mm' => 'လိပ်စာ',
+            'address_zh' => '地址',
+            'phone_num1' => '09223456789',
+            'latitude' => '-90',
+            'longitude' => '180',
+        ];
+
+        $this->actingAs($actor, 'web')
+            ->post('/top-up-cards/offices', $payload)
+            ->assertSessionHasNoErrors();
+
+        $office = Office::query()->where('cd', '43')->firstOrFail();
+        $this->assertSame('-90.0000000', $office->fresh()->latitude);
+        $this->assertSame('180.0000000', $office->fresh()->longitude);
+
+        $this->actingAs($actor, 'web')
+            ->put("/top-up-cards/offices/{$office->id}", [
+                ...$payload,
+                'latitude' => '90.00000001',
+            ])
+            ->assertSessionHasErrors('latitude');
+
+        $this->actingAs($actor, 'web')
+            ->put("/top-up-cards/offices/{$office->id}", [
+                ...$payload,
+                'longitude' => '-180.12345678',
+            ])
+            ->assertSessionHasErrors('longitude');
     }
 
     public function test_office_mutations_require_their_specific_permissions(): void
@@ -794,11 +840,15 @@ class TopUpCardManagementTest extends TestCase
             );
     }
 
-    public function test_active_batch_can_be_blocked(): void
+    public function test_blocking_batch_only_blocks_pending_and_unredeemed_active_cards(): void
     {
         $actor = Admin::factory()->create();
         $actor->assignRole(AppPermissions::SuperAdmin);
         $batch = Batch::factory()->create(['status' => 'active']);
+        $pendingCard = TopUpCard::factory()->create([
+            'batch_id' => $batch->id,
+            'status' => TopUpCardStatus::Pending,
+        ]);
         $activeCard = TopUpCard::factory()->create([
             'batch_id' => $batch->id,
             'status' => TopUpCardStatus::Active,
@@ -806,6 +856,19 @@ class TopUpCardManagementTest extends TestCase
         $usedCard = TopUpCard::factory()->create([
             'batch_id' => $batch->id,
             'status' => TopUpCardStatus::Used,
+            'redeemed_at' => now(),
+        ]);
+        $expiredCard = TopUpCard::factory()->create([
+            'batch_id' => $batch->id,
+            'status' => TopUpCardStatus::Expired,
+        ]);
+        $blockedCard = TopUpCard::factory()->create([
+            'batch_id' => $batch->id,
+            'status' => TopUpCardStatus::Blocked,
+        ]);
+        $redeemedActiveCard = TopUpCard::factory()->create([
+            'batch_id' => $batch->id,
+            'status' => TopUpCardStatus::Active,
             'redeemed_at' => now(),
         ]);
 
@@ -822,8 +885,24 @@ class TopUpCardManagementTest extends TestCase
             'status' => TopUpCardStatus::Blocked->value,
         ]);
         $this->assertDatabaseHas('top_up_card', [
+            'id' => $pendingCard->id,
+            'status' => TopUpCardStatus::Blocked->value,
+        ]);
+        $this->assertDatabaseHas('top_up_card', [
             'id' => $usedCard->id,
             'status' => TopUpCardStatus::Used->value,
+        ]);
+        $this->assertDatabaseHas('top_up_card', [
+            'id' => $expiredCard->id,
+            'status' => TopUpCardStatus::Expired->value,
+        ]);
+        $this->assertDatabaseHas('top_up_card', [
+            'id' => $blockedCard->id,
+            'status' => TopUpCardStatus::Blocked->value,
+        ]);
+        $this->assertDatabaseHas('top_up_card', [
+            'id' => $redeemedActiveCard->id,
+            'status' => TopUpCardStatus::Active->value,
         ]);
         $this->assertDatabaseHas('activity_log', [
             'log_name' => ActivityLogName::TopUpCardBatchImport->value,

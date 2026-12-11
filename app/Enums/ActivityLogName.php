@@ -35,6 +35,7 @@ enum ActivityLogName: string
     case Role = 'role';
     case Service = 'service';
     case ServiceRequests = 'service-requests';
+    case SocialLink = 'social_link';
     case Speed = 'speed';
     case State = 'state';
     case Staff = 'staff';
@@ -184,6 +185,11 @@ enum ActivityLogName: string
                 ActivityLogEvent::Updated,
                 ActivityLogEvent::Deleted,
             ),
+            self::SocialLink->value => self::eventValues(
+                ActivityLogEvent::Created,
+                ActivityLogEvent::Updated,
+                ActivityLogEvent::Deleted,
+            ),
             self::ServiceRequests->value => self::eventValues(ActivityLogEvent::Deleted),
             self::Speed->value => self::eventValues(
                 ActivityLogEvent::Created,
@@ -267,7 +273,13 @@ enum ActivityLogName: string
                 => 'menu.service_setup',
             self::PackageOrders, self::BillPayments => 'menu.billing',
             self::Reports => 'menu.reports',
-            self::Banner, self::Category, self::Contact, self::Gallery, self::News, self::Service => 'menu.cms',
+            self::Banner,
+            self::Category,
+            self::Contact,
+            self::Gallery,
+            self::News,
+            self::Service,
+            self::SocialLink => 'menu.cms',
             self::Admin, self::Role, self::Staff => 'menu.staff_role_management',
             self::AppVersion, self::Faq, self::SupportContact, self::TermsAndConditions => 'menu.settings',
         };
@@ -315,7 +327,15 @@ enum ActivityLogName: string
             ],
             'menu.support' => [self::QuickReply, self::ChatbotFlow],
             'menu.reports' => [self::Reports],
-            'menu.cms' => [self::Banner, self::Category, self::News, self::Service, self::Gallery, self::Contact],
+            'menu.cms' => [
+                self::Banner,
+                self::Category,
+                self::News,
+                self::Service,
+                self::Gallery,
+                self::Contact,
+                self::SocialLink,
+            ],
             'menu.staff_role_management' => [self::Staff, self::Role, self::Admin],
             'menu.settings' => [self::AppVersion, self::TermsAndConditions, self::Faq, self::SupportContact],
         ];

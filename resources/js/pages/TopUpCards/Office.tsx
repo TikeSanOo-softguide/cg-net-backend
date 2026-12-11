@@ -214,7 +214,14 @@ export default function OfficePage({ offices, denominationStats }: Props) {
                                                                 className: 'text-success',
                                                             },
                                                         ].map((metric) => (
-                                                            <div key={metric.key} className="bg-card px-4 py-3">
+                                                            <div
+                                                                key={metric.key}
+                                                                className={`bg-card px-4 py-3 ${
+                                                                    metric.key === 'remaining_value'
+                                                                        ? 'sm:col-start-3'
+                                                                        : ''
+                                                                }`}
+                                                            >
                                                                 <dt className="text-[11px] leading-4 text-muted-foreground">
                                                                     {t(`top_up_cards.${metric.key}`)}
                                                                 </dt>
