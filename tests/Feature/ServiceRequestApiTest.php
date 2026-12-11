@@ -74,6 +74,8 @@ class ServiceRequestApiTest extends TestCase
                 'installation_fee' => 500,
                 'month_cycle' => 1,
                 'month_cycle_unit' => '月',
+                'location_source' => 'custom',
+                'location_description' => 'Pyay Road, Kamayut, Yangon',
             ],
             'quantity' => 2,
             'longitude' => 96.1234567,
@@ -97,6 +99,8 @@ class ServiceRequestApiTest extends TestCase
             ->assertJsonPath('data.service_type', 'FTTH')
             ->assertJsonPath('data.ticket_number', 'INT' . now()->format('md') . '0001')
             ->assertJsonPath('data.package_detail.product_id', '249')
+            ->assertJsonPath('data.package_detail.location_source', 'custom')
+            ->assertJsonPath('data.package_detail.location_description', 'Pyay Road, Kamayut, Yangon')
             ->assertJsonPath('data.quantity', 2)
             ->assertJsonPath('data.contact_phone', '959922345678')
             ->assertJsonPath('data.status', 'under_review')
