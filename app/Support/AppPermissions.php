@@ -29,6 +29,16 @@ final class AppPermissions
             ['module' => 'billing', 'labelKey' => 'menu.billing', 'actions' => ['view', 'update']],
 
             [
+                'module' => 'packages',
+                'labelKey' => 'menu.package_management',
+                'actions' => ['view', 'create', 'update', 'delete'],
+            ],
+            [
+                'module' => 'regions',
+                'labelKey' => 'menu.region_management',
+                'actions' => ['view', 'create', 'update', 'delete'],
+            ],
+            [
                 'module' => 'service-requests',
                 'labelKey' => 'menu.service_requests',
                 'actions' => ['view', 'update'],
@@ -44,16 +54,6 @@ final class AppPermissions
                 'actions' => ['view', 'create', 'update', 'delete'],
             ],
             ['module' => 'support', 'labelKey' => 'menu.support', 'actions' => ['view', 'create', 'update', 'delete']],
-            [
-                'module' => 'packages',
-                'labelKey' => 'menu.package_management',
-                'actions' => ['view', 'create', 'update', 'delete'],
-            ],
-            [
-                'module' => 'regions',
-                'labelKey' => 'menu.region_management',
-                'actions' => ['view', 'create', 'update', 'delete'],
-            ],
             ['module' => 'reports', 'labelKey' => 'menu.reports', 'actions' => ['view']],
             ['module' => 'cms', 'labelKey' => 'menu.cms', 'actions' => ['view', 'create', 'update', 'delete']],
             [

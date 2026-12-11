@@ -15,6 +15,7 @@ type FormFieldProps = {
     icon?: LucideIcon;
     rightSlot?: ReactNode;
     required?: boolean;
+    reserveMessageSpace?: boolean;
     className?: string;
     labelClassName?: string;
     children: ReactNode;
@@ -28,6 +29,7 @@ export function FormField({
     icon,
     rightSlot,
     required = false,
+    reserveMessageSpace = true,
     className,
     labelClassName,
     children,
@@ -70,30 +72,32 @@ export function FormField({
                     children
                 )}
             </div>
-            <div
-                className="mt-1.5 flex min-h-4 items-start gap-1.5 text-[12px] font-medium leading-4"
-                aria-live="polite"
-            >
-                {error ? (
-                    <>
-                        <span className="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-danger text-danger-foreground">
-                            <span className="text-[10px] font-bold leading-none">!</span>
+            {reserveMessageSpace || error || success ? (
+                <div
+                    className="mt-1.5 flex min-h-4 items-start gap-1.5 text-[12px] font-medium leading-4"
+                    aria-live="polite"
+                >
+                    {error ? (
+                        <>
+                            <span className="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-danger text-danger-foreground">
+                                <span className="text-[10px] font-bold leading-none">!</span>
+                            </span>
+                            <span className="text-danger">{error}</span>
+                        </>
+                    ) : success ? (
+                        <>
+                            <span className="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-success text-success-foreground">
+                                <CheckIcon className="size-2.5" strokeWidth={3} />
+                            </span>
+                            <span className="text-success">{success}</span>
+                        </>
+                    ) : (
+                        <span className="invisible select-none" aria-hidden>
+                            &nbsp;
                         </span>
-                        <span className="text-danger">{error}</span>
-                    </>
-                ) : success ? (
-                    <>
-                        <span className="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-success text-success-foreground">
-                            <CheckIcon className="size-2.5" strokeWidth={3} />
-                        </span>
-                        <span className="text-success">{success}</span>
-                    </>
-                ) : (
-                    <span className="invisible select-none" aria-hidden>
-                        &nbsp;
-                    </span>
-                )}
-            </div>
+                    )}
+                </div>
+            ) : null}
         </div>
     );
 }

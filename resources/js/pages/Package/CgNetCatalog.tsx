@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import {
+    ArrowDownIcon,
+    ArrowUpIcon,
     CircleAlert,
     EyeIcon,
     EyeOffIcon,
@@ -9,11 +11,13 @@ import {
     PencilIcon,
     RefreshCwIcon,
     SaveIcon,
+    SquarePenIcon,
     StarIcon,
     XIcon,
 } from 'lucide-react';
 
 import { SearchInput } from '@/components/SearchInput';
+import { TableActionButton } from '@/components/TableActionButton';
 import { PageContent } from '@/components/PageContent';
 import { PageHeader } from '@/components/PageHeader';
 import { Badge } from '@/components/ui/badge';
@@ -26,16 +30,21 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { EDGE_CELL, headerCellClass } from '@/components/data-table/styles';
+import { EDGE_CELL, headerCellClass, toolbarFiltersWrapperClass } from '@/components/data-table/styles';
 import { ColumnHeaderLabel } from '@/components/data-table/toolbar';
 import { useCan } from '@/hooks/useCan';
 import { useTranslation } from '@/hooks/useTranslation';
 import { formLabelClass } from '@/lib/form-control';
+import { borderRadiusClass, DEFAULT_THEME_SETTINGS } from '@/lib/theme-settings';
+import { CG_NET_NETWORK_NAME_MAX_LENGTH, validateCgNetNetworkName } from '@/lib/cg-net-network-name-validation';
+import { CG_NET_PACKAGE_NAME_MAX_LENGTH, validateCgNetPackageName } from '@/lib/cg-net-package-name-validation';
 import { formatTopUpNumber, TOP_UP_CARD_CURRENCY } from '@/lib/top-up-cards';
 import { cn } from '@/lib/utils';
+import { useOptionalThemeSettings } from '@/providers/ThemeSettingsProvider';
 import type { PageProps } from '@/types';
 
 type ProductType = 'CG_NET' | 'FTTH' | 'CG';
+type CatalogSection = 'lines' | 'packages';
 
 type Product = {
     id: number;
@@ -45,6 +54,9 @@ type Product = {
     product_name_en: string | null;
     product_name_my: string | null;
     product_name_zh: string | null;
+    product_line_en: string | null;
+    product_line_my: string | null;
+    product_line_zh: string | null;
     product_price: number;
     month_cycle: number;
     month_cycle_unit: string;
@@ -69,22 +81,194 @@ type Props = {
     };
 };
 
+type ProductBulkUpdate = {
+    kind: 'product';
+    id: number;
+    is_active: boolean;
+    is_special: boolean;
+    product_name_en: string | null;
+    product_name_my: string | null;
+    product_name_zh: string | null;
+    sort_order: number;
+    display_color: string | null;
+};
+type LineBulkUpdate = {
+    kind: 'line';
+    line: string;
+    product_line_en: string | null;
+    product_line_my: string | null;
+    product_line_zh: string | null;
+};
+type ProductRowUpdate = ProductBulkUpdate | LineBulkUpdate;
+type ProductRowActions = {
+    getUpdate: () => ProductRowUpdate;
+    validate: () => boolean;
+    markSaved: () => void;
+    discard: () => void;
+};
+type ProductRowStateChange = (id: number, isDirty: boolean, actions: ProductRowActions | null) => void;
+
 const productTypes: ProductType[] = ['FTTH', 'CG', 'CG_NET'];
+const defaultDisplayColor = '#0100ca';
+const localizedNameFields = [
+    { language: 'en', field: 'product_name_en' },
+    { language: 'my', field: 'product_name_my' },
+    { language: 'zh', field: 'product_name_zh' },
+] as const;
+const localizedLineFields = [
+    { language: 'en', field: 'product_line_en' },
+    { language: 'my', field: 'product_line_my' },
+    { language: 'zh', field: 'product_line_zh' },
+] as const;
 const productTypeBadgeClass: Record<ProductType, string> = {
     FTTH: 'border-sky-500/25 bg-sky-500/10 text-sky-700 dark:text-sky-300',
     CG: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
     CG_NET: 'border-violet-500/25 bg-violet-500/10 text-violet-700 dark:text-violet-300',
 };
 
+function productTypeTranslationKey(type: ProductType): string {
+    return `packages.cg_net_catalog.type_${type === 'CG' ? 'cg_router' : type.toLowerCase()}`;
+}
+
+function localizedNetworkName(product: Product, locale: string): string {
+    const originalName = product.product_line.trim();
+    const localizedName =
+        locale === 'my' ? product.product_line_my : locale === 'zh' ? product.product_line_zh : product.product_line_en;
+    const trimmedLocalizedName = localizedName?.trim();
+
+    return trimmedLocalizedName && trimmedLocalizedName !== originalName
+        ? `${originalName} (${trimmedLocalizedName})`
+        : originalName;
+}
+
+function parseProductType(value: string): ProductType | 'all' | undefined {
+    if (value === 'all') {
+        return value;
+    }
+
+    return productTypes.find((type) => type === value);
+}
+
+function trimLocalizedName(value: string | null): string | null {
+    const trimmed = value?.trim() ?? '';
+
+    return trimmed === '' ? null : trimmed;
+}
+
 export default function CgNetCatalog({ products, filters }: Props) {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const can = useCan();
+    const canUpdate = can('packages.update');
+    const themeSettings = useOptionalThemeSettings();
     const { flash } = usePage<PageProps>().props;
+    const [selectedSection, setSelectedSection] = useState<CatalogSection>('packages');
     const [type, setType] = useState<ProductType | 'all'>(filters.type);
     const [lineFilter, setLineFilter] = useState(filters.line);
     const [search, setSearch] = useState(filters.search);
+    const [displayOrderDirection, setDisplayOrderDirection] = useState<'asc' | 'desc'>('asc');
     const [syncing, setSyncing] = useState(false);
+    const [savingAll, setSavingAll] = useState(false);
+    const [dirtyProductIds, setDirtyProductIds] = useState<Set<number>>(() => new Set());
     const debounce = useRef<number>(0);
+    const productRowActions = useRef(new Map<number, ProductRowActions>());
+
+    const updateProductRowState = useCallback((id: number, isDirty: boolean, actions: ProductRowActions | null) => {
+        if (isDirty && actions) {
+            productRowActions.current.set(id, actions);
+        } else {
+            productRowActions.current.delete(id);
+        }
+
+        setDirtyProductIds((current) => {
+            if (current.has(id) === isDirty) {
+                return current;
+            }
+
+            const next = new Set(current);
+
+            if (isDirty) {
+                next.add(id);
+            } else {
+                next.delete(id);
+            }
+
+            return next;
+        });
+    }, []);
+
+    const discardAll = () => {
+        if (!canUpdate) {
+            return;
+        }
+
+        Array.from(dirtyProductIds).forEach((id) => productRowActions.current.get(id)?.discard());
+    };
+
+    const saveAll = () => {
+        if (!canUpdate) {
+            return;
+        }
+
+        const actions = Array.from(dirtyProductIds)
+            .map((id) => productRowActions.current.get(id))
+            .filter((action): action is ProductRowActions => action !== undefined);
+
+        if (actions.length === 0) {
+            return;
+        }
+
+        if (actions.map((action) => action.validate()).some((isValid) => !isValid)) {
+            return;
+        }
+
+        const updates = actions.map((action) => action.getUpdate());
+        const productUpdates = updates.flatMap((update) => {
+            if (update.kind !== 'product') {
+                return [];
+            }
+
+            return [
+                {
+                    id: update.id,
+                    is_active: update.is_active,
+                    is_special: update.is_special,
+                    product_name_en: update.product_name_en,
+                    product_name_my: update.product_name_my,
+                    product_name_zh: update.product_name_zh,
+                    sort_order: update.sort_order,
+                    display_color: update.display_color,
+                },
+            ];
+        });
+        const lineUpdates = updates.flatMap((update) => {
+            if (update.kind !== 'line') {
+                return [];
+            }
+
+            return [
+                {
+                    line: update.line,
+                    product_line_en: update.product_line_en,
+                    product_line_my: update.product_line_my,
+                    product_line_zh: update.product_line_zh,
+                },
+            ];
+        });
+
+        setSavingAll(true);
+        router.put(
+            '/packages/cg-net-products/bulk-update',
+            {
+                ...(productUpdates.length > 0 ? { products: productUpdates } : {}),
+                ...(lineUpdates.length > 0 ? { lines: lineUpdates } : {}),
+            },
+            {
+                preserveScroll: true,
+                onSuccess: () => actions.forEach((action) => action.markSaved()),
+                onFinish: () => setSavingAll(false),
+            },
+        );
+    };
 
     useEffect(() => setSearch(filters.search), [filters.search]);
     useEffect(() => setType(filters.type), [filters.type]);
@@ -116,14 +300,46 @@ export default function CgNetCatalog({ products, filters }: Props) {
     };
 
     const normalizedSearch = search.trim().toLowerCase();
-    const lines = Array.from(
+    const radiusClass = borderRadiusClass[themeSettings?.borderRadius ?? DEFAULT_THEME_SETTINGS.borderRadius];
+    const countLines = (productType: ProductType | 'all') =>
         new Set(
             products
-                .filter((product) => type === 'all' || product.type === type)
+                .filter((product) => productType === 'all' || product.type === productType)
                 .map((product) => product.product_line.trim())
-                .filter(Boolean),
-        ),
-    ).sort((a, b) => a.localeCompare(b));
+                .filter((line) => line.length > 0),
+        ).size;
+    const lineTypeOptions = [
+        {
+            value: 'all' as const,
+            label: t('packages.cg_net_catalog.all_types'),
+            count: countLines('all'),
+        },
+        ...productTypes.map((productType) => ({
+            value: productType,
+            label: t(productTypeTranslationKey(productType)),
+            count: countLines(productType),
+        })),
+    ];
+    const lineOptions = new Map<string, string>();
+    products
+        .filter((product) => type === 'all' || product.type === type)
+        .forEach((product) => {
+            const line = product.product_line.trim();
+
+            if (!line) {
+                return;
+            }
+
+            const localizedName = localizedNetworkName(product, locale);
+            const existingName = lineOptions.get(line);
+
+            if (!existingName || existingName === line) {
+                lineOptions.set(line, localizedName);
+            }
+        });
+    const lines = Array.from(lineOptions, ([value, label]) => ({ value, label })).sort((a, b) =>
+        a.label.localeCompare(b.label),
+    );
     const changeType = (nextType: ProductType | 'all') => {
         const nextLineFilter =
             lineFilter !== 'all' &&
@@ -153,14 +369,23 @@ export default function CgNetCatalog({ products, filters }: Props) {
 
         return matchesType && matchesLine && matchesSearch;
     });
+    const sortedVisibleProducts = productTypes.flatMap((productType) =>
+        visibleProducts
+            .filter((product) => product.type === productType)
+            .sort((left, right) => {
+                const orderDifference = left.sort_order - right.sort_order;
+                const direction = displayOrderDirection === 'asc' ? 1 : -1;
 
+                return orderDifference * direction || left.id - right.id;
+            }),
+    );
     return (
         <>
             <Head title={t('menu.cg_products')} />
             <PageContent>
                 <PageHeader
                     actions={
-                        can('packages.update') ? (
+                        canUpdate ? (
                             <Button
                                 type="button"
                                 size="sm"
@@ -192,146 +417,789 @@ export default function CgNetCatalog({ products, filters }: Props) {
                     </div>
                 ) : null}
 
-                <Card className="gap-0 border-0 py-0 shadow-[0_4px_16px_rgb(23_50_54/0.06)] dark:shadow-[0_4px_16px_rgb(0_0_0/0.22)]">
-                    <div className="flex flex-col gap-3 border-b border-border/70 bg-card/95 px-4 py-3.5 backdrop-blur lg:flex-row lg:items-start lg:justify-between sm:px-5">
-                        <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
-                            <FormField
-                                label={t('packages.cg_net_catalog.search_label')}
-                                htmlFor="package-catalog-search"
-                                className="sm:w-64"
-                                labelClassName="text-[13px]"
-                            >
-                                <SearchInput
-                                    id="package-catalog-search"
-                                    value={search}
-                                    onChange={updateSearch}
-                                    placeholder={t('packages.cg_net_catalog.search_placeholder')}
-                                    ariaLabel={t('packages.cg_net_catalog.search_placeholder')}
-                                    size="sm"
-                                />
-                            </FormField>
-                            <div className="group/field mt-1 flex min-w-0 flex-col">
-                                <span
-                                    id="package-type-filter-label"
-                                    className={cn(formLabelClass, 'block text-[13px] font-medium leading-none')}
+                <section className={cn(radiusClass, 'border bg-card p-4')}>
+                    <div className="flex flex-wrap items-center justify-center gap-6">
+                        <label className="mr-6 flex cursor-pointer items-center gap-2">
+                            <input
+                                type="radio"
+                                name="cg-net-catalog-section"
+                                value="lines"
+                                checked={selectedSection === 'lines'}
+                                onChange={() => setSelectedSection('lines')}
+                                className="size-4 accent-primary"
+                            />
+                            <span className="text-sm font-medium">{t('packages.cg_net_catalog.lines_tab')}</span>
+                        </label>
+                        <label className="mr-6 flex cursor-pointer items-center gap-2">
+                            <input
+                                type="radio"
+                                name="cg-net-catalog-section"
+                                value="packages"
+                                checked={selectedSection === 'packages'}
+                                onChange={() => setSelectedSection('packages')}
+                                className="size-4 accent-primary"
+                            />
+                            <span className="text-sm font-medium">{t('packages.cg_net_catalog.packages_tab')}</span>
+                        </label>
+                    </div>
+                </section>
+
+                {selectedSection === 'packages' ? (
+                    <Card
+                        className={cn(
+                            radiusClass,
+                            'overflow-hidden gap-0 border-0 py-0 shadow-[0_4px_16px_rgb(23_50_54/0.06)] dark:shadow-[0_4px_16px_rgb(0_0_0/0.22)]',
+                        )}
+                    >
+                        <div className="flex flex-col gap-3 border-b border-border/70 bg-card/95 px-4 py-3.5 backdrop-blur lg:flex-row lg:items-start lg:justify-between sm:px-5">
+                            <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
+                                <FormField
+                                    label={t('packages.cg_net_catalog.search_label')}
+                                    htmlFor="package-catalog-search"
+                                    className="sm:w-64"
+                                    labelClassName="text-[13px]"
                                 >
-                                    {t('packages.cg_net_catalog.type_label')}
-                                </span>
-                                <div className="mt-3 w-full max-w-full overflow-x-auto">
-                                    <div
-                                        className="flex h-8 w-max flex-nowrap gap-1 rounded-[8px] bg-muted/70 p-0.5 shadow-inner"
-                                        role="tablist"
-                                        aria-labelledby="package-type-filter-label"
+                                    <SearchInput
+                                        id="package-catalog-search"
+                                        value={search}
+                                        onChange={updateSearch}
+                                        placeholder={t('packages.cg_net_catalog.search_placeholder')}
+                                        ariaLabel={t('packages.cg_net_catalog.search_placeholder')}
+                                        size="sm"
+                                    />
+                                </FormField>
+                                <div className="group/field mt-1 flex min-w-0 flex-col">
+                                    <span
+                                        id="package-type-filter-label"
+                                        className={cn(
+                                            formLabelClass,
+                                            'block text-[13px] font-medium',
+                                            locale === 'my' ? 'leading-[1.5]' : 'leading-none',
+                                        )}
                                     >
-                                        <TypeTab
-                                            active={type === 'all'}
-                                            count={products.length}
-                                            onClick={() => changeType('all')}
+                                        {t('packages.cg_net_catalog.type_label')}
+                                    </span>
+                                    <div
+                                        className={cn(
+                                            'mt-3 w-full max-w-full overflow-x-auto',
+                                            locale === 'my' && '-translate-y-px',
+                                        )}
+                                    >
+                                        <div
+                                            className="flex h-8 w-max flex-nowrap gap-1 rounded-[8px] bg-muted/70 p-0.5 shadow-inner"
+                                            role="tablist"
+                                            aria-labelledby="package-type-filter-label"
                                         >
-                                            {t('packages.cg_net_catalog.all_types')}
-                                        </TypeTab>
-                                        {productTypes.map((item) => (
                                             <TypeTab
-                                                key={item}
-                                                active={type === item}
-                                                count={products.filter((product) => product.type === item).length}
-                                                onClick={() => changeType(item)}
+                                                active={type === 'all'}
+                                                count={products.length}
+                                                onClick={() => changeType('all')}
                                             >
-                                                {t(`packages.cg_net_catalog.type_${item.toLowerCase()}`)}
+                                                {t('packages.cg_net_catalog.all_types')}
                                             </TypeTab>
-                                        ))}
+                                            {productTypes.map((item) => (
+                                                <TypeTab
+                                                    key={item}
+                                                    active={type === item}
+                                                    count={products.filter((product) => product.type === item).length}
+                                                    onClick={() => changeType(item)}
+                                                >
+                                                    {t(productTypeTranslationKey(item))}
+                                                </TypeTab>
+                                            ))}
+                                        </div>
                                     </div>
                                 </div>
-                            </div>
-                            <FormField
-                                label={t('packages.cg_net_catalog.line_label')}
-                                htmlFor="package-line-filter"
-                                className="w-full shrink-0 sm:w-45"
-                                labelClassName="text-[13px]"
-                            >
-                                <Select
-                                    value={lineFilter}
-                                    onValueChange={(nextLine) => {
-                                        setLineFilter(nextLine);
-                                        visit({ line: nextLine });
-                                    }}
+                                <FormField
+                                    label={t('packages.cg_net_catalog.line_label')}
+                                    htmlFor="package-line-filter"
+                                    className="w-full shrink-0 sm:w-64"
+                                    labelClassName="text-[13px]"
                                 >
-                                    <SelectTrigger
-                                        id="package-line-filter"
-                                        aria-label={t('packages.cg_net_catalog.line_filter')}
-                                        className="h-8 [&_[data-slot=select-value]]:text-[11px] [&_[data-slot=select-value]]:font-medium"
+                                    <Select
+                                        value={lineFilter}
+                                        onValueChange={(nextLine) => {
+                                            setLineFilter(nextLine);
+                                            visit({ line: nextLine });
+                                        }}
                                     >
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="all">{t('packages.cg_net_catalog.all_lines')}</SelectItem>
-                                        {lines.map((line) => (
-                                            <SelectItem key={line} value={line}>
-                                                {line}
+                                        <SelectTrigger
+                                            id="package-line-filter"
+                                            aria-label={t('packages.cg_net_catalog.line_filter')}
+                                            className="h-8 [&_[data-slot=select-value]]:truncate [&_[data-slot=select-value]]:text-[11px] [&_[data-slot=select-value]]:font-medium"
+                                        >
+                                            <SelectValue className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap" />
+                                        </SelectTrigger>
+                                        <SelectContent className="max-w-[260px]">
+                                            <SelectItem value="all">
+                                                {t('packages.cg_net_catalog.all_lines')}
                                             </SelectItem>
+                                            {lines.map(({ value, label }) => (
+                                                <SelectItem
+                                                    key={value}
+                                                    value={value}
+                                                    className="grid min-w-0 grid-cols-[minmax(0,1fr)_14px] gap-2 pr-2"
+                                                    textClassName="block min-w-0 whitespace-normal break-words"
+                                                >
+                                                    {label}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </FormField>
+                            </div>
+                            {canUpdate && dirtyProductIds.size > 0 ? (
+                                <div
+                                    className={cn(
+                                        'flex items-center gap-2 self-end lg:self-start',
+                                        locale === 'my' ? 'lg:mt-[35px]' : 'lg:mt-[28px]',
+                                    )}
+                                >
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        className="border-danger bg-danger/10 text-danger hover:bg-danger/20 hover:text-danger"
+                                        disabled={savingAll}
+                                        onClick={discardAll}
+                                    >
+                                        <XIcon className="size-3.5" />
+                                        {t('packages.cg_net_catalog.discard_all')}
+                                    </Button>
+                                    <Button type="button" size="sm" disabled={savingAll} onClick={saveAll}>
+                                        {savingAll ? (
+                                            <LoaderCircleIcon className="size-3.5 animate-spin" />
+                                        ) : (
+                                            <SaveIcon className="size-3.5" />
+                                        )}
+                                        {t(
+                                            savingAll
+                                                ? 'packages.cg_net_catalog.saving'
+                                                : 'packages.cg_net_catalog.save_all',
+                                        )}
+                                    </Button>
+                                </div>
+                            ) : null}
+                        </div>
+                        {visibleProducts.length === 0 ? (
+                            <div className="flex flex-col items-center gap-3 px-4 py-12 text-center">
+                                <span className="flex size-11 items-center justify-center rounded-full bg-primary/10 text-primary">
+                                    <PackageIcon className="size-5" />
+                                </span>
+                                <p className="text-sm text-muted-foreground">
+                                    {t(
+                                        normalizedSearch || type !== 'all' || lineFilter !== 'all'
+                                            ? 'packages.cg_net_catalog.search_empty'
+                                            : 'packages.cg_net_catalog.empty',
+                                    )}
+                                </p>
+                            </div>
+                        ) : (
+                            <div className="px-4 pb-3 sm:px-5">
+                                <Table>
+                                    <TableHeader className="bg-transparent">
+                                        <TableRow className="border-b border-border hover:bg-transparent">
+                                            <CatalogTableHead label={t('packages.cg_net_catalog.product_id')} />
+                                            <CatalogTableHead
+                                                label={t('packages.cg_net_catalog.product')}
+                                                className="w-[260px] min-w-[220px] max-w-[260px]"
+                                            />
+                                            <CatalogTableHead
+                                                label={t('packages.network')}
+                                                className="w-[200px] min-w-[180px] max-w-[200px]"
+                                            />
+                                            <CatalogTableHead label={t('packages.speed')} />
+                                            <CatalogTableHead label={t('packages.cg_net_catalog.total_data')} />
+                                            <CatalogTableHead label={t('packages.cg_net_catalog.month_cycle')} />
+                                            <CatalogTableHead label={t('packages.cg_net_catalog.type')} />
+                                            <CatalogTableHead label={t('packages.price')} />
+                                            <CatalogTableHead label={t('packages.cg_net_catalog.installation_fee')} />
+                                            <TableHead
+                                                aria-sort={displayOrderDirection === 'asc' ? 'ascending' : 'descending'}
+                                                className={cn(headerCellClass, EDGE_CELL)}
+                                            >
+                                                <button
+                                                    type="button"
+                                                    className="inline-flex items-center gap-1.5 rounded-md py-0.5"
+                                                    onClick={() =>
+                                                        setDisplayOrderDirection((current) =>
+                                                            current === 'asc' ? 'desc' : 'asc',
+                                                        )
+                                                    }
+                                                >
+                                                    <ColumnHeaderLabel label={t('packages.cg_net_catalog.order')} />
+                                                    {displayOrderDirection === 'asc' ? (
+                                                        <ArrowUpIcon className="size-3.5 text-muted-foreground" />
+                                                    ) : (
+                                                        <ArrowDownIcon className="size-3.5 text-muted-foreground" />
+                                                    )}
+                                                </button>
+                                            </TableHead>
+                                            <CatalogTableHead label={t('packages.cg_net_catalog.color')} />
+                                            <CatalogTableHead label={t('packages.cg_net_catalog.visibility')} />
+                                            <CatalogTableHead label={t('packages.cg_net_catalog.special')} />
+                                            {canUpdate ? (
+                                                <CatalogTableHead
+                                                    label={t('common.actions')}
+                                                    className="w-16 min-w-16 text-center"
+                                                    labelClassName="justify-center"
+                                                />
+                                            ) : null}
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody className="[&_td:first-child]:pl-3.5 [&_td:last-child]:pr-3.5">
+                                        {sortedVisibleProducts.map((product) => (
+                                            <CatalogProductRow
+                                                key={product.id}
+                                                product={product}
+                                                canUpdate={canUpdate}
+                                                savingAll={savingAll}
+                                                onRowStateChange={updateProductRowState}
+                                            />
                                         ))}
-                                    </SelectContent>
-                                </Select>
-                            </FormField>
+                                    </TableBody>
+                                </Table>
+                            </div>
+                        )}
+                    </Card>
+                ) : (
+                    <LinesCatalog
+                        products={products.filter((product) => type === 'all' || product.type === type)}
+                        allProducts={products}
+                        radiusClass={radiusClass}
+                        type={type}
+                        typeOptions={lineTypeOptions}
+                        onTypeChange={(value) => {
+                            const nextType = parseProductType(value);
+
+                            if (nextType) {
+                                changeType(nextType);
+                            }
+                        }}
+                        canUpdate={canUpdate}
+                        dirtyRowCount={dirtyProductIds.size}
+                        savingAll={savingAll}
+                        onSaveAll={saveAll}
+                        onDiscardAll={discardAll}
+                        onRowStateChange={updateProductRowState}
+                    />
+                )}
+            </PageContent>
+        </>
+    );
+}
+
+function LinesCatalog({
+    products,
+    allProducts,
+    radiusClass,
+    type,
+    typeOptions,
+    onTypeChange,
+    canUpdate,
+    dirtyRowCount,
+    savingAll,
+    onSaveAll,
+    onDiscardAll,
+    onRowStateChange,
+}: {
+    products: Product[];
+    allProducts: Product[];
+    radiusClass: string;
+    type: ProductType | 'all';
+    typeOptions: { value: ProductType | 'all'; label: string; count: number }[];
+    onTypeChange: (value: string) => void;
+    canUpdate: boolean;
+    dirtyRowCount: number;
+    savingAll: boolean;
+    onSaveAll: () => void;
+    onDiscardAll: () => void;
+    onRowStateChange: ProductRowStateChange;
+}) {
+    const { t, locale } = useTranslation();
+    const [networkSearch, setNetworkSearch] = useState('');
+    const normalizedNetworkSearch = networkSearch.trim().toLowerCase();
+    const linesByName = new Map<string, Product[]>();
+    const allProductsByName = new Map<string, Product[]>();
+
+    allProducts.forEach((product) => {
+        const line = product.product_line.trim();
+
+        if (!line) {
+            return;
+        }
+
+        const lineProducts = allProductsByName.get(line) ?? [];
+        lineProducts.push(product);
+        allProductsByName.set(line, lineProducts);
+    });
+
+    products.forEach((product) => {
+        const line = product.product_line.trim();
+
+        if (!line) {
+            return;
+        }
+
+        const lineProducts = linesByName.get(line) ?? [];
+        lineProducts.push(product);
+        linesByName.set(line, lineProducts);
+    });
+
+    const lineGroups = Array.from(linesByName.entries())
+        .filter(
+            ([line, lineProducts]) =>
+                !normalizedNetworkSearch ||
+                [
+                    line,
+                    ...lineProducts.flatMap((product) => [
+                        product.product_line_en,
+                        product.product_line_zh,
+                        product.product_line_my,
+                    ]),
+                ].some((value) => value?.toLowerCase().includes(normalizedNetworkSearch)),
+        )
+        .sort(([left], [right]) => left.localeCompare(right));
+
+    return (
+        <Card
+            className={cn(
+                radiusClass,
+                'overflow-hidden gap-0 border-0 py-0 shadow-[0_4px_16px_rgb(23_50_54/0.06)] dark:shadow-[0_4px_16px_rgb(0_0_0/0.22)]',
+            )}
+        >
+            <div className="flex flex-col gap-3 border-b border-border/70 bg-card/95 px-4 py-3.5 backdrop-blur sm:px-5 lg:flex-row lg:items-start lg:justify-between">
+                <div className={cn('flex flex-col gap-2 sm:flex-row sm:items-start', toolbarFiltersWrapperClass)}>
+                    <FormField
+                        label={t('packages.cg_net_catalog.search_label')}
+                        htmlFor="network-search"
+                        className="sm:w-64"
+                        labelClassName="text-[13px]"
+                    >
+                        <SearchInput
+                            id="network-search"
+                            value={networkSearch}
+                            onChange={setNetworkSearch}
+                            placeholder={t('packages.cg_net_catalog.network_search_placeholder')}
+                            ariaLabel={t('packages.cg_net_catalog.network_search_placeholder')}
+                            size="sm"
+                        />
+                    </FormField>
+                    <div className="group/field mt-1 flex min-w-0 flex-col">
+                        <span
+                            id="line-type-filter-label"
+                            className={cn(
+                                formLabelClass,
+                                'block text-[13px] font-medium',
+                                locale === 'my' ? 'leading-[1.5]' : 'leading-none',
+                            )}
+                        >
+                            {t('packages.cg_net_catalog.type_label')}
+                        </span>
+                        <div
+                            className={cn(
+                                'mt-3 w-full max-w-full overflow-x-auto',
+                                locale === 'my' && '-translate-y-px',
+                            )}
+                        >
+                            <div
+                                className="flex h-8 w-max flex-nowrap gap-1 rounded-[8px] bg-muted/70 p-0.5 shadow-inner"
+                                role="tablist"
+                                aria-labelledby="line-type-filter-label"
+                            >
+                                {typeOptions.map((option) => (
+                                    <TypeTab
+                                        key={option.value}
+                                        active={type === option.value}
+                                        count={option.count}
+                                        onClick={() => onTypeChange(option.value)}
+                                    >
+                                        {option.label}
+                                    </TypeTab>
+                                ))}
+                            </div>
                         </div>
                     </div>
-                    {visibleProducts.length === 0 ? (
-                        <div className="flex flex-col items-center gap-3 px-4 py-12 text-center">
-                            <span className="flex size-11 items-center justify-center rounded-full bg-primary/10 text-primary">
-                                <PackageIcon className="size-5" />
-                            </span>
-                            <p className="text-sm text-muted-foreground">
-                                {t(
-                                    normalizedSearch || type !== 'all' || lineFilter !== 'all'
-                                        ? 'packages.cg_net_catalog.search_empty'
-                                        : 'packages.cg_net_catalog.empty',
-                                )}
-                            </p>
-                        </div>
-                    ) : (
-                        <div className="px-4 pb-3 sm:px-5">
-                            <Table>
-                                <TableHeader className="bg-transparent">
-                                    <TableRow className="border-b border-border hover:bg-transparent">
-                                        <CatalogTableHead label={t('packages.cg_net_catalog.product_id')} />
-                                        <CatalogTableHead
-                                            label={t('packages.cg_net_catalog.product')}
-                                            className="min-w-[220px]"
-                                        />
-                                        <CatalogTableHead label={t('packages.cg_net_catalog.product_line')} />
-                                        <CatalogTableHead label={t('packages.speed')} />
-                                        <CatalogTableHead label={t('packages.cg_net_catalog.total_data')} />
-                                        <CatalogTableHead label={t('packages.cg_net_catalog.month_cycle')} />
-                                        <CatalogTableHead label={t('packages.cg_net_catalog.type')} />
-                                        <CatalogTableHead label={t('packages.price')} />
-                                        <CatalogTableHead label={t('packages.cg_net_catalog.installation_fee')} />
-                                        <CatalogTableHead label={t('packages.cg_net_catalog.order')} />
-                                        <CatalogTableHead label={t('packages.cg_net_catalog.color')} />
-                                        <CatalogTableHead label={t('packages.cg_net_catalog.visibility')} />
-                                        <CatalogTableHead label={t('packages.cg_net_catalog.special')} />
-                                        {can('packages.update') ? (
-                                            <CatalogTableHead
-                                                label={t('common.actions')}
-                                                className="w-px text-center"
-                                                labelClassName="justify-center"
-                                            />
-                                        ) : null}
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody className="[&_td:first-child]:pl-3.5 [&_td:last-child]:pr-3.5">
-                                    {visibleProducts.map((product) => (
-                                        <CatalogProductRow
-                                            key={product.id}
-                                            product={product}
-                                            canUpdate={can('packages.update')}
-                                        />
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </div>
+                </div>
+                {canUpdate && dirtyRowCount > 0 ? (
+                    <div
+                        className={cn(
+                            'flex items-center gap-2 self-end lg:self-start',
+                            locale === 'my' ? 'lg:mt-[35px]' : 'lg:mt-[27px]',
+                        )}
+                    >
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="border-danger bg-danger/10 text-danger hover:bg-danger/20 hover:text-danger"
+                            disabled={savingAll}
+                            onClick={onDiscardAll}
+                        >
+                            <XIcon className="size-3.5" />
+                            {t('packages.cg_net_catalog.discard_all')}
+                        </Button>
+                        <Button type="button" size="sm" disabled={savingAll} onClick={onSaveAll}>
+                            {savingAll ? (
+                                <LoaderCircleIcon className="size-3.5 animate-spin" />
+                            ) : (
+                                <SaveIcon className="size-3.5" />
+                            )}
+                            {t(savingAll ? 'packages.cg_net_catalog.saving' : 'packages.cg_net_catalog.save_all')}
+                        </Button>
+                    </div>
+                ) : null}
+            </div>
+            {lineGroups.length === 0 ? (
+                <div className="px-4 py-12 text-center text-sm text-muted-foreground">
+                    {t(
+                        normalizedNetworkSearch
+                            ? 'packages.cg_net_catalog.network_search_empty'
+                            : 'packages.cg_net_catalog.lines_empty',
                     )}
-                </Card>
-            </PageContent>
+                </div>
+            ) : (
+                <div className="px-4 pb-3 sm:px-5">
+                    <Table>
+                        <TableHeader className="bg-transparent">
+                            <TableRow className="border-b border-border hover:bg-transparent">
+                                <CatalogTableHead
+                                    label={t('common.no')}
+                                    className="w-px text-center"
+                                    labelClassName="justify-center"
+                                />
+                                <CatalogTableHead
+                                    label={t('packages.network')}
+                                    className="w-[300px] min-w-[180px] max-w-[300px]"
+                                />
+                                <CatalogTableHead
+                                    label={t('packages.cg_net_catalog.product_line_en')}
+                                    className="w-[300px] min-w-[180px] max-w-[300px]"
+                                />
+                                <CatalogTableHead
+                                    label={t('packages.cg_net_catalog.product_line_my')}
+                                    className="w-[300px] min-w-[180px] max-w-[300px]"
+                                />
+                                <CatalogTableHead
+                                    label={t('packages.cg_net_catalog.product_line_zh')}
+                                    className="w-[300px] min-w-[180px] max-w-[300px]"
+                                />
+                                <CatalogTableHead label={t('packages.cg_net_catalog.package_count')} />
+                                {canUpdate ? (
+                                    <CatalogTableHead
+                                        label={t('common.actions')}
+                                        className="w-16 min-w-16 text-center"
+                                        labelClassName="justify-center"
+                                    />
+                                ) : null}
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody className="[&_td:first-child]:pl-3.5 [&_td:last-child]:pr-3.5">
+                            {lineGroups.map(([line, lineProducts], index) => {
+                                return (
+                                    <TableRow key={line}>
+                                        <TableCell className="tabular-nums text-center text-muted-foreground">
+                                            {index + 1}
+                                        </TableCell>
+                                        <TableCell className="w-[300px] min-w-[180px] max-w-[300px] whitespace-normal font-medium text-foreground">
+                                            <span className="block min-w-0 max-w-full break-words">{line}</span>
+                                        </TableCell>
+                                        <LineCustomizationEditor
+                                            line={line}
+                                            products={allProductsByName.get(line) ?? lineProducts}
+                                            packageCount={lineProducts.length}
+                                            canUpdate={canUpdate}
+                                            savingAll={savingAll}
+                                            onRowStateChange={onRowStateChange}
+                                        />
+                                    </TableRow>
+                                );
+                            })}
+                        </TableBody>
+                    </Table>
+                </div>
+            )}
+        </Card>
+    );
+}
+
+function LineCustomizationEditor({
+    line,
+    products,
+    packageCount,
+    canUpdate,
+    savingAll,
+    onRowStateChange,
+}: {
+    line: string;
+    products: Product[];
+    packageCount: number;
+    canUpdate: boolean;
+    savingAll: boolean;
+    onRowStateChange: ProductRowStateChange;
+}) {
+    const { t, locale } = useTranslation();
+    const editorId = products[0].id;
+    const form = useForm({
+        line,
+        product_line_en: products[0].product_line_en,
+        product_line_my: products[0].product_line_my,
+        product_line_zh: products[0].product_line_zh,
+    });
+    const [isEditing, setIsEditing] = useState(false);
+    const validationLocale = useRef(locale);
+
+    useEffect(() => {
+        if (validationLocale.current === locale) {
+            return;
+        }
+
+        validationLocale.current = locale;
+        localizedLineFields.forEach(({ field, language }) => {
+            if (!form.errors[field]) {
+                return;
+            }
+
+            const error = validateCgNetNetworkName(form.data[field], language, t);
+
+            if (error) {
+                form.setError(field, error);
+            }
+        });
+    }, [locale]);
+
+    const validate = (): boolean => {
+        let isValid = true;
+
+        localizedLineFields.forEach(({ field, language }) => {
+            const error = validateCgNetNetworkName(form.data[field], language, t);
+
+            if (error) {
+                form.setError(field, error);
+                isValid = false;
+            } else {
+                form.clearErrors(field);
+            }
+        });
+
+        return isValid;
+    };
+    const save = () => {
+        if (!validate()) {
+            return;
+        }
+
+        form.put('/packages/cg-net-products/line', {
+            preserveScroll: true,
+            onSuccess: () => {
+                form.setDefaults();
+                setIsEditing(false);
+            },
+        });
+    };
+    const discard = () => {
+        form.reset();
+        form.clearErrors();
+        setIsEditing(false);
+    };
+    const getUpdate = (): LineBulkUpdate => ({
+        kind: 'line',
+        line: form.data.line,
+        product_line_en: trimLocalizedName(form.data.product_line_en),
+        product_line_my: trimLocalizedName(form.data.product_line_my),
+        product_line_zh: trimLocalizedName(form.data.product_line_zh),
+    });
+    const markSaved = () => {
+        form.setDefaults();
+        setIsEditing(false);
+    };
+    const rowActions = useRef<ProductRowActions>({ getUpdate, validate, markSaved, discard });
+    rowActions.current = { getUpdate, validate, markSaved, discard };
+
+    useEffect(() => {
+        onRowStateChange(editorId, form.isDirty, rowActions.current);
+    }, [editorId, form.data, form.isDirty, onRowStateChange]);
+
+    useEffect(() => () => onRowStateChange(editorId, false, null), [editorId, onRowStateChange]);
+
+    return (
+        <>
+            {localizedLineFields.map(({ language, field }) => {
+                const value = form.data[field];
+                const label = t(`packages.cg_net_catalog.name_${language}`);
+                const input = (
+                    <Input
+                        id={`line-${language}-${editorId}`}
+                        aria-label={`${line} ${label}`}
+                        value={value ?? ''}
+                        maxLength={CG_NET_NETWORK_NAME_MAX_LENGTH}
+                        disabled={form.processing || savingAll}
+                        aria-invalid={Boolean(form.errors[field])}
+                        className="h-8"
+                        onChange={(event) => {
+                            const nextValue = event.target.value || null;
+                            form.setData(field, nextValue);
+                            const error = validateCgNetNetworkName(nextValue, language, t);
+
+                            if (error) {
+                                form.setError(field, error);
+                            } else {
+                                form.clearErrors(field);
+                            }
+                        }}
+                        onBlur={(event) => {
+                            const nextValue = trimLocalizedName(event.currentTarget.value);
+                            form.setData(field, nextValue);
+
+                            const error = validateCgNetNetworkName(nextValue, language, t);
+
+                            if (error) {
+                                form.setError(field, error);
+                            } else {
+                                form.clearErrors(field);
+                            }
+                        }}
+                    />
+                );
+
+                return (
+                    <TableCell key={field} className="w-[300px] min-w-[180px] max-w-[300px] whitespace-normal">
+                        {canUpdate && isEditing ? (
+                            <>
+                                {form.errors[field] ? (
+                                    <Tooltip>
+                                        <TooltipTrigger asChild>{input}</TooltipTrigger>
+                                        <TooltipContent
+                                            side="bottom"
+                                            sideOffset={4}
+                                            arrowClassName="fill-danger"
+                                            className="w-[var(--radix-tooltip-trigger-width)] max-w-[var(--radix-tooltip-trigger-width)] whitespace-normal break-words bg-danger text-left text-danger-foreground"
+                                        >
+                                            {form.errors[field]}
+                                        </TooltipContent>
+                                    </Tooltip>
+                                ) : (
+                                    input
+                                )}
+                            </>
+                        ) : (
+                            <span className="block min-w-0 max-w-full whitespace-normal break-words">
+                                {value?.trim() || '-'}
+                            </span>
+                        )}
+                    </TableCell>
+                );
+            })}
+            <TableCell className="tabular-nums">{packageCount}</TableCell>
+            {canUpdate ? (
+                <TableCell className="relative w-16 min-w-16 text-center">
+                    {form.errors.line ? (
+                        <p role="alert" className="mb-1 text-xs text-danger">
+                            {t(form.errors.line)}
+                        </p>
+                    ) : null}
+                    <div className="flex h-7 w-16 items-center justify-end gap-1">
+                        {form.isDirty ? (
+                            <>
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <span className="inline-flex">
+                                            <Button
+                                                type="button"
+                                                size="icon"
+                                                variant="ghost"
+                                                className="size-7 min-h-7 min-w-7 gap-0.5 rounded-[6px] bg-danger/12 px-0 text-danger transition-all duration-200 ease-out hover:scale-105 hover:bg-danger hover:text-danger-foreground hover:shadow-sm active:scale-95"
+                                                disabled={form.processing || savingAll}
+                                                aria-label={t('packages.cg_net_catalog.discard_changes')}
+                                                onClick={discard}
+                                            >
+                                                <XIcon className="size-3.5" strokeWidth={1.85} />
+                                            </Button>
+                                        </span>
+                                    </TooltipTrigger>
+                                    <TooltipContent
+                                        side="top"
+                                        sideOffset={6}
+                                        className="rounded-[4px] px-1.5 py-0.5 text-[10px]"
+                                    >
+                                        {t('packages.cg_net_catalog.discard')}
+                                    </TooltipContent>
+                                </Tooltip>
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <span className="inline-flex">
+                                            <Button
+                                                type="button"
+                                                size="icon"
+                                                variant="ghost"
+                                                className="size-7 min-h-7 min-w-7 gap-0.5 rounded-[6px] bg-primary/12 px-0 text-primary transition-all duration-200 ease-out hover:scale-105 hover:bg-primary hover:text-primary-foreground hover:shadow-sm active:scale-95"
+                                                disabled={form.processing || savingAll}
+                                                aria-label={t(
+                                                    form.processing
+                                                        ? 'packages.cg_net_catalog.saving'
+                                                        : 'packages.cg_net_catalog.save',
+                                                )}
+                                                onClick={() => save()}
+                                            >
+                                                {form.processing ? (
+                                                    <LoaderCircleIcon className="size-4 animate-spin" />
+                                                ) : (
+                                                    <SaveIcon className="size-4" />
+                                                )}
+                                            </Button>
+                                        </span>
+                                    </TooltipTrigger>
+                                    <TooltipContent
+                                        side="top"
+                                        sideOffset={6}
+                                        className="rounded-[4px] px-1.5 py-0.5 text-[10px]"
+                                    >
+                                        {t(
+                                            form.processing
+                                                ? 'packages.cg_net_catalog.saving'
+                                                : 'packages.cg_net_catalog.save',
+                                        )}
+                                    </TooltipContent>
+                                </Tooltip>
+                            </>
+                        ) : isEditing ? (
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <span className="inline-flex">
+                                        <Button
+                                            type="button"
+                                            size="icon"
+                                            variant="ghost"
+                                            className="size-7 min-h-7 min-w-7 rounded-[6px] bg-danger/12 px-0 text-danger transition-colors hover:bg-danger hover:text-danger-foreground"
+                                            disabled={form.processing || savingAll}
+                                            aria-label={t('common.cancel')}
+                                            onClick={() => setIsEditing(false)}
+                                        >
+                                            <XIcon className="size-3.5" strokeWidth={1.85} />
+                                        </Button>
+                                    </span>
+                                </TooltipTrigger>
+                                <TooltipContent
+                                    side="top"
+                                    sideOffset={6}
+                                    className="rounded-[4px] px-1.5 py-0.5 text-[10px]"
+                                >
+                                    {t('common.cancel')}
+                                </TooltipContent>
+                            </Tooltip>
+                        ) : (
+                            <TableActionButton
+                                label={t('common.edit')}
+                                icon={SquarePenIcon}
+                                tone="edit"
+                                size="sm"
+                                disabled={savingAll}
+                                onClick={() => setIsEditing(true)}
+                            />
+                        )}
+                    </div>
+                </TableCell>
+            ) : null}
         </>
     );
 }
@@ -387,7 +1255,17 @@ function TypeTab({
     );
 }
 
-function CatalogProductRow({ product, canUpdate }: { product: Product; canUpdate: boolean }) {
+function CatalogProductRow({
+    product,
+    canUpdate,
+    savingAll,
+    onRowStateChange,
+}: {
+    product: Product;
+    canUpdate: boolean;
+    savingAll: boolean;
+    onRowStateChange: ProductRowStateChange;
+}) {
     const { t, locale } = useTranslation();
     const [nameDialogOpen, setNameDialogOpen] = useState(false);
     const form = useForm({
@@ -397,16 +1275,73 @@ function CatalogProductRow({ product, canUpdate }: { product: Product; canUpdate
         product_name_my: product.product_name_my,
         product_name_zh: product.product_name_zh,
         sort_order: product.sort_order,
-        display_color: product.display_color,
+        display_color: product.display_color ?? defaultDisplayColor,
     });
+    const validationLocale = useRef(locale);
+
+    useEffect(() => {
+        if (validationLocale.current === locale) {
+            return;
+        }
+
+        validationLocale.current = locale;
+        localizedNameFields.forEach(({ field, language }) => {
+            if (!form.errors[field]) {
+                return;
+            }
+
+            const error = validateCgNetPackageName(form.data[field], language, t);
+
+            if (error) {
+                form.setError(field, error);
+            }
+        });
+    }, [locale]);
     const customName =
         locale === 'my'
             ? form.data.product_name_my
             : locale === 'zh'
               ? form.data.product_name_zh
               : form.data.product_name_en;
+    const localizedLine =
+        locale === 'my' ? product.product_line_my : locale === 'zh' ? product.product_line_zh : product.product_line_en;
 
+    const getUpdate = (): ProductBulkUpdate => ({
+        kind: 'product',
+        id: product.id,
+        is_active: form.data.is_active,
+        is_special: form.data.is_special,
+        product_name_en: trimLocalizedName(form.data.product_name_en),
+        product_name_my: trimLocalizedName(form.data.product_name_my),
+        product_name_zh: trimLocalizedName(form.data.product_name_zh),
+        sort_order: form.data.sort_order,
+        display_color: form.data.display_color,
+    });
+    const validate = (): boolean => {
+        let isValid = true;
+
+        localizedNameFields.forEach(({ field, language }) => {
+            const error = validateCgNetPackageName(form.data[field], language, t);
+
+            if (error) {
+                form.setError(field, error);
+                isValid = false;
+            } else {
+                form.clearErrors(field);
+            }
+        });
+
+        if (!isValid) {
+            setNameDialogOpen(true);
+        }
+
+        return isValid;
+    };
     const save = () => {
+        if (!validate()) {
+            return;
+        }
+
         form.put(`/packages/cg-net-products/${product.id}`, {
             preserveScroll: true,
             onSuccess: () => {
@@ -415,96 +1350,123 @@ function CatalogProductRow({ product, canUpdate }: { product: Product; canUpdate
             },
         });
     };
+    const discard = () => {
+        form.reset();
+        form.clearErrors();
+    };
+    const markSaved = () => {
+        form.setDefaults();
+        setNameDialogOpen(false);
+    };
+    const rowActions = useRef<ProductRowActions>({ getUpdate, validate, markSaved, discard });
+    rowActions.current = { getUpdate, validate, markSaved, discard };
+
+    useEffect(() => {
+        onRowStateChange(product.id, form.isDirty, rowActions.current);
+    }, [form.data, form.isDirty, onRowStateChange, product.id]);
+
+    useEffect(() => () => onRowStateChange(product.id, false, null), [onRowStateChange, product.id]);
 
     return (
         <Tooltip>
             <TooltipTrigger asChild>
                 <TableRow className={!product.is_available ? 'bg-warning/20 hover:bg-warning/25' : undefined}>
                     <TableCell>{product.product_id}</TableCell>
-                    <TableCell className="min-w-[220px] whitespace-normal">
-                        <div className="flex items-center gap-1.5 font-medium text-foreground">
-                            {product.product_name}
+                    <TableCell className="w-[260px] min-w-[220px] max-w-[260px] whitespace-normal">
+                        <div className="flex min-w-0 items-start gap-1.5 font-medium text-foreground">
+                            <span className="min-w-0 break-words">{product.product_name}</span>
                             {canUpdate ? (
                                 <DropdownMenu open={nameDialogOpen} onOpenChange={setNameDialogOpen} modal={false}>
-                                    <DropdownMenuTrigger asChild>
-                                        <button
-                                            type="button"
-                                            aria-label={`${t('common.edit')} ${product.product_name}`}
-                                            title={t('common.edit')}
-                                            className="inline-flex size-6 shrink-0 items-center justify-center rounded-[5px] text-primary transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                    <Tooltip>
+                                        <TooltipTrigger asChild>
+                                            <DropdownMenuTrigger asChild>
+                                                <button
+                                                    type="button"
+                                                    aria-label={`${t('common.edit')} ${product.product_name}`}
+                                                    className="inline-flex size-6 shrink-0 items-center justify-center rounded-[5px] text-primary transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                >
+                                                    <PencilIcon aria-hidden="true" className="size-3.5" />
+                                                </button>
+                                            </DropdownMenuTrigger>
+                                        </TooltipTrigger>
+                                        <TooltipContent
+                                            side="top"
+                                            sideOffset={6}
+                                            className="rounded-[4px] px-1.5 py-0.5 text-[10px]"
                                         >
-                                            <PencilIcon aria-hidden="true" className="size-3.5" />
-                                        </button>
-                                    </DropdownMenuTrigger>
+                                            {t('common.edit')}
+                                        </TooltipContent>
+                                    </Tooltip>
                                     <DropdownMenuContent
                                         side="right"
                                         align="start"
                                         sideOffset={8}
                                         className="w-[320px] min-w-0 space-y-3 border-border bg-card p-4 text-card-foreground shadow-lg"
                                     >
-                                        <div className="space-y-1.5">
-                                            <label
-                                                htmlFor={`product-name-en-${product.id}`}
-                                                className="text-xs font-medium text-foreground"
-                                            >
-                                                {t('packages.cg_net_catalog.product_name_en')}
-                                            </label>
-                                            <Input
-                                                id={`product-name-en-${product.id}`}
-                                                placeholder={t('packages.name_en_placeholder')}
-                                                value={form.data.product_name_en ?? ''}
-                                                disabled={form.processing}
-                                                className="h-9"
-                                                onChange={(event) =>
-                                                    form.setData('product_name_en', event.target.value || null)
-                                                }
-                                            />
+                                        <div className="border-b border-border/70 pb-2 text-sm font-bold text-foreground">
+                                            {product.product_name}
                                         </div>
-                                        <div className="space-y-1.5">
-                                            <label
-                                                htmlFor={`product-name-my-${product.id}`}
-                                                className="text-xs font-medium text-foreground"
-                                            >
-                                                {t('packages.cg_net_catalog.product_name_my')}
-                                            </label>
-                                            <Input
-                                                id={`product-name-my-${product.id}`}
-                                                placeholder={t('packages.name_my_placeholder')}
-                                                value={form.data.product_name_my ?? ''}
-                                                disabled={form.processing}
-                                                className="h-9"
-                                                onChange={(event) =>
-                                                    form.setData('product_name_my', event.target.value || null)
-                                                }
-                                            />
-                                        </div>
-                                        <div className="space-y-1.5">
-                                            <label
-                                                htmlFor={`product-name-zh-${product.id}`}
-                                                className="text-xs font-medium text-foreground"
-                                            >
-                                                {t('packages.cg_net_catalog.product_name_zh')}
-                                            </label>
-                                            <Input
-                                                id={`product-name-zh-${product.id}`}
-                                                placeholder={t('packages.name_zh_placeholder')}
-                                                value={form.data.product_name_zh ?? ''}
-                                                disabled={form.processing}
-                                                className="h-9"
-                                                onChange={(event) =>
-                                                    form.setData('product_name_zh', event.target.value || null)
-                                                }
-                                            />
-                                        </div>
+                                        {localizedNameFields.map(({ language, field }) => (
+                                            <div key={field} className="space-y-1.5">
+                                                <label
+                                                    htmlFor={`localized-${field}-${product.id}`}
+                                                    className="text-xs font-medium text-foreground"
+                                                >
+                                                    {t(`packages.cg_net_catalog.product_name_${language}`)}
+                                                </label>
+                                                <Input
+                                                    id={`localized-${field}-${product.id}`}
+                                                    placeholder={t(`packages.name_${language}_placeholder`)}
+                                                    value={form.data[field] ?? ''}
+                                                    maxLength={CG_NET_PACKAGE_NAME_MAX_LENGTH}
+                                                    disabled={form.processing || savingAll}
+                                                    aria-invalid={Boolean(form.errors[field])}
+                                                    className="h-9"
+                                                    onChange={(event) => {
+                                                        const nextValue = event.target.value || null;
+                                                        form.setData(field, nextValue);
+                                                        const error = validateCgNetPackageName(nextValue, language, t);
+
+                                                        if (error) {
+                                                            form.setError(field, error);
+                                                        } else {
+                                                            form.clearErrors(field);
+                                                        }
+                                                    }}
+                                                    onBlur={(event) => {
+                                                        const nextValue = trimLocalizedName(event.currentTarget.value);
+                                                        form.setData(field, nextValue);
+
+                                                        const error = validateCgNetPackageName(nextValue, language, t);
+
+                                                        if (error) {
+                                                            form.setError(field, error);
+                                                        } else {
+                                                            form.clearErrors(field);
+                                                        }
+                                                    }}
+                                                />
+                                                {form.errors[field] ? (
+                                                    <p role="alert" className="text-xs text-danger">
+                                                        {form.errors[field]}
+                                                    </p>
+                                                ) : null}
+                                            </div>
+                                        ))}
                                     </DropdownMenuContent>
                                 </DropdownMenu>
                             ) : null}
                         </div>
-                        {customName?.trim() ? (
-                            <div className="mt-1 text-[11px] text-muted-foreground">{customName}</div>
-                        ) : null}
+                        <div className="mt-1 break-words text-[11px] text-muted-foreground">
+                            {customName?.trim() || '-'}
+                        </div>
                     </TableCell>
-                    <TableCell>{product.product_line || '—'}</TableCell>
+                    <TableCell className="w-[200px] min-w-[180px] max-w-[200px] whitespace-normal">
+                        <div className="break-words font-medium text-foreground">{product.product_line || '—'}</div>
+                        <div className="mt-1 break-words text-[11px] text-muted-foreground">
+                            {localizedLine?.trim() || '-'}
+                        </div>
+                    </TableCell>
                     <TableCell>{product.product_speed || '—'}</TableCell>
                     <TableCell>{product.total_data || '—'}</TableCell>
                     <TableCell>
@@ -513,7 +1475,7 @@ function CatalogProductRow({ product, canUpdate }: { product: Product; canUpdate
                     <TableCell>
                         <div className="flex flex-col items-start gap-1.5">
                             <Badge variant="outline" className={productTypeBadgeClass[product.type]}>
-                                {t(`packages.cg_net_catalog.type_${product.type.toLowerCase()}`)}
+                                {t(productTypeTranslationKey(product.type))}
                             </Badge>
                         </div>
                     </TableCell>
@@ -544,7 +1506,7 @@ function CatalogProductRow({ product, canUpdate }: { product: Product; canUpdate
                             step={1}
                             aria-label={`${t('packages.cg_net_catalog.order')} ${product.product_name}`}
                             value={form.data.sort_order}
-                            disabled={!canUpdate || form.processing}
+                            disabled={!canUpdate || form.processing || savingAll}
                             className="h-9 w-20"
                             onChange={(event) => form.setData('sort_order', Number(event.target.value))}
                         />
@@ -553,11 +1515,10 @@ function CatalogProductRow({ product, canUpdate }: { product: Product; canUpdate
                         <ColorPicker
                             ariaLabel={`${t('packages.cg_net_catalog.color')} ${product.product_name}`}
                             value={form.data.display_color}
-                            disabled={!canUpdate || form.processing}
-                            formatPicker
+                            disabled={!canUpdate || form.processing || savingAll}
                             onChange={(color) => form.setData('display_color', color)}
-                            onClear={() => form.setData('display_color', null)}
-                            clearLabel={t('common.clear')}
+                            onClear={() => form.setData('display_color', defaultDisplayColor)}
+                            clearLabel={t('common.reset')}
                         />
                     </TableCell>
                     <TableCell>
@@ -566,7 +1527,7 @@ function CatalogProductRow({ product, canUpdate }: { product: Product; canUpdate
                                 type="button"
                                 aria-label={`${t('packages.cg_net_catalog.visibility')} ${product.product_name}`}
                                 aria-pressed={form.data.is_active}
-                                disabled={!canUpdate || form.processing}
+                                disabled={!canUpdate || form.processing || savingAll}
                                 onClick={() => form.setData('is_active', !form.data.is_active)}
                                 className="inline-flex items-center gap-1.5 rounded-[6px] px-2 py-1 text-xs font-medium whitespace-nowrap text-primary transition-colors hover:bg-primary/10 disabled:cursor-not-allowed disabled:text-muted-foreground"
                             >
@@ -588,7 +1549,7 @@ function CatalogProductRow({ product, canUpdate }: { product: Product; canUpdate
                             type="button"
                             aria-label={`${t('packages.cg_net_catalog.special')} ${product.product_name}`}
                             aria-pressed={form.data.is_special}
-                            disabled={!canUpdate || form.processing}
+                            disabled={!canUpdate || form.processing || savingAll}
                             onClick={() => form.setData('is_special', !form.data.is_special)}
                             className="rounded-[6px] p-1.5 transition-colors hover:bg-muted disabled:cursor-not-allowed"
                         >
@@ -602,72 +1563,72 @@ function CatalogProductRow({ product, canUpdate }: { product: Product; canUpdate
                         </button>
                     </TableCell>
                     {canUpdate ? (
-                        <TableCell className="relative text-center">
-                            <div className="flex h-full items-center justify-center gap-1">
+                        <TableCell className="relative w-16 min-w-16 text-center">
+                            <div className="flex h-7 w-16 items-center justify-end gap-1">
                                 {form.isDirty ? (
-                                    <Tooltip>
-                                        <TooltipTrigger asChild>
-                                            <span className="inline-flex">
-                                                <Button
-                                                    type="button"
-                                                    size="icon"
-                                                    variant="ghost"
-                                                    className="size-7 min-h-7 min-w-7 gap-0.5 rounded-[6px] bg-danger/12 px-0 text-danger transition-all duration-200 ease-out hover:scale-105 hover:bg-danger hover:text-danger-foreground hover:shadow-sm active:scale-95"
-                                                    disabled={form.processing}
-                                                    aria-label={t('packages.cg_net_catalog.discard_changes')}
-                                                    onClick={() => form.reset()}
-                                                >
-                                                    <XIcon className="size-3.5" strokeWidth={1.85} />
-                                                </Button>
-                                            </span>
-                                        </TooltipTrigger>
-                                        <TooltipContent
-                                            side="top"
-                                            sideOffset={6}
-                                            className="rounded-[4px] px-1.5 py-0.5 text-[10px]"
-                                        >
-                                            {t('packages.cg_net_catalog.discard_changes')}
-                                        </TooltipContent>
-                                    </Tooltip>
-                                ) : (
-                                    <span aria-hidden="true" className="size-7 shrink-0" />
-                                )}
-                                <Tooltip>
-                                    <TooltipTrigger asChild>
-                                        <span className="inline-flex">
-                                            <Button
-                                                type="button"
-                                                size="icon"
-                                                variant="ghost"
-                                                className="size-7 min-h-7 min-w-7 gap-0.5 rounded-[6px] bg-primary/12 px-0 text-primary transition-all duration-200 ease-out hover:scale-105 hover:bg-primary hover:text-primary-foreground hover:shadow-sm active:scale-95"
-                                                disabled={form.processing}
-                                                aria-label={t(
+                                    <>
+                                        <Tooltip>
+                                            <TooltipTrigger asChild>
+                                                <span className="inline-flex">
+                                                    <Button
+                                                        type="button"
+                                                        size="icon"
+                                                        variant="ghost"
+                                                        className="size-7 min-h-7 min-w-7 gap-0.5 rounded-[6px] bg-danger/12 px-0 text-danger transition-all duration-200 ease-out hover:scale-105 hover:bg-danger hover:text-danger-foreground hover:shadow-sm active:scale-95"
+                                                        disabled={form.processing || savingAll}
+                                                        aria-label={t('packages.cg_net_catalog.discard_changes')}
+                                                        onClick={discard}
+                                                    >
+                                                        <XIcon className="size-3.5" strokeWidth={1.85} />
+                                                    </Button>
+                                                </span>
+                                            </TooltipTrigger>
+                                            <TooltipContent
+                                                side="top"
+                                                sideOffset={6}
+                                                className="rounded-[4px] px-1.5 py-0.5 text-[10px]"
+                                            >
+                                                {t('packages.cg_net_catalog.discard')}
+                                            </TooltipContent>
+                                        </Tooltip>
+                                        <Tooltip>
+                                            <TooltipTrigger asChild>
+                                                <span className="inline-flex">
+                                                    <Button
+                                                        type="button"
+                                                        size="icon"
+                                                        variant="ghost"
+                                                        className="size-7 min-h-7 min-w-7 gap-0.5 rounded-[6px] bg-primary/12 px-0 text-primary transition-all duration-200 ease-out hover:scale-105 hover:bg-primary hover:text-primary-foreground hover:shadow-sm active:scale-95"
+                                                        disabled={form.processing || savingAll}
+                                                        aria-label={t(
+                                                            form.processing
+                                                                ? 'packages.cg_net_catalog.saving'
+                                                                : 'packages.cg_net_catalog.save',
+                                                        )}
+                                                        onClick={() => save()}
+                                                    >
+                                                        {form.processing ? (
+                                                            <LoaderCircleIcon className="size-4 animate-spin" />
+                                                        ) : (
+                                                            <SaveIcon className="size-4" />
+                                                        )}
+                                                    </Button>
+                                                </span>
+                                            </TooltipTrigger>
+                                            <TooltipContent
+                                                side="top"
+                                                sideOffset={6}
+                                                className="rounded-[4px] px-1.5 py-0.5 text-[10px]"
+                                            >
+                                                {t(
                                                     form.processing
                                                         ? 'packages.cg_net_catalog.saving'
                                                         : 'packages.cg_net_catalog.save',
                                                 )}
-                                                onClick={save}
-                                            >
-                                                {form.processing ? (
-                                                    <LoaderCircleIcon className="size-4 animate-spin" />
-                                                ) : (
-                                                    <SaveIcon className="size-4" />
-                                                )}
-                                            </Button>
-                                        </span>
-                                    </TooltipTrigger>
-                                    <TooltipContent
-                                        side="top"
-                                        sideOffset={6}
-                                        className="rounded-[4px] px-1.5 py-0.5 text-[10px]"
-                                    >
-                                        {t(
-                                            form.processing
-                                                ? 'packages.cg_net_catalog.saving'
-                                                : 'packages.cg_net_catalog.save',
-                                        )}
-                                    </TooltipContent>
-                                </Tooltip>
+                                            </TooltipContent>
+                                        </Tooltip>
+                                    </>
+                                ) : null}
                             </div>
                         </TableCell>
                     ) : null}

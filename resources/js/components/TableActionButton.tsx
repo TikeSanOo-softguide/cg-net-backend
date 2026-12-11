@@ -16,6 +16,7 @@ type TableActionButtonProps = {
     className?: string;
     size?: 'sm' | 'md';
     inverted?: boolean;
+    disabled?: boolean;
 };
 
 const toneClass: Record<TableActionTone, string> = {
@@ -43,6 +44,7 @@ export function TableActionButton({
     className,
     size = 'md',
     inverted = false,
+    disabled = false,
 }: TableActionButtonProps) {
     const compact = size === 'sm';
     const actionClass = cn(
@@ -51,6 +53,7 @@ export function TableActionButton({
         'focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none',
         'size-7 rounded-[6px]',
         (inverted ? invertedToneClass : toneClass)[tone],
+        disabled && 'pointer-events-none cursor-not-allowed opacity-50',
         className,
     );
 
@@ -60,12 +63,30 @@ export function TableActionButton({
         <Tooltip>
             <TooltipTrigger asChild>
                 {href ? (
-                    <Link href={href} className={actionClass} aria-label={label} onClick={(event) => event.stopPropagation()}>
-                        {icon}
-                        <span className="sr-only">{label}</span>
-                    </Link>
+                    disabled ? (
+                        <span className={actionClass} aria-label={label} aria-disabled="true">
+                            {icon}
+                            <span className="sr-only">{label}</span>
+                        </span>
+                    ) : (
+                        <Link
+                            href={href}
+                            className={actionClass}
+                            aria-label={label}
+                            onClick={(event) => event.stopPropagation()}
+                        >
+                            {icon}
+                            <span className="sr-only">{label}</span>
+                        </Link>
+                    )
                 ) : (
-                    <button type="button" className={actionClass} aria-label={label} onClick={onClick}>
+                    <button
+                        type="button"
+                        className={actionClass}
+                        aria-label={label}
+                        disabled={disabled}
+                        onClick={onClick}
+                    >
                         {icon}
                         <span className="sr-only">{label}</span>
                     </button>

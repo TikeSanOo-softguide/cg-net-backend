@@ -15,6 +15,9 @@ type ColorPickerProps = {
     ariaLabel: string;
     onClear?: () => void;
     clearLabel?: string;
+    required?: boolean;
+    ariaInvalid?: boolean;
+    onOpenChange?: (open: boolean) => void;
     disabled?: boolean;
     className?: string;
     formatPicker?: boolean;
@@ -201,29 +204,34 @@ function NativeColorPicker({
     ariaLabel,
     onClear,
     clearLabel = 'Clear',
+    required,
+    ariaInvalid,
     disabled,
     className,
 }: Omit<ColorPickerProps, 'formatPicker'>) {
     const color = value ?? '#ffffff';
 
     return (
-        <div className={cn('group/color-picker relative size-9 shrink-0', className)}>
+        <div className={cn('group/color-picker relative flex w-fit shrink-0 items-center gap-2', className)}>
             <input
                 type="color"
                 value={color}
                 onChange={(event) => onChange(event.target.value.toLowerCase())}
                 aria-label={ariaLabel}
+                aria-invalid={ariaInvalid || undefined}
+                required={required}
                 disabled={disabled}
-                className="size-9 cursor-pointer appearance-none overflow-hidden rounded-[10px] border border-input bg-surface p-0 text-foreground shadow-none outline-none transition-colors duration-200 hover:border-primary/35 focus:border-primary focus:ring-1 focus:ring-primary/40 focus:ring-offset-0 disabled:cursor-not-allowed disabled:opacity-60 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-[9px] [&::-webkit-color-swatch]:border-0 [&::-moz-color-swatch]:rounded-[9px] [&::-moz-color-swatch]:border-0"
+                className="size-9 cursor-pointer appearance-none overflow-hidden rounded-[10px] border border-input bg-surface p-0 text-foreground shadow-none outline-none transition-colors duration-200 hover:border-primary/35 focus:border-primary focus:ring-1 focus:ring-primary/40 focus:ring-offset-0 disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-danger aria-invalid:focus:border-danger aria-invalid:focus:ring-danger/25 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-[9px] [&::-webkit-color-swatch]:border-0 [&::-moz-color-swatch]:rounded-[9px] [&::-moz-color-swatch]:border-0"
             />
             {value && onClear ? (
                 <Button
                     type="button"
                     size="sm"
                     variant="ghost"
-                    className="invisible absolute left-full top-1/2 z-20 h-6 min-h-6 -translate-y-1/2 rounded-[6px] bg-popover px-1.5 text-[11px] opacity-0 shadow-sm transition-opacity group-hover/color-picker:visible group-hover/color-picker:opacity-100 focus-visible:visible focus-visible:opacity-100"
+                    aria-label={clearLabel}
                     disabled={disabled}
                     onClick={onClear}
+                    className="h-7 min-h-7 px-2 text-danger hover:bg-danger/10 hover:text-danger"
                 >
                     {clearLabel}
                 </Button>
@@ -238,6 +246,9 @@ function FormatColorPicker({
     ariaLabel,
     onClear,
     clearLabel = 'Clear',
+    required,
+    ariaInvalid,
+    onOpenChange: notifyOpenChange,
     disabled,
     className,
 }: Omit<ColorPickerProps, 'formatPicker'>) {
@@ -249,18 +260,33 @@ function FormatColorPicker({
 
     useEffect(() => setDraft(formatColor(color, format)), [color, format]);
     useEffect(() => {
+        if (!disabled || !open) {
+            return;
+        }
+
+        setOpen(false);
+        notifyOpenChange?.(false);
+    }, [disabled, open, notifyOpenChange]);
+    useEffect(() => {
         if (!open) {
             return;
         }
 
-        const closeOnScroll = () => setOpen(false);
+        const closeOnScroll = () => {
+            setOpen(false);
+            notifyOpenChange?.(false);
+        };
 
         window.addEventListener('scroll', closeOnScroll, true);
 
         return () => window.removeEventListener('scroll', closeOnScroll, true);
-    }, [open]);
+    }, [open, notifyOpenChange]);
 
     const updateColor = (nextColor: string) => {
+        if (disabled) {
+            return;
+        }
+
         onChange(nextColor);
         setDraft(formatColor(nextColor, format));
     };
@@ -274,6 +300,10 @@ function FormatColorPicker({
     };
 
     const handlePaletteKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+        if (disabled) {
+            return;
+        }
+
         const step = event.shiftKey ? 0.1 : 0.02;
         const next = { ...hsv };
 
@@ -294,6 +324,10 @@ function FormatColorPicker({
     };
 
     const inputColor = (nextDraft: string) => {
+        if (disabled) {
+            return;
+        }
+
         setDraft(nextDraft);
         const parsed = parseColorInput(nextDraft, format);
 
@@ -303,22 +337,32 @@ function FormatColorPicker({
     };
 
     return (
-        <div className={cn('group/color-picker relative size-9 shrink-0', className)}>
-            <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
-                <DropdownMenuTrigger asChild>
+        <div className={cn('group/color-picker relative flex w-fit shrink-0 items-center gap-2', className)}>
+            <DropdownMenu
+                open={open && !disabled}
+                onOpenChange={(nextOpen) => {
+                    const allowedOpen = nextOpen && !disabled;
+                    setOpen(allowedOpen);
+                    notifyOpenChange?.(allowedOpen);
+                }}
+                modal={false}
+            >
+                <DropdownMenuTrigger asChild disabled={disabled}>
                     <button
                         type="button"
                         aria-label={ariaLabel}
-                        aria-expanded={open}
+                        aria-expanded={open && !disabled}
+                        aria-required={required}
+                        aria-invalid={ariaInvalid || undefined}
                         disabled={disabled}
                         style={{ backgroundColor: color }}
-                        className="size-9 cursor-pointer rounded-[10px] border border-input shadow-sm outline-none transition-colors hover:border-primary/35 focus:border-primary focus:ring-1 focus:ring-primary/40 focus:ring-offset-0 focus-visible:border-primary focus-visible:ring-1 focus-visible:ring-primary/40 focus-visible:ring-offset-0 data-[state=open]:border-primary data-[state=open]:ring-1 data-[state=open]:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="size-9 cursor-pointer rounded-[10px] border border-input shadow-sm outline-none transition-colors hover:border-primary/35 focus:border-primary focus:ring-1 focus:ring-primary/40 focus:ring-offset-0 focus-visible:border-primary focus-visible:ring-1 focus-visible:ring-primary/40 focus-visible:ring-offset-0 data-[state=open]:border-primary data-[state=open]:ring-1 data-[state=open]:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-danger aria-invalid:focus:border-danger aria-invalid:focus:ring-danger/25"
                     />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
                     side="top"
                     align="start"
-                    className="w-[272px] space-y-3 border-border bg-popover p-3 text-popover-foreground shadow-lg"
+                    className="z-[90] w-[272px] space-y-3 border-border bg-popover p-3 text-popover-foreground shadow-lg"
                 >
                     <div className="flex rounded-[6px] bg-muted p-0.5" role="tablist" aria-label="Color format">
                         {colorFormats.map((item) => (
@@ -408,9 +452,10 @@ function FormatColorPicker({
                     type="button"
                     size="sm"
                     variant="ghost"
-                    className="invisible absolute left-full top-1/2 z-20 h-6 min-h-6 -translate-y-1/2 rounded-[6px] bg-popover px-1.5 text-[11px] opacity-0 shadow-sm transition-opacity group-hover/color-picker:visible group-hover/color-picker:opacity-100 focus-visible:visible focus-visible:opacity-100"
+                    aria-label={clearLabel}
                     disabled={disabled}
                     onClick={onClear}
+                    className="h-7 min-h-7 px-2 text-danger hover:bg-danger/10 hover:text-danger"
                 >
                     {clearLabel}
                 </Button>

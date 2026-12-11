@@ -96,12 +96,12 @@ class StaffManagementTest extends TestCase
         $this->actingAs($limitedActor, 'web')
             ->get('/staff')
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->where(
-                'roles',
-                fn ($roles): bool => $roles->doesntContain(
-                    fn (array $role): bool => $role['id'] === $superRole->id,
+            ->assertInertia(
+                fn(Assert $page) => $page->where(
+                    'roles',
+                    fn($roles): bool => $roles->doesntContain(fn(array $role): bool => $role['id'] === $superRole->id),
                 ),
-            ));
+            );
 
         $this->actingAs($limitedActor, 'web')
             ->from('/staff')
@@ -120,7 +120,7 @@ class StaffManagementTest extends TestCase
 
         $this->actingAs($limitedActor, 'web')
             ->from('/staff')
-            ->put('/staff/'.$target->id, [
+            ->put('/staff/' . $target->id, [
                 'username' => $target->username,
                 'password' => '',
                 'status' => 'active',
@@ -138,12 +138,12 @@ class StaffManagementTest extends TestCase
         $this->actingAs($superActor, 'web')
             ->get('/staff')
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->where(
-                'roles',
-                fn ($roles): bool => $roles->contains(
-                    fn (array $role): bool => $role['id'] === $superRole->id,
+            ->assertInertia(
+                fn(Assert $page) => $page->where(
+                    'roles',
+                    fn($roles): bool => $roles->contains(fn(array $role): bool => $role['id'] === $superRole->id),
                 ),
-            ));
+            );
 
         $this->actingAs($superActor, 'web')
             ->post('/staff', [
@@ -155,7 +155,9 @@ class StaffManagementTest extends TestCase
             ])
             ->assertRedirect('/staff');
 
-        $this->assertTrue(Admin::query()->where('username', 'privileged')->firstOrFail()->hasRole(AppPermissions::SuperAdmin));
+        $this->assertTrue(
+            Admin::query()->where('username', 'privileged')->firstOrFail()->hasRole(AppPermissions::SuperAdmin),
+        );
     }
 
     public function test_menu_permission_is_separate_from_view_action_permission(): void
@@ -165,9 +167,7 @@ class StaffManagementTest extends TestCase
         $admin->givePermissionTo(['customers.menu', 'roles.menu']);
         $customer = User::factory()->create();
 
-        $this->actingAs($admin, 'web')
-            ->get('/customers')
-            ->assertOk();
+        $this->actingAs($admin, 'web')->get('/customers')->assertOk();
 
         $this->actingAs($admin, 'web')
             ->withHeader('Accept', 'application/json')
@@ -177,13 +177,22 @@ class StaffManagementTest extends TestCase
         $this->actingAs($admin, 'web')
             ->get('/roles')
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->where('matrix.1.menuPermission', 'customers.menu')
-                ->where('matrix.1.permissions.0.name', 'customers.view')
-                ->has('matrix.1.permissions', 3)
-                ->where('matrix.3.module', 'service-requests')
-                ->has('matrix.3.permissions', 2)
-                ->where('matrix.3.permissions.1.name', 'service-requests.update'));
+            ->assertInertia(
+                fn(Assert $page) => $page->where(
+                    'matrix',
+                    fn($matrix): bool => $matrix->contains(
+                        fn(array $group): bool => $group['module'] === 'customers' &&
+                            $group['menuPermission'] === 'customers.menu' &&
+                            count($group['permissions']) === 3 &&
+                            $group['permissions'][0]['name'] === 'customers.view',
+                    ) &&
+                        $matrix->contains(
+                            fn(array $group): bool => $group['module'] === 'service-requests' &&
+                                count($group['permissions']) === 2 &&
+                                $group['permissions'][1]['name'] === 'service-requests.update',
+                        ),
+                ),
+            );
     }
 
     public function test_role_permission_seeder_removes_retired_permissions(): void
@@ -201,10 +210,12 @@ class StaffManagementTest extends TestCase
         ];
 
         foreach ($retiredPermissions as $name) {
-            $role->givePermissionTo(Permission::query()->create([
-                'name' => $name,
-                'guard_name' => 'web',
-            ]));
+            $role->givePermissionTo(
+                Permission::query()->create([
+                    'name' => $name,
+                    'guard_name' => 'web',
+                ]),
+            );
         }
 
         RolePermissionSeeder::sync();

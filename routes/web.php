@@ -618,6 +618,12 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
             Route::post('/cg-net-products/sync', [CgNetPackageCatalogController::class, 'sync'])
                 ->middleware('can:packages.update')
                 ->name('cg-net-products.sync');
+            Route::put('/cg-net-products/line', [CgNetPackageCatalogController::class, 'updateLine'])
+                ->middleware('can:packages.update')
+                ->name('cg-net-products.line.update');
+            Route::put('/cg-net-products/bulk-update', [CgNetPackageCatalogController::class, 'bulkUpdate'])
+                ->middleware('can:packages.update')
+                ->name('cg-net-products.bulk-update');
             Route::put('/cg-net-products/{product}', [CgNetPackageCatalogController::class, 'update'])
                 ->middleware('can:packages.update')
                 ->name('cg-net-products.update');

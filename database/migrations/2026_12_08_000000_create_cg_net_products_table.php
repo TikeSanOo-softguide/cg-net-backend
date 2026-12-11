@@ -19,6 +19,9 @@ return new class extends Migration {
             $table->unsignedInteger('month_cycle');
             $table->string('month_cycle_unit', 16);
             $table->string('product_line');
+            $table->string('product_line_en')->nullable();
+            $table->string('product_line_my')->nullable();
+            $table->string('product_line_zh')->nullable();
             $table->string('product_speed', 64);
             $table->string('total_data')->nullable();
             $table->decimal('installation_fee', 12, 2)->nullable();

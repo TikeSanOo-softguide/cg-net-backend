@@ -50,7 +50,7 @@ class CgNetProductCatalog
     {
         return match ($serviceType) {
             'FTTH' => 'FTTHProductInfoListAPI',
-            'CG' => 'CGRouterProductInfoListAPI',
+            'CG', 'CG Router' => 'CGRouterProductInfoListAPI',
             default => throw new \InvalidArgumentException('Unsupported installation service type.'),
         };
     }
