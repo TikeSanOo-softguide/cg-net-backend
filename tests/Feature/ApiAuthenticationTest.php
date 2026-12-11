@@ -542,6 +542,26 @@ class ApiAuthenticationTest extends TestCase
         $this->withToken($oldToken)->getJson('/api/user')->assertOk();
     }
 
+    public function test_login_is_allowed_on_another_device_after_the_active_token_is_revoked(): void
+    {
+        $user = User::factory()->create(['phone' => self::PHONE, 'password' => '123456']);
+        UserLog::query()->create([
+            'user_id' => $user->id,
+            'event' => 'login_success',
+            'metadata' => ['device_id' => 'previous-device-id'],
+        ]);
+        $user->createToken('previous-device');
+        $user->tokens()->delete();
+
+        $verify = $this->verifyOtpFor('+95922345678');
+
+        $this->postJson('/api/auth/login', [
+            'verification_token' => $verify['verification_token'],
+            'password' => '123456',
+            'device_id' => 'new-device-id',
+        ])->assertOk();
+    }
+
     // ---------------------------------------------------------------------
     // Password step switch
     // ---------------------------------------------------------------------
