@@ -270,7 +270,10 @@ class TopUpCardBatchController extends Controller
 
             $lockedBatch
                 ->topUpCards()
-                ->where('status', TopUpCardStatus::Active)
+                ->whereIn('status', [TopUpCardStatus::Pending->value, TopUpCardStatus::Active->value])
+                ->whereNull('redeemed_at')
+                ->whereNull('redeemed_by')
+                ->whereNull('ledger_transaction_id')
                 ->update(['status' => TopUpCardStatus::Blocked]);
             $lockedBatch->update(['status' => BatchStatus::Blocked]);
 

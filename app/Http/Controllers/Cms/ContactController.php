@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Cms\StoreContactRequest;
 use App\Http\Requests\Cms\UpdateContactRequest;
 use App\Models\Contact;
+use App\Models\SocialLink;
 use App\Support\CmsBulkDelete;
 use App\Support\CmsListing;
 use Illuminate\Http\RedirectResponse;
@@ -30,6 +31,10 @@ class ContactController extends Controller
         return Inertia::render('Cms/contact/Index', [
             'items' => $listing['paginator']->through(fn(Contact $item) => $this->payload($item)),
             'filters' => $listing['filters'],
+            'socialLinks' => SocialLink::query()
+                ->orderBy('platform')
+                ->orderBy('id')
+                ->get(['id', 'platform', 'url', 'is_active', 'created_at', 'updated_at']),
         ]);
     }
 

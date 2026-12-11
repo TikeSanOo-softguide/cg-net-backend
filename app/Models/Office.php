@@ -17,6 +17,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'address_en',
     'address_mm',
     'address_zh',
+    'latitude',
+    'longitude',
     'phone_num1',
     'phone_num2',
     'phone_num3',
@@ -33,7 +35,11 @@ class Office extends Model
 
     protected function casts(): array
     {
-        return ['cd' => 'string'];
+        return [
+            'cd' => 'string',
+            'latitude' => 'decimal:7',
+            'longitude' => 'decimal:7',
+        ];
     }
 
     public function localizedName(?string $locale = null): string

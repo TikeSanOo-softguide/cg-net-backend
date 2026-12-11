@@ -22,6 +22,8 @@ class StoreOfficeRequest extends FormRequest
             'address_en' => ['required', 'string', 'max:255'],
             'address_mm' => ['required', 'string', 'max:255'],
             'address_zh' => ['required', 'string', 'max:255'],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90', 'decimal:0,7'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180', 'decimal:0,7'],
             'phone_num1' => ['required', 'string', 'max:16', 'regex:/^(?:\+?95-?9|09)-?[2-9](?:-?[0-9]){7,10}$/'],
             'phone_num2' => ['nullable', 'string', 'max:16', 'regex:/^(?:\+?95-?9|09)-?[2-9](?:-?[0-9]){7,10}$/'],
             'phone_num3' => ['nullable', 'string', 'max:16', 'regex:/^(?:\+?95-?9|09)-?[2-9](?:-?[0-9]){7,10}$/'],
@@ -38,6 +40,12 @@ class StoreOfficeRequest extends FormRequest
             'phone_num1.regex' => __('top_up_cards.validation.office_phone_invalid'),
             'phone_num2.regex' => __('top_up_cards.validation.office_phone_invalid'),
             'phone_num3.regex' => __('top_up_cards.validation.office_phone_invalid'),
+            'latitude.between' => __('regions.validation.latitude_between'),
+            'latitude.decimal' => __('regions.validation.latitude_decimal'),
+            'latitude.numeric' => __('regions.validation.latitude_between'),
+            'longitude.between' => __('regions.validation.longitude_between'),
+            'longitude.decimal' => __('regions.validation.longitude_decimal'),
+            'longitude.numeric' => __('regions.validation.longitude_between'),
         ];
     }
 }
