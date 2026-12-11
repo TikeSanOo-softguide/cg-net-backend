@@ -18,6 +18,14 @@ class InstallationApplicationStatusNotificationService
     public function notify(InstallationApplication $application): void
     {
         InstallationApplicationStatusChanged::dispatch($application);
+        app(ServiceRequestStatusPublisher::class)->publish(
+            userId: (int) $application->user_id,
+            type: 'installation_application',
+            id: (int) $application->id,
+            status: $application->status,
+            ticketNumber: $application->ticket_number,
+            sendPush: false,
+        );
 
         $user = $application->user;
         if (!$user) {

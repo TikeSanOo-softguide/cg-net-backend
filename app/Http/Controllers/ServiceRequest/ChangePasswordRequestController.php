@@ -9,6 +9,7 @@ use App\Enums\RequestStatus;
 use App\Http\Controllers\Controller;
 use App\Models\ChangePasswordRequest;
 use App\Services\AdminNotification\AdminNotificationReadStatus;
+use App\Services\ServiceRequest\ServiceRequestStatusPublisher;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rules\Enum;
@@ -79,20 +80,35 @@ class ChangePasswordRequestController extends Controller
         ]);
     }
 
-    public function updateStatus(Request $request, ChangePasswordRequest $changePasswordRequest): RedirectResponse
-    {
+    public function updateStatus(
+        Request $request,
+        ChangePasswordRequest $changePasswordRequest,
+        ServiceRequestStatusPublisher $publisher,
+    ): RedirectResponse {
         $validated = $request->validate(['status' => ['required', new Enum(RequestStatus::class)]]);
+        $status = ServiceRequestStatusPublisher::status($validated['status']);
+        $previous = $changePasswordRequest->status;
 
         activity(ActivityLogName::ChangePasswordRequest->value)
             ->causedBy($request->user())
             ->performedOn($changePasswordRequest)
             ->event(ActivityLogEvent::StatusUpdated->value)
-            ->log($validated['status']);
+            ->log($status->value);
 
         $changePasswordRequest->update([
-            'status' => $validated['status'],
+            'status' => $status,
             'admin_id' => $request->user()->id,
         ]);
+
+        if ($previous !== $changePasswordRequest->fresh()->status) {
+            $publisher->publish(
+                userId: (int) $changePasswordRequest->user_id,
+                type: 'change_password',
+                id: (int) $changePasswordRequest->id,
+                status: $changePasswordRequest->status,
+                ticketNumber: $changePasswordRequest->ticket_number,
+            );
+        }
 
         return back()->with('success', 'change_password.status_updated');
     }

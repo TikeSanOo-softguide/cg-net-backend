@@ -188,6 +188,8 @@ class ServiceRequestApiTest extends TestCase
                 ],
                 'address' => 'Customer address',
                 'contact_phone' => '95922345678',
+                'latitude' => 16.8661,
+                'longitude' => 96.1951,
             ])
             ->assertCreated()
             ->assertJsonPath('data.status', 'under_review');
@@ -223,6 +225,8 @@ class ServiceRequestApiTest extends TestCase
             ],
             'address' => 'Customer address',
             'contact_phone' => '09922345678',
+            'latitude' => 16.8661,
+            'longitude' => 96.1951,
             'note' => 'Please install soon.',
             'id_type' => 'NRC',
             'id_name' => 'Test Customer',
@@ -1164,6 +1168,8 @@ class ServiceRequestApiTest extends TestCase
                     'package_detail' => $packageDetail,
                     'address' => 'Customer address',
                     'contact_phone' => '95922345678',
+                    'latitude' => 16.8661,
+                    'longitude' => 96.1951,
                     'note' => 'Please install soon.',
                 ],
                 ['Accept' => 'application/json'],
@@ -1177,6 +1183,8 @@ class ServiceRequestApiTest extends TestCase
                 'package_detail' => $packageDetail,
                 'address' => 'Customer address',
                 'contact_phone' => '95922345678',
+                'latitude' => 16.8661,
+                'longitude' => 96.1951,
                 'note' => 'Please install soon.',
                 'status' => 'under_review',
                 'photos' => [
@@ -1209,6 +1217,40 @@ class ServiceRequestApiTest extends TestCase
             ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('contact_phone');
+
+        $this->assertDatabaseCount('installation_applications', 0);
+    }
+
+    public function test_installation_application_requires_latitude_and_longitude(): void
+    {
+        $user = User::factory()->create();
+        $token = $user->createToken('service-requests')->plainTextToken;
+        $payload = [
+            'contact_name' => 'Test Customer',
+            'service_type' => 'FTTH',
+            'package_detail' => [
+                'product_id' => '249',
+                'product_name' => '100M office',
+                'product_price' => 2000,
+                'installation_fee' => 500,
+                'month_cycle' => 1,
+            ],
+            'address' => 'Customer address',
+            'contact_phone' => '95922345678',
+        ];
+
+        $this->withToken($token)
+            ->postJson('/api/installation-application/create', $payload)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['latitude', 'longitude']);
+
+        $this->withToken($token)
+            ->postJson('/api/installation-application/create', [
+                ...$payload,
+                'latitude' => 16.8661,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('longitude');
 
         $this->assertDatabaseCount('installation_applications', 0);
     }

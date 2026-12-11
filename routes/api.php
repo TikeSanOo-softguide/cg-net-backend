@@ -12,6 +12,8 @@ use App\Http\Controllers\Api\Customer\ProfileController;
 use App\Http\Controllers\Api\DeviceToken\DeviceTokenController;
 use App\Http\Controllers\Api\InternetBill\InternetBillController;
 use App\Http\Controllers\Api\Gallery\GalleryController;
+use App\Http\Controllers\Api\Geocoding\ForwardGeocodeController;
+use App\Http\Controllers\Api\Geocoding\ReverseGeocodeController;
 use App\Http\Controllers\Api\News\NewsController;
 use App\Http\Controllers\Api\Notification\AnnouncementController;
 use App\Http\Controllers\Api\Notification\InboxController;
@@ -189,6 +191,8 @@ Route::middleware(['auth:sanctum', 'throttle:60,1'])->group(function () {
     Route::prefix('installation-application')->group(function () {
         Route::get('/', [BroadbandApplicationRequestController::class, 'index']);
         Route::get('/products', [BroadbandApplicationRequestController::class, 'products']);
+        Route::get('/reverse-geocode', ReverseGeocodeController::class);
+        Route::get('/geocode', ForwardGeocodeController::class);
         Route::post('/create', [BroadbandApplicationRequestController::class, 'store']);
         Route::get('/{installationApplication}', [BroadbandApplicationRequestController::class, 'show']);
         Route::put('/{installationApplication}', [BroadbandApplicationRequestController::class, 'update']);
