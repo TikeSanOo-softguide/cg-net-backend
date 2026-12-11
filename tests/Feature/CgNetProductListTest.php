@@ -43,6 +43,7 @@ class CgNetProductListTest extends TestCase
             ->assertJsonPath('ErrCode', 0)
             ->assertJsonPath('Message', 'ok')
             ->assertJsonPath('result.0.productID', '236')
+            ->assertJsonMissingPath('result.0.serviceType')
             ->assertJsonPath('result.0.productName', 'CG-NET-79元_无限网卡_月')
             ->assertJsonPath('result.0.productPrice', 79)
             ->assertJsonPath('result.0.monthCycle', 1)

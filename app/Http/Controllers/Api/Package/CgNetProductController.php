@@ -29,10 +29,7 @@ class CgNetProductController extends Controller
                 'error' => $exception->getMessage(),
             ]);
 
-            return response()->json(
-                ApiMessage::attach(MessageCode::PkgCatalogUnavailable),
-                503,
-            );
+            return response()->json(ApiMessage::attach(MessageCode::PkgCatalogUnavailable), 503);
         }
 
         return response()->json([
@@ -60,23 +57,19 @@ class CgNetProductController extends Controller
     private function productsForType(string $type): JsonResponse
     {
         try {
-            $products = $type === 'CG_NET'
-                ? $this->catalog->products()
-                : $this->catalog->productsForServiceType($type);
+            $products = $type === 'CG_NET' ? $this->catalog->products() : $this->catalog->productsForServiceType($type);
         } catch (RuntimeException $exception) {
             Log::warning('Chen Guang product catalog unavailable.', [
                 'type' => $type,
                 'error' => $exception->getMessage(),
             ]);
 
-            return response()->json(
-                ApiMessage::attach(MessageCode::PkgCatalogUnavailable),
-                503,
-            );
+            return response()->json(ApiMessage::attach(MessageCode::PkgCatalogUnavailable), 503);
         }
 
+        $customizationTypes = $type === 'CG' ? ['CG', 'CG Router'] : [$type];
         $customizations = CgNetProduct::query()
-            ->where('type', $type)
+            ->whereIn('type', $customizationTypes)
             ->whereIn('product_id', array_column($products, 'productID'))
             ->get()
             ->keyBy('product_id');
@@ -86,7 +79,7 @@ class CgNetProductController extends Controller
             ->map(function (array $product, int $index) use ($customizations): ?array {
                 $customization = $customizations->get($product['productID']);
 
-                if ($customization !== null && ! $customization->is_active) {
+                if ($customization !== null && !$customization->is_active) {
                     return null;
                 }
 
@@ -95,6 +88,9 @@ class CgNetProductController extends Controller
                     'productNameEn' => $customization?->product_name_en ?? $product['productName'],
                     'productNameMy' => $customization?->product_name_my ?? $product['productName'],
                     'productNameZh' => $customization?->product_name_zh ?? $product['productName'],
+                    'productLineEn' => $customization?->product_line_en ?? $product['productLine'],
+                    'productLineMy' => $customization?->product_line_my ?? $product['productLine'],
+                    'productLineZh' => $customization?->product_line_zh ?? $product['productLine'],
                     'displayColor' => $customization?->display_color,
                     'isSpecial' => $customization?->is_special ?? false,
                     'sortOrder' => $customization?->sort_order ?? $index,
@@ -102,10 +98,10 @@ class CgNetProductController extends Controller
             })
             ->filter()
             ->sort(function (array $left, array $right): int {
-                return ($left['sortOrder'] <=> $right['sortOrder'])
-                    ?: ((int) $right['isSpecial'] <=> (int) $left['isSpecial'])
-                    ?: strcasecmp($left['productName'], $right['productName'])
-                    ?: strcmp($left['productID'], $right['productID']);
+                return $left['sortOrder'] <=> $right['sortOrder'] ?:
+                    (int) $right['isSpecial'] <=> (int) $left['isSpecial'] ?:
+                    strcasecmp($left['productName'], $right['productName']) ?:
+                    strcmp($left['productID'], $right['productID']);
             })
             ->values()
             ->all();

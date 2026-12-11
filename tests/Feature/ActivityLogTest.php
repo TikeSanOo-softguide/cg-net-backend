@@ -33,9 +33,7 @@ class ActivityLogTest extends TestCase
         $this->actingAs($admin, 'web')
             ->get('/logs/activity')
             ->assertOk()
-            ->assertInertia(
-                fn(Assert $page) => $page->where('filterOptions.event', ActivityLogEvent::values()),
-            );
+            ->assertInertia(fn(Assert $page) => $page->where('filterOptions.event', ActivityLogEvent::values()));
     }
 
     public function test_activity_log_index_exposes_events_for_the_selected_log(): void
@@ -43,46 +41,65 @@ class ActivityLogTest extends TestCase
         $admin = Admin::factory()->create();
         $user = User::factory()->create();
 
-        activity(ActivityLogName::Customers->value)->causedBy($admin)->performedOn($user)->event(ActivityLogEvent::Created->value)->log('customer_created');
+        activity(ActivityLogName::Customers->value)
+            ->causedBy($admin)
+            ->performedOn($user)
+            ->event(ActivityLogEvent::Created->value)
+            ->log('customer_created');
 
-        activity(ActivityLogName::Customers->value)->causedBy($admin)->performedOn($user)->event(ActivityLogEvent::Updated->value)->log('customer_updated');
-        activity(ActivityLogName::PackageOrders->value)->causedBy($admin)->event(ActivityLogEvent::Completed->value)->log('order_completed');
+        activity(ActivityLogName::Customers->value)
+            ->causedBy($admin)
+            ->performedOn($user)
+            ->event(ActivityLogEvent::Updated->value)
+            ->log('customer_updated');
+        activity(ActivityLogName::PackageOrders->value)
+            ->causedBy($admin)
+            ->event(ActivityLogEvent::Completed->value)
+            ->log('order_completed');
 
-        $this->actingAs($admin, 'web')
-            ->get('/logs/activity?log=customers')
-            ->assertOk()
-            ->assertInertia(
-                fn(Assert $page) => $page
-                    ->component('Logs/ActivityLog/Index')
-                    ->where('filterOptions.event', ActivityLogName::eventMap()[ActivityLogName::Customers->value])
-                    ->where('filterOptions.log', ActivityLogName::groupedValues())
-                    ->where('filterOptions.log.0.group', 'menu.customers_list')
-                    ->where('filterOptions.log.0.options.0', 'customers')
-                    ->where('filterOptions.log.1.group', 'menu.billing')
-                    ->where('filterOptions.log.1.options', ['package_orders', 'bill_payments'])
-                    ->where('filterOptions.log.2.group', 'menu.service_requests')
-                    ->where('filterOptions.log.2.options', [
-                        'installation_application',
-                        'failure_report',
-                        'relocation_request',
-                        'change_plan_request',
-                        'change_password_request',
-                        'service-requests',
-                    ])
-                    ->where('filterOptions.log.3.group', 'menu.top_up_card_management')
-                    ->where('filterOptions.log.3.options', [
-                        'top_up_card_office',
-                        'top_up_card_batch_import',
-                        'top_up_cards',
-                    ])
-                    ->where('filterOptions.log.4.group', 'menu.notifications')
-                    ->where('filterOptions.log.4.options', [
-                        'announcement',
-                        'promotion',
-                        'push_notification',
-                        'notification_template',
-                    ])
-            );
+        $this->actingAs($admin, 'web')->get('/logs/activity?log=customers')->assertOk()->assertInertia(
+            fn(Assert $page) => $page
+                ->component('Logs/ActivityLog/Index')
+                ->where('filterOptions.event', ActivityLogName::eventMap()[ActivityLogName::Customers->value])
+                ->where('filterOptions.log', ActivityLogName::groupedValues())
+                ->where('filterOptions.log.0.group', 'menu.customers_list')
+                ->where('filterOptions.log.0.options.0', 'customers')
+                ->where('filterOptions.log.1.group', 'menu.billing')
+                ->where('filterOptions.log.1.options', ['package_orders', 'bill_payments'])
+                ->where('filterOptions.log.2.group', 'menu.service_setup')
+                ->where('filterOptions.log.2.options', [
+                    'network',
+                    'speed',
+                    'term',
+                    'addon',
+                    'package',
+                    'state',
+                    'region',
+                    'area',
+                ])
+                ->where('filterOptions.log.3.group', 'menu.service_requests')
+                ->where('filterOptions.log.3.options', [
+                    'installation_application',
+                    'failure_report',
+                    'relocation_request',
+                    'change_plan_request',
+                    'change_password_request',
+                    'service-requests',
+                ])
+                ->where('filterOptions.log.4.group', 'menu.top_up_card_management')
+                ->where('filterOptions.log.4.options', [
+                    'top_up_card_office',
+                    'top_up_card_batch_import',
+                    'top_up_cards',
+                ])
+                ->where('filterOptions.log.5.group', 'menu.notifications')
+                ->where('filterOptions.log.5.options', [
+                    'announcement',
+                    'promotion',
+                    'push_notification',
+                    'notification_template',
+                ]),
+        );
     }
 
     public function test_failure_report_activity_filter_only_exposes_status_updates(): void
@@ -102,9 +119,17 @@ class ActivityLogTest extends TestCase
         $admin = Admin::factory()->create();
         $user = User::factory()->create();
 
-        activity(ActivityLogName::Customers->value)->causedBy($admin)->performedOn($user)->event(ActivityLogEvent::Created->value)->log('customer_created');
+        activity(ActivityLogName::Customers->value)
+            ->causedBy($admin)
+            ->performedOn($user)
+            ->event(ActivityLogEvent::Created->value)
+            ->log('customer_created');
 
-        activity(ActivityLogName::Customers->value)->causedBy($admin)->performedOn($user)->event(ActivityLogEvent::Updated->value)->log('customer_updated');
+        activity(ActivityLogName::Customers->value)
+            ->causedBy($admin)
+            ->performedOn($user)
+            ->event(ActivityLogEvent::Updated->value)
+            ->log('customer_updated');
 
         $this->actingAs($admin, 'web')
             ->get('/logs/activity?event=created&log=customers')
@@ -122,13 +147,20 @@ class ActivityLogTest extends TestCase
     {
         $admin = Admin::factory()->create();
         $user = User::factory()->create();
-        $this->app->instance('request', Request::create('/customers', 'POST', server: [
-            'HTTP_X_DEVICE_ID' => '2616a47c-d2e3-4e82-a269-c52eba7130ab',
-            'HTTP_X_DEVICE_NAME' => 'Web',
-            'HTTP_X_PLATFORM' => 'web',
-            'HTTP_USER_AGENT' => 'cg-admin',
-            'REMOTE_ADDR' => '192.168.10.148',
-        ]));
+        $this->app->instance(
+            'request',
+            Request::create(
+                '/customers',
+                'POST',
+                server: [
+                    'HTTP_X_DEVICE_ID' => '2616a47c-d2e3-4e82-a269-c52eba7130ab',
+                    'HTTP_X_DEVICE_NAME' => 'Web',
+                    'HTTP_X_PLATFORM' => 'web',
+                    'HTTP_USER_AGENT' => 'cg-admin',
+                    'REMOTE_ADDR' => '192.168.10.148',
+                ],
+            ),
+        );
 
         activity(ActivityLogName::Customers->value)
             ->causedBy($admin)
@@ -226,7 +258,9 @@ class ActivityLogTest extends TestCase
             ])
             ->assertRedirect(route('regions.index'));
 
-        Area::factory()->count(15)->create(['region_id' => $region->id]);
+        Area::factory()
+            ->count(15)
+            ->create(['region_id' => $region->id]);
 
         $this->actingAs($admin, 'web')
             ->post(route('regions.areas.store'), [
@@ -262,10 +296,16 @@ class ActivityLogTest extends TestCase
                     ->where('areas.data.0.name_en', 'Updated North Area'),
             );
 
-        $this->actingAs($admin, 'web')->delete(route('regions.areas.destroy', $area))->assertRedirect(route('regions.index'));
+        $this->actingAs($admin, 'web')
+            ->delete(route('regions.areas.destroy', $area))
+            ->assertRedirect(route('regions.index'));
         Area::query()->where('region_id', $region->id)->delete();
-        $this->actingAs($admin, 'web')->delete(route('regions.regions.destroy', $region))->assertRedirect(route('regions.index'));
-        $this->actingAs($admin, 'web')->delete(route('regions.states.destroy', $state))->assertRedirect(route('regions.index'));
+        $this->actingAs($admin, 'web')
+            ->delete(route('regions.regions.destroy', $region))
+            ->assertRedirect(route('regions.index'));
+        $this->actingAs($admin, 'web')
+            ->delete(route('regions.states.destroy', $state))
+            ->assertRedirect(route('regions.index'));
 
         $this->assertSame(
             9,
@@ -298,23 +338,32 @@ class ActivityLogTest extends TestCase
         $region = Region::factory()->for($state)->create();
         $area = Area::factory()->for($region)->create();
 
-        $this->actingAs($admin, 'web')->delete(route('regions.areas.bulk-destroy'), [
-            'ids' => [$area->id],
-        ])->assertRedirect(route('regions.index'));
+        $this->actingAs($admin, 'web')
+            ->delete(route('regions.areas.bulk-destroy'), [
+                'ids' => [$area->id],
+            ])
+            ->assertRedirect(route('regions.index'));
 
-        $this->actingAs($admin, 'web')->delete(route('regions.regions.bulk-destroy'), [
-            'ids' => [$region->id],
-        ])->assertRedirect(route('regions.index'));
+        $this->actingAs($admin, 'web')
+            ->delete(route('regions.regions.bulk-destroy'), [
+                'ids' => [$region->id],
+            ])
+            ->assertRedirect(route('regions.index'));
 
-        $this->actingAs($admin, 'web')->delete(route('regions.states.bulk-destroy'), [
-            'ids' => [$state->id],
-        ])->assertRedirect(route('regions.index'));
+        $this->actingAs($admin, 'web')
+            ->delete(route('regions.states.bulk-destroy'), [
+                'ids' => [$state->id],
+            ])
+            ->assertRedirect(route('regions.index'));
 
-        foreach ([
-            ['areas_bulk_deleted', ActivityLogName::Area, $area],
-            ['regions_bulk_deleted', ActivityLogName::Region, $region],
-            ['states_bulk_deleted', ActivityLogName::State, $state],
-        ] as [$description, $logName, $model]) {
+        foreach (
+            [
+                ['areas_bulk_deleted', ActivityLogName::Area, $area],
+                ['regions_bulk_deleted', ActivityLogName::Region, $region],
+                ['states_bulk_deleted', ActivityLogName::State, $state],
+            ]
+            as [$description, $logName, $model]
+        ) {
             $activity = Activity::query()
                 ->where('log_name', $logName->value)
                 ->where('causer_id', $admin->id)

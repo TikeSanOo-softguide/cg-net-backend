@@ -10,7 +10,9 @@ use App\Services\Package\CgNetPackageCatalog;
 use App\Services\Package\CgNetPackageCatalogSync;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use RuntimeException;
@@ -24,6 +26,7 @@ class CgNetPackageCatalogController extends Controller
             'type' => ['nullable', 'in:all,FTTH,CG,CG_NET'],
             'line' => ['nullable', 'string', 'max:191'],
         ]);
+        $type = $filters['type'] ?? 'all';
 
         return Inertia::render('Package/CgNetCatalog', [
             'products' => array_map(
@@ -39,6 +42,9 @@ class CgNetPackageCatalogController extends Controller
                     'month_cycle' => $product->month_cycle,
                     'month_cycle_unit' => $product->month_cycle_unit,
                     'product_line' => $product->product_line,
+                    'product_line_en' => $product->product_line_en,
+                    'product_line_my' => $product->product_line_my,
+                    'product_line_zh' => $product->product_line_zh,
                     'product_speed' => $product->product_speed,
                     'total_data' => $product->total_data,
                     'installation_fee' =>
@@ -54,7 +60,7 @@ class CgNetPackageCatalogController extends Controller
             ),
             'filters' => [
                 'search' => trim($filters['search'] ?? ''),
-                'type' => $filters['type'] ?? 'all',
+                'type' => $type,
                 'line' => $filters['line'] ?? 'all',
             ],
         ]);
@@ -75,8 +81,8 @@ class CgNetPackageCatalogController extends Controller
 
         activity(ActivityLogName::Package->value)
             ->causedBy($request->user())
-            ->event(ActivityLogEvent::Updated->value)
-            ->log('cg_net_catalog_synced');
+            ->event(ActivityLogEvent::Synced->value)
+            ->log('package_catalog_synced');
 
         return back()->with('success', 'packages.cg_net_catalog.synced');
     }
@@ -86,12 +92,13 @@ class CgNetPackageCatalogController extends Controller
         $validated = $request->validate([
             'is_active' => ['required', 'boolean'],
             'is_special' => ['required', 'boolean'],
-            'product_name_en' => ['nullable', 'string', 'max:255'],
-            'product_name_my' => ['nullable', 'string', 'max:255'],
-            'product_name_zh' => ['nullable', 'string', 'max:255'],
+            'product_name_en' => ['nullable', 'string', 'max:100'],
+            'product_name_my' => ['nullable', 'string', 'max:100'],
+            'product_name_zh' => ['nullable', 'string', 'max:100'],
             'sort_order' => ['required', 'integer', 'min:0', 'max:2147483647'],
             'display_color' => ['nullable', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
         ]);
+        $validated = $this->trimLocalizedNames($validated, ['product_name_en', 'product_name_my', 'product_name_zh']);
 
         $product->update($validated);
 
@@ -99,8 +106,238 @@ class CgNetPackageCatalogController extends Controller
             ->causedBy($request->user())
             ->performedOn($product)
             ->event(ActivityLogEvent::Updated->value)
-            ->log('cg_net_package_product_updated');
+            ->withProperties(['product_id' => [$product->product_id]])
+            ->log('package_updated');
 
         return back()->with('success', 'packages.cg_net_catalog.updated');
+    }
+
+    public function bulkUpdate(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'products' => ['required_without:lines', 'array', 'min:1', 'max:500'],
+            'products.*.id' => ['required', 'integer', 'distinct', 'exists:cg_net_products,id'],
+            'products.*.is_active' => ['required', 'boolean'],
+            'products.*.is_special' => ['required', 'boolean'],
+            'products.*.product_name_en' => ['present', 'nullable', 'string', 'max:100'],
+            'products.*.product_name_my' => ['present', 'nullable', 'string', 'max:100'],
+            'products.*.product_name_zh' => ['present', 'nullable', 'string', 'max:100'],
+            'products.*.sort_order' => ['required', 'integer', 'min:0', 'max:2147483647'],
+            'products.*.display_color' => ['present', 'nullable', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'lines' => ['required_without:products', 'array', 'min:1', 'max:500'],
+            'lines.*.line' => ['required', 'string', 'max:191', 'distinct'],
+            'lines.*.product_line_en' => ['present', 'nullable', 'string', 'max:100'],
+            'lines.*.product_line_my' => ['present', 'nullable', 'string', 'max:100'],
+            'lines.*.product_line_zh' => ['present', 'nullable', 'string', 'max:100'],
+        ]);
+        $products = array_map(
+            fn(array $product): array => $this->trimLocalizedNames($product, [
+                'product_name_en',
+                'product_name_my',
+                'product_name_zh',
+            ]),
+            $validated['products'] ?? [],
+        );
+        $lines = array_map(
+            fn(array $line): array => $this->trimLocalizedNames($line, [
+                'product_line_en',
+                'product_line_my',
+                'product_line_zh',
+            ]),
+            $validated['lines'] ?? [],
+        );
+
+        $networkProductIds = DB::transaction(function () use ($products, $lines): array {
+            if ($products !== []) {
+                $this->bulkUpdateProducts($products);
+            }
+
+            $networkProductIds = [];
+
+            if ($lines !== []) {
+                $lineNames = array_column($lines, 'line');
+                $lineProducts = CgNetProduct::query()
+                    ->whereIn(DB::raw('TRIM(product_line)'), $lineNames)
+                    ->get(['product_id', DB::raw('TRIM(product_line) as line')]);
+                $existingLines = $lineProducts->pluck('line')->unique()->all();
+                $missingLines = array_diff($lineNames, $existingLines);
+
+                if ($missingLines !== []) {
+                    throw ValidationException::withMessages([
+                        'line' => 'packages.cg_net_catalog.line_not_found',
+                    ]);
+                }
+
+                $networkProductIds = $lineProducts->pluck('product_id')->all();
+                sort($networkProductIds, SORT_STRING);
+                $this->bulkUpdateLines($lines);
+            }
+
+            return $networkProductIds;
+        });
+
+        if ($products !== []) {
+            $productIds = CgNetProduct::query()
+                ->whereIn('id', array_column($products, 'id'))
+                ->pluck('product_id')
+                ->all();
+            sort($productIds, SORT_STRING);
+
+            activity(ActivityLogName::Package->value)
+                ->causedBy($request->user())
+                ->event(ActivityLogEvent::BulkUpdated->value)
+                ->withProperties(['product_id' => $productIds])
+                ->log('package_bulk_updated');
+        }
+
+        if ($lines !== []) {
+            activity(ActivityLogName::Network->value)
+                ->causedBy($request->user())
+                ->event(ActivityLogEvent::BulkUpdated->value)
+                ->withProperties(['product_id' => $networkProductIds])
+                ->log('network_bulk_updated');
+        }
+
+        return back()->with('success', 'packages.cg_net_catalog.updated');
+    }
+
+    public function updateLine(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'line' => ['required', 'string', 'max:191'],
+            'product_line_en' => ['nullable', 'string', 'max:100'],
+            'product_line_my' => ['nullable', 'string', 'max:100'],
+            'product_line_zh' => ['nullable', 'string', 'max:100'],
+        ]);
+        $validated = $this->trimLocalizedNames($validated, ['product_line_en', 'product_line_my', 'product_line_zh']);
+        $line = trim($validated['line']);
+        $products = CgNetProduct::query()->whereRaw('TRIM(product_line) = ?', [$line]);
+        $productIds = $products->pluck('product_id')->all();
+        sort($productIds, SORT_STRING);
+
+        if ($productIds === []) {
+            return back()->withErrors(['line' => 'packages.cg_net_catalog.line_not_found']);
+        }
+
+        $products->update([
+            'product_line_en' => $validated['product_line_en'] ?? null,
+            'product_line_my' => $validated['product_line_my'] ?? null,
+            'product_line_zh' => $validated['product_line_zh'] ?? null,
+        ]);
+
+        activity(ActivityLogName::Network->value)
+            ->causedBy($request->user())
+            ->event(ActivityLogEvent::Updated->value)
+            ->withProperties(['line' => $line, 'product_id' => $productIds])
+            ->log('network_updated');
+
+        return back()->with('success', 'packages.cg_net_catalog.updated');
+    }
+
+    /**
+     * @param  array<string, mixed>  $values
+     * @param  list<string>  $fields
+     * @return array<string, mixed>
+     */
+    private function trimLocalizedNames(array $values, array $fields): array
+    {
+        foreach ($fields as $field) {
+            if (!array_key_exists($field, $values) || !is_string($values[$field])) {
+                continue;
+            }
+
+            $trimmed = trim($values[$field]);
+            $values[$field] = $trimmed === '' ? null : $trimmed;
+        }
+
+        return $values;
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $products
+     */
+    private function bulkUpdateProducts(array $products): void
+    {
+        $fields = [
+            'is_active',
+            'is_special',
+            'product_name_en',
+            'product_name_my',
+            'product_name_zh',
+            'sort_order',
+            'display_color',
+        ];
+        $grammar = DB::connection()->getQueryGrammar();
+        $idColumn = $grammar->wrap('id');
+        $bindings = [];
+        $updates = [];
+
+        foreach ($fields as $field) {
+            $cases = [];
+
+            foreach ($products as $product) {
+                $cases[] = 'WHEN ? THEN ?';
+                $bindings[] = $product['id'];
+                $bindings[] = $product[$field];
+            }
+
+            $column = $grammar->wrap($field);
+            $updates[] = "{$column} = CASE {$idColumn} " . implode(' ', $cases) . " ELSE {$column} END";
+        }
+
+        $updates[] = $grammar->wrap('updated_at') . ' = ?';
+        $bindings[] = now()->toDateTimeString();
+        $ids = array_column($products, 'id');
+        $bindings = [...$bindings, ...$ids];
+        $idPlaceholders = implode(', ', array_fill(0, count($ids), '?'));
+
+        DB::update(
+            'UPDATE ' .
+                $grammar->wrapTable('cg_net_products') .
+                ' SET ' .
+                implode(', ', $updates) .
+                " WHERE {$idColumn} IN ({$idPlaceholders})",
+            $bindings,
+        );
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $lines
+     */
+    private function bulkUpdateLines(array $lines): void
+    {
+        $fields = ['product_line_en', 'product_line_my', 'product_line_zh'];
+        $grammar = DB::connection()->getQueryGrammar();
+        $lineColumn = 'TRIM(' . $grammar->wrap('product_line') . ')';
+        $bindings = [];
+        $updates = [];
+
+        foreach ($fields as $field) {
+            $cases = [];
+
+            foreach ($lines as $line) {
+                $cases[] = 'WHEN ? THEN ?';
+                $bindings[] = $line['line'];
+                $bindings[] = $line[$field];
+            }
+
+            $column = $grammar->wrap($field);
+            $updates[] = "{$column} = CASE {$lineColumn} " . implode(' ', $cases) . " ELSE {$column} END";
+        }
+
+        $updates[] = $grammar->wrap('updated_at') . ' = ?';
+        $bindings[] = now()->toDateTimeString();
+        $lineNames = array_column($lines, 'line');
+        $bindings = [...$bindings, ...$lineNames];
+        $linePlaceholders = implode(', ', array_fill(0, count($lineNames), '?'));
+
+        DB::update(
+            'UPDATE ' .
+                $grammar->wrapTable('cg_net_products') .
+                ' SET ' .
+                implode(', ', $updates) .
+                " WHERE {$lineColumn} IN ({$linePlaceholders})",
+            $bindings,
+        );
     }
 }
