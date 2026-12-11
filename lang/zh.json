@@ -325,7 +325,7 @@
             "search": "按联系方式搜索",
             "updated": "联系方式已更新",
             "social_links": "社交媒体和网站链接",
-            "social_links_description": "管理将在前端展示给客户的链接。",
+            "social_links_description": "管理向客户展示的链接。",
             "create_social_link": "添加链接",
             "edit_social_link": "编辑链接",
             "social_link_form_description": "添加社交媒体或网站链接。",

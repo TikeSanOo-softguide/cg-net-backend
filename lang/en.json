@@ -325,7 +325,7 @@
             "search": "Search contact point",
             "updated": "Contact updated",
             "social_links": "Social links and website",
-            "social_links_description": "Manage the links shown to customers in the frontend.",
+            "social_links_description": "Manage the links displayed to customers.",
             "create_social_link": "Add link",
             "edit_social_link": "Edit link",
             "social_link_form_description": "Add a social media or website link.",
