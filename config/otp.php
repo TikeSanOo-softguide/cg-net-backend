@@ -44,4 +44,10 @@ return [
         'brand' => env('SMSPOH_BRAND'),
         'template' => env('SMSPOH_TEMPLATE', 'Your {brand} verification code is {code}.'),
     ],
+
+    'd7' => [
+        'base_url' => env('D7_BASE_URL', 'https://api.d7networks.com'),
+        'api_token' => env('D7_API_TOKEN'),
+        'flow_id' => env('D7_OTP_FLOW_ID'),
+    ],
 ];
