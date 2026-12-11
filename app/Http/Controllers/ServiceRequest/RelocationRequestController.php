@@ -9,6 +9,7 @@ use App\Enums\RequestStatus;
 use App\Http\Controllers\Controller;
 use App\Models\RelocationRequest;
 use App\Services\AdminNotification\AdminNotificationReadStatus;
+use App\Services\ServiceRequest\ServiceRequestStatusPublisher;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rules\Enum;
@@ -76,22 +77,37 @@ class RelocationRequestController extends Controller
         ]);
     }
 
-    public function updateStatus(Request $request, RelocationRequest $relocationRequest): RedirectResponse
-    {
+    public function updateStatus(
+        Request $request,
+        RelocationRequest $relocationRequest,
+        ServiceRequestStatusPublisher $publisher,
+    ): RedirectResponse {
         $validated = $request->validate([
             'status' => ['required', new Enum(RequestStatus::class)],
         ]);
+        $status = ServiceRequestStatusPublisher::status($validated['status']);
+        $previous = $relocationRequest->status;
 
         activity(ActivityLogName::RelocationRequest->value)
             ->causedBy($request->user())
             ->performedOn($relocationRequest)
             ->event(ActivityLogEvent::StatusUpdated->value)
-            ->log($validated['status']);
+            ->log($status->value);
 
         $relocationRequest->update([
-            'status' => $validated['status'],
+            'status' => $status,
             'admin_id' => $request->user()->id,
         ]);
+
+        if ($previous !== $relocationRequest->fresh()->status) {
+            $publisher->publish(
+                userId: (int) $relocationRequest->user_id,
+                type: 'relocation',
+                id: (int) $relocationRequest->id,
+                status: $relocationRequest->status,
+                ticketNumber: $relocationRequest->ticket_number,
+            );
+        }
 
         return back()->with('success', 'requests.status_updated');
     }

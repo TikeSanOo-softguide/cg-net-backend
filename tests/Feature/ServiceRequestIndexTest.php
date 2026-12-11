@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\RequestStatus;
 use App\Events\InstallationApplicationStatusChanged;
+use App\Events\ServiceRequestStatusChanged;
 use App\Models\Admin;
 use App\Models\ChangePasswordRequest;
 use App\Models\ChangePlanRequest;
@@ -24,7 +25,10 @@ class ServiceRequestIndexTest extends TestCase
 
     public function test_admin_can_approve_or_cancel_broadband_application_and_customer_is_notified(): void
     {
-        Event::fake([InstallationApplicationStatusChanged::class]);
+        Event::fake([
+            InstallationApplicationStatusChanged::class,
+            ServiceRequestStatusChanged::class,
+        ]);
 
         $admin = Admin::factory()->create();
         $user = User::factory()->create();
@@ -52,6 +56,12 @@ class ServiceRequestIndexTest extends TestCase
             'is_read' => false,
         ]);
         Event::assertDispatched(InstallationApplicationStatusChanged::class);
+        Event::assertDispatched(
+            ServiceRequestStatusChanged::class,
+            fn (ServiceRequestStatusChanged $event) => $event->type === 'installation_application'
+                && $event->requestId === $application->id
+                && $event->status === RequestStatus::Approved,
+        );
         Notification::query()
             ->where('user_id', $user->id)
             ->where('action_type', 'installation_application')
@@ -281,5 +291,32 @@ class ServiceRequestIndexTest extends TestCase
             ->get('/service-requests/change-password?search=wifi-name-only-token')
             ->assertOk()
             ->assertInertia(fn(Assert $page) => $page->where('requests.total', 0));
+    }
+
+    public function test_admin_relocation_status_change_broadcasts_to_the_customer(): void
+    {
+        Event::fake([ServiceRequestStatusChanged::class]);
+
+        $admin = Admin::factory()->create();
+        $user = User::factory()->create();
+        $relocation = RelocationRequest::factory()->create([
+            'user_id' => $user->id,
+            'status' => RequestStatus::UnderReview,
+            'ticket_number' => 'REL-RT-1',
+        ]);
+
+        $this->actingAs($admin, 'web')
+            ->patch('/service-requests/relocations/'.$relocation->id.'/status', [
+                'status' => RequestStatus::Approved->value,
+            ])
+            ->assertRedirect();
+
+        Event::assertDispatched(
+            ServiceRequestStatusChanged::class,
+            fn (ServiceRequestStatusChanged $event) => $event->userId === $user->id
+                && $event->type === 'relocation'
+                && $event->requestId === $relocation->id
+                && $event->status === RequestStatus::Approved,
+        );
     }
 }

@@ -9,6 +9,7 @@ use App\Enums\RequestStatus;
 use App\Http\Controllers\Controller;
 use App\Models\FailureReport;
 use App\Services\AdminNotification\AdminNotificationReadStatus;
+use App\Services\ServiceRequest\ServiceRequestStatusPublisher;
 use App\Support\StoresPublicImage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -109,21 +110,34 @@ class FailureReportController extends Controller
         ]);
     }
 
-    public function updateStatus(Request $request, FailureReport $failureReport): RedirectResponse
-    {
-        $status = $request->validate([
-            'status' => ['required', Rule::enum(RequestStatus::class)],
-        ])['status'];
+    public function updateStatus(
+        Request $request,
+        FailureReport $failureReport,
+        ServiceRequestStatusPublisher $publisher,
+    ): RedirectResponse {
+        $status = ServiceRequestStatusPublisher::status(
+            $request->validate([
+                'status' => ['required', Rule::enum(RequestStatus::class)],
+            ])['status'],
+        );
+        $previous = $failureReport->status;
 
-        if ($failureReport->status !== $status) {
+        if ($previous !== $status) {
             $failureReport->update(['status' => $status]);
+            $publisher->publish(
+                userId: (int) $failureReport->user_id,
+                type: 'failure_report',
+                id: (int) $failureReport->id,
+                status: $status,
+                ticketNumber: $failureReport->ticket_number,
+            );
         }
 
         activity(ActivityLogName::FailureReport->value)
             ->causedBy($request->user())
             ->performedOn($failureReport)
             ->event(ActivityLogEvent::StatusUpdated->value)
-            ->log($status);
+            ->log($status->value);
 
         return back()->with('success', 'requests.status_updated');
     }
