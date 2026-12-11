@@ -24,7 +24,7 @@ class CustomerProfileApiTest extends TestCase
     public function test_customer_profile_returns_broadband_account_details(): void
     {
         $user = User::factory()->create([
-            'service_type' => 'CG',
+            'service_type' => 'CG Router',
             'broadband_account_number' => '12345678',
         ]);
 
@@ -58,14 +58,14 @@ class CustomerProfileApiTest extends TestCase
         $response->assertJsonPath('data.account.mobile', '95912345678');
 
         $response->assertJsonPath('data.broadbandAccount.account_number', '12345678');
-        $response->assertJsonPath('data.broadbandAccount.service_type', 'CG');
+        $response->assertJsonPath('data.broadbandAccount.service_type', 'CG Router');
 
         Http::assertSentCount(2);
         Http::assertSent(
             fn(Request $request): bool => str_ends_with(
                 (string) parse_url($request->url(), PHP_URL_PATH),
                 '/AccountInfoAPI',
-            ),
+            ) && $request['ServiceType'] === 'CG',
         );
     }
 
@@ -235,19 +235,19 @@ class CustomerProfileApiTest extends TestCase
 
         $this->withToken($token)
             ->patchJson('/api/customer/profile', [
-                'name' => '  Updated   Name  ',
+                'name' => '  X  ',
                 'phone' => '95987654321',
                 'status' => 'suspended',
             ])
             ->assertOk()
             ->assertJsonPath('data.user.id', $user->id)
-            ->assertJsonPath('data.user.name', 'Updated Name')
+            ->assertJsonPath('data.user.name', 'X')
             ->assertJsonPath('data.user.phone', '95912345678')
             ->assertJsonPath('data.user.status', 'active');
 
         $this->assertDatabaseHas('users', [
             'id' => $user->id,
-            'name' => 'Updated Name',
+            'name' => 'X',
             'phone' => '95912345678',
             'status' => 'active',
         ]);

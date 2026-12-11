@@ -51,7 +51,10 @@ class InternetBillCheckTest extends TestCase
             ->assertJsonPath('data.outstanding_amount', 128)
             ->assertJsonPath('data.customer_name', 'Maung')
             ->assertJsonPath('data.phone', '09123456789')
-            ->assertJsonPath('data.address', 'Yangon');
+            ->assertJsonPath('data.address', 'Yangon')
+            ->assertJsonPath('data.month_cycle', 1)
+            ->assertJsonPath('data.month_cycle_unit', '月')
+            ->assertJsonMissingPath('data.terms');
     }
 
     public function test_check_returns_not_found_when_the_account_does_not_match(): void

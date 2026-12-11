@@ -8,10 +8,13 @@ use App\Http\Controllers\Api\BroadbandAccount\BroadbandAccountController;
 use App\Http\Controllers\Api\Category\CategoryController;
 use App\Http\Controllers\Api\ChatFlow\ChatFlowController;
 use App\Http\Controllers\Api\Contact\ContactController;
+use App\Http\Controllers\Api\Contact\SocialLinkController;
 use App\Http\Controllers\Api\Customer\ProfileController;
 use App\Http\Controllers\Api\DeviceToken\DeviceTokenController;
 use App\Http\Controllers\Api\InternetBill\InternetBillController;
 use App\Http\Controllers\Api\Gallery\GalleryController;
+use App\Http\Controllers\Api\Geocoding\ForwardGeocodeController;
+use App\Http\Controllers\Api\Geocoding\ReverseGeocodeController;
 use App\Http\Controllers\Api\News\NewsController;
 use App\Http\Controllers\Api\Notification\AnnouncementController;
 use App\Http\Controllers\Api\Notification\InboxController;
@@ -63,10 +66,14 @@ Route::middleware('throttle:60,1')->group(function () {
         Route::get('/news/{slug}', [NewsController::class, 'show']);
         Route::get('/banners', [BannerController::class, 'show']);
         Route::get('/contacts', [ContactController::class, 'show']);
+        Route::get('/social-links', [SocialLinkController::class, 'show']);
         Route::get('/gallery', [GalleryController::class, 'index']);
         Route::get('/promotions', [PromotionController::class, 'index']);
         Route::get('/promotions/{slug}', [PromotionController::class, 'show']);
         Route::get('/cg-net-products', [CgNetProductController::class, 'index']);
+        Route::get('/products/ftth', [CgNetProductController::class, 'ftth']);
+        Route::get('/products/cg', [CgNetProductController::class, 'cg']);
+        Route::get('/products/cg-net', [CgNetProductController::class, 'cgNet']);
         Route::get('/packages', [PackageController::class, 'index']);
         Route::get('/packages/recommended', [PackageController::class, 'recommended']);
         Route::get('/packages/{id}', [PackageController::class, 'show']);
@@ -108,6 +115,7 @@ Route::middleware(['auth:sanctum', 'throttle:60,1'])->group(function () {
             'packageCredentials',
         ])->whereNumber('customerPackageId');
         Route::get('/transactions', TransactionHistoryController::class);
+        Route::get('/transactions/summary', [TransactionHistoryController::class, 'summary']);
         Route::get('/transactions/{transaction}', [TransactionHistoryController::class, 'show'])->whereNumber(
             'transaction',
         );
@@ -185,6 +193,8 @@ Route::middleware(['auth:sanctum', 'throttle:60,1'])->group(function () {
     Route::prefix('installation-application')->group(function () {
         Route::get('/', [BroadbandApplicationRequestController::class, 'index']);
         Route::get('/products', [BroadbandApplicationRequestController::class, 'products']);
+        Route::get('/reverse-geocode', ReverseGeocodeController::class);
+        Route::get('/geocode', ForwardGeocodeController::class);
         Route::post('/create', [BroadbandApplicationRequestController::class, 'store']);
         Route::get('/{installationApplication}', [BroadbandApplicationRequestController::class, 'show']);
         Route::put('/{installationApplication}', [BroadbandApplicationRequestController::class, 'update']);

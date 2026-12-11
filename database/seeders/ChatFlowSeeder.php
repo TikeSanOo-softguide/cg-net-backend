@@ -54,6 +54,10 @@ class ChatFlowSeeder extends Seeder
                 ],
             );
         }
+
+        ChatFlowOption::query()
+            ->whereNotIn('action', array_column(ChatFlowOptionAction::cases(), 'value'))
+            ->update(['is_active' => false]);
     }
 
     /**
@@ -64,9 +68,9 @@ class ChatFlowSeeder extends Seeder
         return [
             [
                 'name' => 'Welcome',
-                'message_en' => 'Mingalapar! Welcome to CG-NET Chat, which category do you want to inquiry?',
-                'message_my' => 'မင်္ဂလာပါ။ CG-NET Chat ကို ကြိုဆိုပါတယ်။ ဘယ်အမျိုးအစားကို မေးမြန်းလိုပါသလဲ။',
-                'message_zh' => '您好！欢迎来到 CG-NET 聊天服务。请问您想咨询哪个类别？',
+                'message_en' => 'Mingalapar! Welcome to Chen Guang Chat, which category do you want to inquiry?',
+                'message_my' => 'မင်္ဂလာပါ။ Chen Guang Chat ကို ကြိုဆိုပါတယ်။ ဘယ်အမျိုးအစားကို မေးမြန်းလိုပါသလဲ။',
+                'message_zh' => '您好！欢迎来到晨光聊天服务。请问您想咨询哪个类别？',
                 'is_start' => true,
             ],
             [
@@ -154,14 +158,6 @@ class ChatFlowSeeder extends Seeder
             ],
             [
                 'step' => 'Existing Customer',
-                'option_en' => 'Live Chat',
-                'option_my' => 'တိုက်ရိုက်စကားပြောခန်း',
-                'option_zh' => '在线聊天',
-                'action' => ChatFlowOptionAction::TransferAgent->value,
-                'sort_order' => 1,
-            ],
-            [
-                'step' => 'Existing Customer',
                 'option_en' => 'Call Center',
                 'option_my' => 'Call Center',
                 'option_zh' => '呼叫中心',
@@ -205,22 +201,6 @@ class ChatFlowSeeder extends Seeder
                 'option_zh' => '套餐信息',
                 'action' => ChatFlowOptionAction::GoToUrl->value,
                 'url' => 'https://cg-net-cms.vercel.app/packages',
-                'sort_order' => 2,
-            ],
-            [
-                'step' => 'Mobile Service',
-                'option_en' => 'Chat with Staff',
-                'option_my' => 'ဝန်ထမ်းနှင့် စကားပြောရန်',
-                'option_zh' => '与工作人员在线交流',
-                'action' => ChatFlowOptionAction::TransferAgent->value,
-                'sort_order' => 1,
-            ],
-            [
-                'step' => 'Welcome',
-                'option_en' => 'Chat with Staff',
-                'option_my' => 'Admin နှင့် စကားပြောရန်',
-                'option_zh' => '与管理员交谈',
-                'action' => ChatFlowOptionAction::TransferAgent->value,
                 'sort_order' => 2,
             ],
         ];

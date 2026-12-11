@@ -142,7 +142,7 @@ class DeviceTokenTest extends TestCase
 
         $this->assertSame('Bill payment failed', $message['notification']['title']);
         $this->assertStringContainsString('1,500 Points', $message['notification']['body']);
-        $this->assertStringContainsString('refunded', $message['notification']['body']);
+        $this->assertStringContainsString('could not be completed', $message['notification']['body']);
         $this->assertSame(
             [
                 'type' => 'bill_payment',
@@ -160,6 +160,10 @@ class DeviceTokenTest extends TestCase
         );
         $this->assertSame($message['notification']['title'], $message['webpush']['notification']['title']);
         $this->assertSame($message['data'], $message['webpush']['notification']['data']);
+        $this->assertSame('high', $message['android']['priority']);
+        $this->assertSame('cg_net_default', $message['android']['notification']['channel_id']);
+        $this->assertArrayNotHasKey('sound', $message['android']['notification']);
+        $this->assertSame('default', $message['apns']['payload']['aps']['sound']);
     }
 
     public function test_unknown_fcm_tokens_are_pruned(): void

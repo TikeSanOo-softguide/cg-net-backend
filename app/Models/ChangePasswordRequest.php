@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 #[
     Fillable([
         'user_id',
+        'service_type',
         'broadband_account_number',
         'ticket_number',
         'contact_name',

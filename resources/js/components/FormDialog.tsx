@@ -107,11 +107,11 @@ export function FormDialog({
                             <content.icon className="size-[18px]" strokeWidth={1.85} />
                         </div>
                         <DialogHeader className="min-w-0 flex-1 gap-1 text-left">
-                            <DialogTitle className="text-[15px] leading-snug font-semibold">
+                            <DialogTitle className="font-heading text-[15px] leading-snug font-semibold text-foreground">
                                 {content.title}
                             </DialogTitle>
                             {content.description ? (
-                                <DialogDescription className="text-left text-[13px] leading-5">
+                                <DialogDescription className="text-left text-[12.5px] leading-[18px] text-muted-foreground">
                                     {content.description}
                                 </DialogDescription>
                             ) : null}

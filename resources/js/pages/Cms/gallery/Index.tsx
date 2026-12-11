@@ -42,6 +42,10 @@ export default function GalleryIndex({ items, filters }: Props) {
                 destroyBase="/cms/gallery"
                 items={items}
                 filters={filters}
+                deleteTitleKey="cms.gallery.delete_title"
+                deleteDescriptionKey="cms.gallery.delete_description"
+                bulkDeleteTitleKey="cms.gallery.bulk_delete_title"
+                bulkDeleteDescriptionKey="cms.gallery.bulk_delete_description"
                 onCreate={() => {
                     setEditingItem(null);
                     setFormOpen(true);
@@ -103,7 +107,7 @@ export default function GalleryIndex({ items, filters }: Props) {
 
                             return (
                                 <span className="block max-w-full truncate leading-[1.7]">
-                                    {label?.trim() ? truncateText(label, 100) : '—'}
+                                    {label?.trim() ? truncateText(label, 30) : '—'}
                                 </span>
                             );
                         },

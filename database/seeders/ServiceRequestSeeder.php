@@ -31,7 +31,7 @@ class ServiceRequestSeeder extends Seeder
             ? User::query()->whereIn('id', $userIds)->orderBy('id')->get()
             : User::query()->orderByDesc('id')->limit(20)->get()->sortBy('id')->values();
 
-        if ($users->count() < 8 || ! Admin::query()->exists()) {
+        if ($users->count() < 8 || !Admin::query()->exists()) {
             throw new RuntimeException('Run AdminSeeder and CustomerSeeder before ServiceRequestSeeder.');
         }
 
@@ -64,6 +64,7 @@ class ServiceRequestSeeder extends Seeder
         ): void {
             FailureReport::factory()->create([
                 'user_id' => $user->id,
+                'service_type' => $user->service_type,
                 'broadband_account_number' => $user->broadband_account_number,
                 'ticket_number' => $ticketNumber,
                 'status' => $status,
@@ -81,6 +82,7 @@ class ServiceRequestSeeder extends Seeder
         ): void {
             RelocationRequest::factory()->create([
                 'user_id' => $user->id,
+                'service_type' => $user->service_type,
                 'broadband_account_number' => $user->broadband_account_number,
                 'ticket_number' => $ticketNumber,
                 'status' => $status,
@@ -116,6 +118,7 @@ class ServiceRequestSeeder extends Seeder
         ): void {
             ChangePasswordRequest::factory()->create([
                 'user_id' => $user->id,
+                'service_type' => $user->service_type,
                 'broadband_account_number' => $user->broadband_account_number,
                 'ticket_number' => $ticketNumber,
                 'status' => $status,

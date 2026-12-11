@@ -99,7 +99,7 @@ class BannerController extends Controller
 
         activity(ActivityLogName::Banner->value)->causedBy($request->user())->performedOn($banner)->event(ActivityLogEvent::Updated->value)->log('banner_updated');
 
-        return redirect()->route('cms.banners.index')->with('success', 'cms.banner.updated');
+        return redirect()->back()->with('success', 'cms.banner.updated');
     }
 
     public function destroy(Request $request, Banner $banner): RedirectResponse

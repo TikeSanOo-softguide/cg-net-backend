@@ -14,21 +14,21 @@ final class AdminHome
     public static function candidates(): array
     {
         return [
-            ['dashboard.view', '/dashboard'],
-            ['customers.view', '/customers'],
-            ['packages.view', '/packages'],
-            ['billing.view', '/billing/transactions'],
-            ['top-up-cards.view', '/top-up-cards/card-import'],
-            ['service-requests.view', '/service-requests/installations'],
-            ['regions.view', '/regions'],
-            ['notifications.view', '/notifications/announcements'],
-            ['support.view', '/support/conversations'],
-            ['cms.view', '/cms/banners'],
-            ['staff.view', '/staff'],
-            ['roles.view', '/roles'],
-            ['activity.view', '/activity-logs'],
-            ['reports.view', '/reports'],
-            ['settings.view', '/settings/general'],
+            ['dashboard.menu', '/dashboard'],
+            ['customers.menu', '/customers'],
+            ['packages.menu', '/packages'],
+            ['billing.menu', '/billing/transactions'],
+            ['top-up-cards.menu', '/top-up-cards/card-import'],
+            ['service-requests.menu', '/service-requests/installations'],
+            ['regions.menu', '/regions'],
+            ['notifications.menu', '/notifications/announcement'],
+            ['support.menu', '/support/conversations'],
+            ['cms.menu', '/cms/banners'],
+            ['staff.menu', '/staff'],
+            ['roles.menu', '/roles'],
+            ['activity.menu', '/logs/activity'],
+            ['reports.menu', '/reports'],
+            ['settings.menu', '/settings/general'],
         ];
     }
 

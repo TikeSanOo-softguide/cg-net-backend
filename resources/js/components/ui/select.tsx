@@ -82,7 +82,11 @@ function SelectContent({
     );
 }
 
-function SelectItem({ className, children, ...props }: React.ComponentProps<typeof SelectPrimitive.Item>) {
+type SelectItemProps = React.ComponentProps<typeof SelectPrimitive.Item> & {
+    textClassName?: string;
+};
+
+function SelectItem({ className, textClassName, children, ...props }: SelectItemProps) {
     return (
         <SelectPrimitive.Item
             data-slot="select-item"
@@ -99,7 +103,7 @@ function SelectItem({ className, children, ...props }: React.ComponentProps<type
                     <CheckIcon className="size-4" />
                 </SelectPrimitive.ItemIndicator>
             </span>
-            <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
+            <SelectPrimitive.ItemText className={textClassName}>{children}</SelectPrimitive.ItemText>
         </SelectPrimitive.Item>
     );
 }

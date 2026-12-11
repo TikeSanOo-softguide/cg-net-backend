@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Head, router } from '@inertiajs/react';
-import { PackageIcon, SearchIcon, SquarePenIcon, WalletIcon, WifiIcon, XIcon } from 'lucide-react';
+import { PackageIcon, SearchIcon, SquarePenIcon, WalletIcon, XIcon } from 'lucide-react';
 
 import { DataTable } from '@/components/DataTable';
 import type { Paginated } from '@/components/Pagination';
@@ -23,7 +23,8 @@ import { formatDate } from '@/lib/utils';
 
 type CustomerRow = CustomerFormMember & {
     wallet_balance: string;
-    broadband_connected: boolean;
+    service_type: string | null;
+    broadband_account_number: string | null;
     created_at: string | null;
 };
 
@@ -36,6 +37,7 @@ type LocalizedText = {
 type Filters = {
     search: string;
     status: string;
+    service_type: string;
     sort: string;
     direction: 'asc' | 'desc';
 };
@@ -51,6 +53,7 @@ function visitIndex(filters: Filters) {
         {
             search: filters.search || undefined,
             status: filters.status || undefined,
+            service_type: filters.service_type || undefined,
             sort: filters.sort,
             direction: filters.direction,
         },
@@ -193,6 +196,28 @@ export default function CustomersIndex({ customers, filters }: CustomersIndexPro
                                     </SelectContent>
                                 </Select>
                             </FormField>
+                            <FormField
+                                label={t('customers.service_type')}
+                                htmlFor="customer-service-type"
+                                className="w-full shrink-0 sm:w-40 mr-3"
+                                labelClassName="text-[13px]"
+                            >
+                                <Select
+                                    value={filters.service_type || 'all'}
+                                    onValueChange={(value) =>
+                                        visitIndex({ ...filters, service_type: value === 'all' ? '' : value })
+                                    }
+                                >
+                                    <SelectTrigger id="customer-service-type">
+                                        <SelectValue placeholder={t('customers.service_type')} />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">{t('common.all')}</SelectItem>
+                                        <SelectItem value="FTTH">FTTH</SelectItem>
+                                        <SelectItem value="CG">CG Router</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </FormField>
                         </div>
                     }
                     columns={[
@@ -238,16 +263,13 @@ export default function CustomersIndex({ customers, filters }: CustomersIndexPro
                             ),
                         },
                         {
-                            id: 'broadband',
-                            header: t('customers.broadband'),
+                            id: 'broadband_account_number',
+                            header: t('customers.account_number'),
+                            className: 'font-mono text-[12px]',
                             cell: (row) => (
-                                <MetaCell
-                                    icon={WifiIcon}
-                                    muted={!row.broadband_connected}
-                                    className={row.broadband_connected ? 'text-success' : undefined}
-                                >
-                                    {row.broadband_connected ? t('customers.connected') : t('customers.not_connected')}
-                                </MetaCell>
+                                <span className={!row.broadband_account_number ? 'text-muted-foreground' : undefined}>
+                                    {row.broadband_account_number || '—'}
+                                </span>
                             ),
                         },
                         {

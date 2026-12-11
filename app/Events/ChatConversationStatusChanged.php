@@ -39,12 +39,13 @@ class ChatConversationStatusChanged implements ShouldBroadcastNow
 
         return [
             'conversation_id' => $this->conversation->id,
+            'channel' => $this->conversation->channel->value,
             'status' => $status->value,
             'previous_status' => $this->previousStatus?->value,
             'agent' => $this->conversation->agent
                 ? ['id' => $this->conversation->agent->id, 'username' => $this->conversation->agent->username]
                 : null,
-            'can_send_message' => $status->isLive(),
+            'can_send_message' => $this->conversation->canSendMessage(),
             'can_select_option' => $status->isChatFlow(),
             'is_closed' => $status === ChatConversationStatus::Closed,
             'can_start_new_conversation' => $status === ChatConversationStatus::Closed,

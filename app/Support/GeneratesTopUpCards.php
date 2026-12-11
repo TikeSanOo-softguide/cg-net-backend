@@ -8,6 +8,7 @@ use App\Models\Batch;
 use App\Models\TopUpCard;
 use Carbon\CarbonInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -169,6 +170,7 @@ final class GeneratesTopUpCards
                     $rows[] = [
                         'serial_no' => $serialNo,
                         'pin' => $pinHash,
+                        'pin_encrypted' => Crypt::encryptString($pin),
                         'amount' => $amount,
                         'activated_at' => $now->toDateString(),
                         'expires_at' => $expiresAt,
@@ -216,6 +218,7 @@ final class GeneratesTopUpCards
 
         throw new RuntimeException('Unable to create unique top-up card PINs after several attempts.');
     }
+
     /**
      * @param  array<string, true>  $usedPinHashes
      */

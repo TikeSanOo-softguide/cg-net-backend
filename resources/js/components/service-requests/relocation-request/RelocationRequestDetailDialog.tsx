@@ -34,6 +34,7 @@ type RelocationRequest = {
     details?: string | null;
     current_address: string;
     new_address: string;
+    service_type: string | null;
     broadband_account_number: string | null;
     user: {
         name: string;
@@ -110,18 +111,16 @@ export function RelocationRequestDetailDialog({
     };
 
     const ticket = request.ticket_number?.trim() || '';
-    const serviceType = request.broadband_account_number?.startsWith('FTTH')
-        ? 'FTTH'
-        : request.broadband_account_number?.startsWith('CG')
-          ? t('relocation_requests.cg_router')
-          : '—';
+    const serviceType = ['CG', 'CG Router'].includes(request.service_type?.trim() || '')
+        ? t('relocation_requests.cg_router')
+        : request.service_type?.trim() || '—';
 
     return (
         <FormDialog
             open={open}
             onOpenChange={onOpenChange}
-            title={t('relocation_requests.card_title')}
-            description={t('menu.relocation_requests_description')}
+            title={t('relocation_requests.request_details_title')}
+            description={t('relocation_requests.request_details_description')}
             icon={NavigationIcon}
             size="xl"
         >
@@ -248,7 +247,7 @@ export function RelocationRequestDetailDialog({
                             <StatusBadge status={request.status} />
                         </div>
 
-                        {canUpdate && request?.status !== 'cancelled' && (
+                        {canUpdate && request.status !== 'cancelled' && nextStatus !== REQUEST_STATUS.UNDER_REVIEW && (
                             <Button
                                 type="button"
                                 size="sm"

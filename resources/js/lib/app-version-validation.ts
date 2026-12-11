@@ -2,6 +2,20 @@ import type { AppVersionFormData } from '@/components/settings/app-version/AppVe
 
 type Translate = (key: string) => string;
 
+const VERSION_RE = /^\d{1,9}(\.\d{1,9}){0,2}$/;
+
+function compareVersions(a: string, b: string): number {
+    const partsA = a.split('.').map(Number);
+    const partsB = b.split('.').map(Number);
+
+    for (let i = 0; i < Math.max(partsA.length, partsB.length); i++) {
+        const difference = (partsA[i] ?? 0) - (partsB[i] ?? 0);
+        if (difference !== 0) return difference;
+    }
+
+    return 0;
+}
+
 export function validateAppVersionField(
     field: keyof AppVersionFormData,
     data: AppVersionFormData,
@@ -21,14 +35,18 @@ export function validateAppVersionField(
         }
 
         case 'version': {
-            if (typeof value !== 'string') return t('settings.app_version.validation.version_required');
-            if (value.trim() === '') return t('settings.app_version.validation.version_required');
+            if (typeof value !== 'string' || value.trim() === '')
+                return t('settings.app_version.validation.version_required');
+            if (!VERSION_RE.test(value.trim())) return t('settings.app_version.validation.version_invalid');
             break;
         }
 
         case 'minimum_version': {
-            if (typeof value !== 'string') return t('settings.app_version.validation.minimum_version_required');
-            if (value.trim() === '') return t('settings.app_version.validation.minimum_version_required');
+            if (typeof value !== 'string' || value.trim() === '')
+                return t('settings.app_version.validation.minimum_version_required');
+            if (!VERSION_RE.test(value.trim())) return t('settings.app_version.validation.version_invalid');
+            if (VERSION_RE.test(data.version.trim()) && compareVersions(value.trim(), data.version.trim()) > 0)
+                return t('settings.app_version.validation.minimum_exceeds_version');
             break;
         }
 

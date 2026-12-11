@@ -695,7 +695,6 @@ class LedgerHealthReportService
                 $ledgerStatus,
                 [
                     LedgerTransactionStatus::Processing,
-                    LedgerTransactionStatus::Pending,
                     LedgerTransactionStatus::Review,
                 ],
                 true,
@@ -711,7 +710,7 @@ class LedgerHealthReportService
             PackageOrderStatus::Completed => $ledgerStatus !== LedgerTransactionStatus::Completed,
             PackageOrderStatus::Processing => !in_array(
                 $ledgerStatus,
-                [LedgerTransactionStatus::Processing, LedgerTransactionStatus::Pending],
+                [LedgerTransactionStatus::Processing],
                 true,
             ),
             PackageOrderStatus::Review => !in_array($ledgerStatus, [LedgerTransactionStatus::Review], true),

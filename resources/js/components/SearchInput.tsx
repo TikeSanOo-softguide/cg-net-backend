@@ -14,9 +14,19 @@ type SearchInputProps = {
     ariaLabel?: string;
     className?: string;
     size?: 'sm' | 'md';
+    placeholderTooltip?: boolean;
 };
 
-export function SearchInput({ id, value, onChange, placeholder, ariaLabel, className, size = 'md' }: SearchInputProps) {
+export function SearchInput({
+    id,
+    value,
+    onChange,
+    placeholder,
+    ariaLabel,
+    className,
+    size = 'md',
+    placeholderTooltip,
+}: SearchInputProps) {
     const { t } = useTranslation();
     const compact = size === 'sm';
     const hasValue = value.length > 0;
@@ -47,8 +57,9 @@ export function SearchInput({ id, value, onChange, placeholder, ariaLabel, class
                 value={value}
                 onChange={(event) => onChange(event.target.value)}
                 placeholder={placeholder}
+                placeholderTooltip={placeholderTooltip}
                 aria-label={ariaLabel}
-                className={cn(toolbarInputClass, ! compact && 'h-10 text-sm placeholder:text-sm')}
+                className={cn(toolbarInputClass, !compact && 'h-10 text-sm placeholder:text-sm')}
             />
         </FormControl>
     );

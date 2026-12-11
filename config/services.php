@@ -43,7 +43,6 @@ return [
     'billing' => [
         'base_url' => env('BILLING_SERVER_URL', 'https://billing-server.test'),
         'api_token' => env('BILLING_SERVER_API_TOKEN'),
-        'due_bills_endpoint' => env('BILLING_SERVER_DUE_BILLS_ENDPOINT', '/due-bills'),
         'amount_lookup_endpoint' => env('BILLING_SERVER_AMOUNT_LOOKUP_ENDPOINT', '/bill-details'),
         'extend_plan_endpoint' => env('BILLING_SERVER_EXTEND_PLAN_ENDPOINT', '/extend-plan'),
         'payment_status_endpoint' => env('BILLING_SERVER_PAYMENT_STATUS_ENDPOINT', '/payment-status'),
@@ -66,5 +65,17 @@ return [
 
     'package_activation' => [
         'driver' => env('PACKAGE_ACTIVATION_DRIVER', 'unconfigured'),
+    ],
+
+    'nominatim' => [
+        'base_url' => env('NOMINATIM_BASE_URL', 'https://nominatim.openstreetmap.org'),
+        'user_agent' => env(
+            'NOMINATIM_USER_AGENT',
+            'CG-NET-Backend/1.0 (installation reverse geocode; https://chenguangnetwork.io)',
+        ),
+        'timeout' => (int) env('NOMINATIM_TIMEOUT', 8),
+        'connect_timeout' => (int) env('NOMINATIM_CONNECT_TIMEOUT', 5),
+        'cache_ttl' => (int) env('NOMINATIM_CACHE_TTL', 2592000),
+        'min_interval_ms' => (int) env('NOMINATIM_MIN_INTERVAL_MS', 1000),
     ],
 ];

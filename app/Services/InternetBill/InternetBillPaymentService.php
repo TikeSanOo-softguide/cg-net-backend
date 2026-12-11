@@ -26,6 +26,7 @@ use App\Services\BroarbandAccount\BroadbandAccountService;
 use App\Services\CgApiTokenException;
 use App\Services\CgNetApiClient;
 use App\Services\Ledger\LedgerPoster;
+use App\Services\Package\CgNetProductCatalog;
 use App\Services\Order\OrderNumberGenerator;
 use App\Support\ApiMessage;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -39,14 +40,14 @@ use Throwable;
 
 class InternetBillPaymentService
 {
-    private const RECHARGE_REJECTED_MESSAGE = 'CG-Net rejected the recharge request.';
-    private const RECHARGE_UNKNOWN_MESSAGE = 'CG-Net did not confirm the recharge.';
+    private const RECHARGE_REJECTED_MESSAGE = 'Chen Guang rejected the recharge request.';
+    private const RECHARGE_UNKNOWN_MESSAGE = 'Chen Guang did not confirm the recharge.';
     private const RECONCILIATION_DETAILS_INCOMPLETE_MESSAGE = 'Stored recharge details are incomplete and cannot be reconciled.';
     private const RECONCILIATION_DETAILS_CHANGED_MESSAGE = 'Account recharge details changed or are unavailable during reconciliation.';
     private const RECONCILIATION_STATUS_UNAVAILABLE_MESSAGE = 'Payment status could not be checked during reconciliation.';
     private const PAYMENT_TIMEOUT_MESSAGE = 'Payment timed out waiting for billing confirmation.';
-    private const RECHARGE_NO_RESPONSE_MESSAGE = 'CG-Net recharge request did not receive a response.';
-    private const RECHARGE_INVALID_RESPONSE_MESSAGE = 'CG-Net returned an invalid recharge response.';
+    private const RECHARGE_NO_RESPONSE_MESSAGE = 'Chen Guang recharge request did not receive a response.';
+    private const RECHARGE_INVALID_RESPONSE_MESSAGE = 'Chen Guang returned an invalid recharge response.';
 
     public function __construct(
         protected CgNetApiClient $cgNet,
@@ -56,6 +57,7 @@ class InternetBillPaymentService
         protected OrderNumberGenerator $orderNumbers,
         protected BroadbandAccountService $broadbandAccounts,
         protected AdminNotificationDelivery $adminNotificationDelivery,
+        protected CgNetProductCatalog $catalog,
     ) {}
 
     /**
@@ -72,6 +74,7 @@ class InternetBillPaymentService
         ?string $remark = null,
         ?string $ipAddress = null,
         ?string $userAgent = null,
+        ?string $productId = null,
     ): array {
         $wallet = $user->wallet;
 
@@ -92,10 +95,7 @@ class InternetBillPaymentService
         $existing = LedgerTransaction::query()->with('billPayment')->where('idempotency_key', $idempotencyKey)->first();
 
         if ($existing) {
-            if (
-                (int) $existing->wallet_id !== (int) $wallet->id ||
-                ! $existing->type?->isInternetBill()
-            ) {
+            if ((int) $existing->wallet_id !== (int) $wallet->id || !$existing->type?->isInternetBill()) {
                 return $this->coded(409, MessageCode::FtthCannotReplay);
             }
 
@@ -112,14 +112,14 @@ class InternetBillPaymentService
             return $this->accountMissing();
         }
 
-        $productId = $accountInfo['productID'] ?? null;
-        $productPrice = $accountInfo['productPrice'] ?? null;
-        $product = $this->normalizeProductDetails($productId, $productPrice);
+        $resolved = $this->payableProduct($serviceType, $accountInfo, $productId);
 
-        if ($product === null) {
-            return $this->coded(502, MessageCode::FtthBillingFailed);
+        if (isset($resolved['error'])) {
+            return $resolved['error'];
         }
 
+        $product = $resolved['product'];
+        $snapshot = $resolved['snapshot'];
         $productId = $product['product_id'];
         $amount = $product['product_price'];
 
@@ -139,7 +139,7 @@ class InternetBillPaymentService
                 serviceType: $serviceType,
                 productId: $productId,
                 productPrice: $amount,
-                snapshot: $this->productSnapshot($accountInfo),
+                snapshot: $snapshot,
                 remark: $remark,
                 idempotencyKey: $idempotencyKey,
                 accountNumber: $accountNumber,
@@ -158,10 +158,7 @@ class InternetBillPaymentService
                 ->where('idempotency_key', $idempotencyKey)
                 ->firstOrFail();
 
-            if (
-                (int) $existing->wallet_id !== (int) $wallet->id ||
-                ! $existing->type?->isInternetBill()
-            ) {
+            if ((int) $existing->wallet_id !== (int) $wallet->id || !$existing->type?->isInternetBill()) {
                 return $this->coded(409, MessageCode::FtthCannotReplay);
             }
 
@@ -174,6 +171,12 @@ class InternetBillPaymentService
         if (!$billPayment) {
             throw new RuntimeException('Internet payment details were not saved with the ledger debit.');
         }
+
+        // // TEMP: force processing so the app can be tested. Remove after the test.
+        // return $this->leaveProcessing($pendingTransaction, $accountNumber, [
+        //     'outcome' => 'unknown',
+        //     'message' => 'The provider did not confirm the payment.',
+        // ]);
 
         $billingResponse = $this->submitRecharge($billPayment);
 
@@ -293,7 +296,7 @@ class InternetBillPaymentService
      */
     public function reconcile(LedgerTransaction $transaction): void
     {
-        if (! $transaction->type?->isInternetBill()) {
+        if (!$transaction->type?->isInternetBill()) {
             return;
         }
 
@@ -337,8 +340,7 @@ class InternetBillPaymentService
                 if (
                     $accountInfo === null ||
                     $currentProduct === null ||
-                    $currentProduct['product_id'] !== $payment->product_id ||
-                    $currentProduct['product_price'] !== (float) $payment->product_price
+                    !$this->rechargeDetailsStillValid($accountInfo, $payment, $currentProduct)
                 ) {
                     $status = [
                         'outcome' => 'unknown',
@@ -358,6 +360,7 @@ class InternetBillPaymentService
 
         if ($status['outcome'] === 'success') {
             $this->markPaymentSuccessful($transaction, $accountNumber, $status);
+            $this->refreshCompletedAccountSnapshot($transaction, $accountNumber);
 
             return;
         }
@@ -399,7 +402,9 @@ class InternetBillPaymentService
 
         $retrySeconds = (int) config('services.cg_api.processing_retry_seconds', 60);
 
-        ReconcileStuckInternetBillPaymentsJob::dispatch($transaction->id)->delay(now()->addSeconds(max(1, $retrySeconds)));
+        ReconcileStuckInternetBillPaymentsJob::dispatch($transaction->id)->delay(
+            now()->addSeconds(max(1, $retrySeconds)),
+        );
     }
 
     public function handleReconciliationFailure(LedgerTransaction $transaction, Throwable $exception): void
@@ -428,6 +433,94 @@ class InternetBillPaymentService
         ];
 
         $this->markPaymentForReview($transaction, $accountNumber, $status);
+    }
+
+    /**
+     * @param  array<string, mixed>  $accountInfo
+     * @return array{
+     *     product: array{product_id: string, product_price: float},
+     *     snapshot: array<string, mixed>
+     * }|array{error: array{http_status: int, body: array<string, mixed>}}
+     */
+    protected function payableProduct(string $serviceType, array $accountInfo, ?string $requestedProductId): array
+    {
+        $current = $this->normalizeProductDetails(
+            $accountInfo['productID'] ?? null,
+            $accountInfo['productPrice'] ?? null,
+        );
+
+        if ($current === null) {
+            return ['error' => $this->coded(502, MessageCode::FtthBillingFailed)];
+        }
+
+        $requested = trim((string) $requestedProductId);
+
+        if ($requested === '' || $requested === $current['product_id']) {
+            return [
+                'product' => $current,
+                'snapshot' => $this->productSnapshot($accountInfo, $accountInfo),
+            ];
+        }
+
+        $line = trim((string) ($accountInfo['productLine'] ?? ($accountInfo['product_line'] ?? '')));
+        $speed = trim((string) ($accountInfo['productSpeed'] ?? ''));
+
+        try {
+            $catalogProduct = $this->catalog->findForServiceType($serviceType, $requested);
+        } catch (RuntimeException) {
+            return ['error' => $this->coded(502, MessageCode::FtthBillingFailed)];
+        }
+
+        if (
+            $catalogProduct === null ||
+            $line === '' ||
+            $speed === '' ||
+            !$this->catalog->isMatchingBillTerm($catalogProduct, $line, $speed)
+        ) {
+            return [
+                'error' => $this->coded(422, MessageCode::FtthProductUnavailable, [
+                    'errors' => [
+                        'product_id' => [MessageCode::FtthProductUnavailable->message()],
+                    ],
+                ]),
+            ];
+        }
+
+        $product = $this->normalizeProductDetails($catalogProduct['productID'], $catalogProduct['productPrice']);
+
+        if ($product === null) {
+            return ['error' => $this->coded(502, MessageCode::FtthBillingFailed)];
+        }
+
+        return [
+            'product' => $product,
+            'snapshot' => $this->productSnapshot($catalogProduct, $accountInfo),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $accountInfo
+     * @param  array{product_id: string, product_price: float}  $currentProduct
+     */
+    protected function rechargeDetailsStillValid(array $accountInfo, BillPayment $payment, array $currentProduct): bool
+    {
+        if (
+            $currentProduct['product_id'] === $payment->product_id &&
+            $currentProduct['product_price'] === (float) $payment->product_price
+        ) {
+            return true;
+        }
+
+        $snapshot = is_array($payment->snapshot) ? $payment->snapshot : [];
+        $accountLine = trim((string) ($accountInfo['productLine'] ?? ($accountInfo['product_line'] ?? '')));
+        $accountSpeed = trim((string) ($accountInfo['productSpeed'] ?? ''));
+        $paidLine = trim((string) ($snapshot['product_line'] ?? ''));
+        $paidSpeed = trim((string) ($snapshot['product_speed'] ?? ''));
+
+        return $accountLine !== '' &&
+            $accountSpeed !== '' &&
+            $accountLine === $paidLine &&
+            $accountSpeed === $paidSpeed;
     }
 
     /**
@@ -560,6 +653,8 @@ class InternetBillPaymentService
             );
         }
 
+        $this->refreshCompletedAccountSnapshot($completedTransaction, $accountNumber);
+
         return $this->coded(200, MessageCode::FtthPaid, [
             'data' => $this->paymentResponseData(
                 $completedTransaction,
@@ -610,7 +705,9 @@ class InternetBillPaymentService
 
         $delaySeconds = (int) config('services.cg_api.processing_grace_seconds', 60);
 
-        ReconcileStuckInternetBillPaymentsJob::dispatch($transaction->id)->delay(now()->addSeconds(max(1, $delaySeconds)));
+        ReconcileStuckInternetBillPaymentsJob::dispatch($transaction->id)->delay(
+            now()->addSeconds(max(1, $delaySeconds)),
+        );
 
         $this->notifyUser(
             $transaction->wallet?->user,
@@ -737,8 +834,9 @@ class InternetBillPaymentService
             'order_no' => $billPayment?->order_no,
             'account' => $accountNumber ?? $billPayment?->broadband_account_number,
             'service_type' => $billPayment?->service_type,
-            'customer_name' => $transaction->wallet?->user?->name,
             'amount' => $transaction->amount,
+            'customer_name' => $snapshot['customer_name'] ?? null,
+            'end_time' => $snapshot['end_time'] ?? null,
             'package' => [
                 'product_id' => $billPayment?->product_id ?? ($snapshot['product_id'] ?? null),
                 'product_name' => $snapshot['product_name'] ?? null,
@@ -879,16 +977,13 @@ class InternetBillPaymentService
         return $completedTransaction;
     }
 
-    public function resolveReviewSuccessfully(LedgerTransaction $transaction, int $adminId): void
+    public function resolveReviewSuccessfully(LedgerTransaction $transaction, int $adminId, ?string $note = null): void
     {
-        $billPayment = DB::transaction(function () use ($transaction, $adminId): BillPayment {
+        $billPayment = DB::transaction(function () use ($transaction, $adminId, $note): BillPayment {
             /** @var LedgerTransaction $locked */
             $locked = LedgerTransaction::query()->whereKey($transaction->id)->lockForUpdate()->firstOrFail();
 
-            if (
-                ! $locked->type->isInternetBill() ||
-                $locked->status !== LedgerTransactionStatus::Review
-            ) {
+            if (!$locked->type->isInternetBill() || $locked->status !== LedgerTransactionStatus::Review) {
                 throw new InternetBillPaymentReviewConflict('The Internet payment is no longer awaiting review.');
             }
 
@@ -899,12 +994,13 @@ class InternetBillPaymentService
 
             $externalResponse = is_array($billPayment->external_response) ? $billPayment->external_response : [];
             $externalResponse['phase'] = 'manual_review_completed';
-            $externalResponse['resolved_by'] = $adminId;
-            $externalResponse['resolved_at'] = now()->toISOString();
 
             $locked->update([
                 'status' => LedgerTransactionStatus::Completed,
                 'posted_at' => $locked->posted_at ?? now(),
+                'note' => $note,
+                'resolved_by' => $adminId,
+                'resolved_at' => now(),
             ]);
             $billPayment->update([
                 'status' => BillPaymentStatus::Completed,
@@ -925,12 +1021,18 @@ class InternetBillPaymentService
         );
     }
 
-    public function refundReviewPayment(LedgerTransaction $transaction, User $user, int $adminId): LedgerTransaction
-    {
+    public function refundReviewPayment(
+        LedgerTransaction $transaction,
+        User $user,
+        int $adminId,
+        ?string $note = null,
+        ?string $ipAddress = null,
+        ?string $userAgent = null,
+    ): LedgerTransaction {
         $transaction->loadMissing(['billPayment', 'wallet.user']);
 
         if (
-            ! $transaction->type->isInternetBill() ||
+            !$transaction->type->isInternetBill() ||
             $transaction->status !== LedgerTransactionStatus::Review ||
             $transaction->billPayment === null
         ) {
@@ -942,8 +1044,6 @@ class InternetBillPaymentService
             ? $transaction->billPayment->external_response
             : [];
         $billingResponse['phase'] = 'manual_review_refunded';
-        $billingResponse['resolved_by'] = $adminId;
-        $billingResponse['resolved_at'] = now()->toISOString();
 
         return $this->refundWalletBalance(
             $transaction,
@@ -952,7 +1052,26 @@ class InternetBillPaymentService
             $accountNumber,
             $billingResponse,
             requireManualReview: true,
+            note: $note,
+            resolvedBy: $adminId,
+            resolvedAt: now(),
+            ipAddress: $ipAddress,
+            userAgent: $userAgent,
         );
+    }
+
+    /** @return array{note: ?string, resolved_by: ?int, resolved_at: ?Carbon} */
+    protected function resolutionAttributes(
+        ?string $note,
+        bool $requireManualReview,
+        ?int $resolvedBy = null,
+        ?Carbon $resolvedAt = null,
+    ): array {
+        return [
+            'note' => $note,
+            'resolved_by' => $requireManualReview ? $resolvedBy : null,
+            'resolved_at' => $requireManualReview ? $resolvedAt ?? now() : null,
+        ];
     }
 
     /**
@@ -965,6 +1084,11 @@ class InternetBillPaymentService
         string $accountNumber,
         array $billingResponse,
         bool $requireManualReview = false,
+        ?string $note = null,
+        ?int $resolvedBy = null,
+        ?Carbon $resolvedAt = null,
+        ?string $ipAddress = null,
+        ?string $userAgent = null,
     ): LedgerTransaction {
         $refunded = false;
         $billPayment = null;
@@ -976,6 +1100,11 @@ class InternetBillPaymentService
             $accountNumber,
             $billingResponse,
             $requireManualReview,
+            $note,
+            $resolvedBy,
+            $resolvedAt,
+            $ipAddress,
+            $userAgent,
             &$refunded,
             &$billPayment,
         ) {
@@ -989,6 +1118,20 @@ class InternetBillPaymentService
                 ->first();
 
             if ($existingRefund) {
+                $attributes = $this->resolutionAttributes($note, $requireManualReview, $resolvedBy, $resolvedAt);
+                $lockedDebit->update([
+                    'status' => LedgerTransactionStatus::Failed,
+                    ...$attributes,
+                ]);
+                BillPayment::query()->updateOrCreate(
+                    ['ledger_transaction_id' => $lockedDebit->id],
+                    [
+                        'broadband_account_number' => $accountNumber,
+                        'status' => BillPaymentStatus::Failed,
+                        ...$this->paymentResponseAttributes($billingResponse, $accountNumber),
+                        'confirmed_at' => now(),
+                    ],
+                );
                 return $existingRefund;
             }
 
@@ -1001,13 +1144,25 @@ class InternetBillPaymentService
             }
 
             if ($lockedDebit->status === LedgerTransactionStatus::Failed) {
-                return LedgerTransaction::query()
+                $existingRefund = LedgerTransaction::query()
                     ->where('reversal_of', $lockedDebit->id)
                     ->where('type', LedgerTransactionType::Refund)
                     ->firstOrFail();
+                $attributes = $this->resolutionAttributes($note, $requireManualReview, $resolvedBy, $resolvedAt);
+                $lockedDebit->update($attributes);
+                return $existingRefund;
             }
 
             $amount = (float) $lockedDebit->amount;
+            $refundActor = $requireManualReview
+                ? [
+                    'actor_type' => WalletActorType::Admin,
+                    'actor_id' => $resolvedBy,
+                ]
+                : [
+                    'actor_type' => WalletActorType::System,
+                    'actor_id' => null,
+                ];
 
             $refundTransaction = $this->ledger->creditWallet(
                 wallet: $wallet,
@@ -1016,12 +1171,18 @@ class InternetBillPaymentService
                 type: LedgerTransactionType::Refund,
                 status: LedgerTransactionStatus::Completed,
                 idempotencyKey: 'refund:' . $lockedDebit->idempotency_key,
-                actorType: WalletActorType::System,
-                actorId: $user->id,
+                actorType: $refundActor['actor_type'],
+                actorId: $refundActor['actor_id'],
+                ipAddress: $ipAddress,
+                userAgent: $userAgent,
                 reversalOf: $lockedDebit->id,
             );
 
-            $lockedDebit->update(['status' => LedgerTransactionStatus::Failed]);
+            $attributes = $this->resolutionAttributes($note, $requireManualReview, $resolvedBy, $resolvedAt);
+            $lockedDebit->update([
+                'status' => LedgerTransactionStatus::Failed,
+                ...$attributes,
+            ]);
 
             $billPayment = BillPayment::query()->updateOrCreate(
                 ['ledger_transaction_id' => $lockedDebit->id],
@@ -1039,7 +1200,7 @@ class InternetBillPaymentService
         });
 
         if ($refunded) {
-            if (! $billPayment instanceof BillPayment) {
+            if (!($billPayment instanceof BillPayment)) {
                 throw new RuntimeException('The Internet bill payment record is missing.');
             }
 
@@ -1084,7 +1245,7 @@ class InternetBillPaymentService
      * @param  array<string, mixed>  $product
      * @return array<string, mixed>
      */
-    protected function productSnapshot(array $product): array
+    protected function productSnapshot(array $product, array $accountInfo = []): array
     {
         return [
             'product_id' => $product['productID'] ?? null,
@@ -1094,7 +1255,143 @@ class InternetBillPaymentService
             'month_cycle_unit' => $product['monthCycleUnit'] ?? null,
             'product_line' => $product['productLine'] ?? null,
             'product_speed' => $product['productSpeed'] ?? null,
+            ...$this->accountSnapshotExtras($accountInfo),
         ];
+    }
+
+    /**
+     * After a confirmed recharge, re-read AccountInfo for the new due date.
+     * Payment success is never rolled back if this lookup fails.
+     */
+    protected function refreshCompletedAccountSnapshot(
+        LedgerTransaction $transaction,
+        string $accountNumber,
+    ): void {
+        $payment = $transaction->billPayment ?? $transaction->billPayment()->first();
+        $serviceType = is_string($payment?->service_type) ? $payment->service_type : '';
+
+        if ($payment === null || $serviceType === '' || $accountNumber === '') {
+            return;
+        }
+
+        $snapshot = is_array($payment->snapshot) ? $payment->snapshot : [];
+        $previousEndTime = $this->nullableText($snapshot['end_time_before'] ?? null);
+
+        try {
+            $account = $this->accountInfo->find($serviceType, $accountNumber);
+        } catch (Throwable $exception) {
+            Log::warning('AccountInfo lookup after bill payment success failed.', [
+                'ledger_transaction_id' => $transaction->id,
+                'account_number' => $accountNumber,
+                'service_type' => $serviceType,
+                'exception' => $exception->getMessage(),
+            ]);
+            $this->persistKnownDueDate($payment, $transaction, $snapshot, $previousEndTime);
+
+            return;
+        }
+
+        if (!is_array($account)) {
+            $this->persistKnownDueDate($payment, $transaction, $snapshot, $previousEndTime);
+
+            return;
+        }
+
+        $name = $this->accountCustomerName($account);
+        if ($name !== null) {
+            $snapshot['customer_name'] = $name;
+        }
+
+        $updatedEndTime = $this->accountEndTime($account);
+        $endTime = $updatedEndTime ?? $previousEndTime;
+        if ($endTime !== null) {
+            $snapshot['end_time'] = $endTime;
+        }
+
+        $payment->update(['snapshot' => $snapshot]);
+        $transaction->setRelation('billPayment', $payment->fresh());
+    }
+
+    /**
+     * @param  array<string, mixed>  $snapshot
+     */
+    protected function persistKnownDueDate(
+        BillPayment $payment,
+        LedgerTransaction $transaction,
+        array $snapshot,
+        ?string $endTime,
+    ): void {
+        if ($endTime === null || trim((string) ($snapshot['end_time'] ?? '')) !== '') {
+            return;
+        }
+
+        $snapshot['end_time'] = $endTime;
+        $payment->update(['snapshot' => $snapshot]);
+        $transaction->setRelation('billPayment', $payment->fresh());
+    }
+
+    /**
+     * @param  array<string, mixed>  $account
+     * @return array<string, mixed>
+     */
+    protected function accountSnapshotExtras(array $account): array
+    {
+        $extras = [];
+        $name = $this->accountCustomerName($account);
+        if ($name !== null) {
+            $extras['customer_name'] = $name;
+        }
+
+        $endTime = $this->accountEndTime($account);
+        if ($endTime !== null) {
+            $extras['end_time_before'] = $endTime;
+        }
+
+        return $extras;
+    }
+
+    /**
+     * @param  array<string, mixed>  $account
+     */
+    protected function accountCustomerName(array $account): ?string
+    {
+        return $this->firstAccountText($account, ['name', 'customer_name', 'account_name']);
+    }
+
+    /**
+     * @param  array<string, mixed>  $account
+     */
+    protected function accountEndTime(array $account): ?string
+    {
+        return $this->firstAccountText($account, ['endtime', 'endTime', 'end_time']);
+    }
+
+    /**
+     * @param  array<string, mixed>  $account
+     * @param  list<string>  $keys
+     */
+    protected function firstAccountText(array $account, array $keys): ?string
+    {
+        foreach ($keys as $key) {
+            $text = $this->nullableText($account[$key] ?? null);
+            if ($text !== null) {
+                return $text;
+            }
+        }
+
+        return null;
+    }
+
+    protected function nullableText(mixed $value): ?string
+    {
+        if (is_string($value) && trim($value) !== '') {
+            return trim($value);
+        }
+        if (is_int($value) || is_float($value)) {
+            return (string) $value;
+        }
+
+        return null;
     }
 
     /**

@@ -26,7 +26,7 @@ class SendInternetBillDueNotificationJob implements ShouldBeUnique, ShouldQueue
     public function __construct(
         public readonly int $userId,
         public readonly string $accountNumber,
-        public readonly string $dueDate,
+        public readonly string $endTime,
         public readonly string $actionId,
     ) {
         $this->onQueue('notifications');
@@ -51,7 +51,7 @@ class SendInternetBillDueNotificationJob implements ShouldBeUnique, ShouldQueue
 
         $templateData = [
             'account_number' => $this->accountNumber,
-            'due_date' => $this->dueDate,
+            'endtime' => $this->endTime,
         ];
 
         $notification = Notification::query()->firstOrCreate(
@@ -61,28 +61,35 @@ class SendInternetBillDueNotificationJob implements ShouldBeUnique, ShouldQueue
                 'action_id' => $this->actionId,
             ],
             [
-                'category' => NotificationCategory::Announcement,
+                'category' => NotificationCategory::BillAlert,
                 'templateable_type' => NotificationTemplate::class,
                 'templateable_id' => $template->id,
                 'template_data' => $templateData,
             ],
         );
 
-        if ($notification->sent_at !== null || !$user->deviceTokens()->exists()) {
+        if ($notification->sent_at !== null) {
+            return;
+        }
+
+        $notification->update(['template_data' => $templateData]);
+
+        if (!$user->deviceTokens()->exists()) {
             return;
         }
 
         $localized = $template->render($user->lang, $templateData);
 
-        NotificationFacade::sendNow(
-            $user,
-            new InternetBillDueNotification(
-                title: $localized['title'],
-                body: $localized['description'],
-                actionId: $this->actionId,
-            ),
+        $billDueNotification = new InternetBillDueNotification(
+            title: $localized['title'],
+            body: $localized['description'],
+            actionId: $this->actionId,
         );
 
-        $notification->update(['sent_at' => now()]);
+        NotificationFacade::sendNow($user, $billDueNotification);
+
+        if (!$billDueNotification->hadDeliveryFailures()) {
+            $notification->update(['sent_at' => now()]);
+        }
     }
 }

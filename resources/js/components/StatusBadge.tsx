@@ -43,13 +43,22 @@ function dotClass(status: string): string {
     }
 }
 
-export function StatusBadge({ status, className }: { status: string; className?: string }) {
+export function StatusBadge({
+    status,
+    className,
+    translationPrefix,
+}: {
+    status: string;
+    className?: string;
+    translationPrefix?: string;
+}) {
     const { t } = useTranslation();
+    const label = t(`${translationPrefix ? `${translationPrefix}.` : 'status.'}${status}`);
 
     return (
         <span className={cn('inline-flex items-center gap-2 text-[13px] font-medium text-foreground', className)}>
             <span className={cn('size-2 shrink-0 rounded-full', dotClass(status))} aria-hidden />
-            {t(`status.${status}`)}
+            {label}
         </span>
     );
 }

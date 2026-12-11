@@ -9,6 +9,7 @@ use App\Enums\RequestStatus;
 use App\Http\Controllers\Controller;
 use App\Models\ChangePlanRequest;
 use App\Services\AdminNotification\AdminNotificationReadStatus;
+use App\Services\ServiceRequest\ServiceRequestStatusPublisher;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rules\Enum;
@@ -25,7 +26,9 @@ class ChangePlanRequestController extends Controller
             $serviceType = '';
         }
         $status = $request->has('status')
-            ? $request->string('status')->toString()
+            ? ($request->string('status')->toString() === 'all'
+                ? ''
+                : $request->string('status')->toString())
             : RequestStatus::UnderReview->value;
         $openRequestId = $request->integer('open_request');
 
@@ -50,7 +53,10 @@ class ChangePlanRequestController extends Controller
             })
             ->when(
                 $openRequestId < 1 && $serviceType !== '',
-                fn ($query) => $query->where('service_type', $serviceType),
+                fn ($query) => $query->whereIn(
+                    'service_type',
+                    $serviceType === 'CG' ? ['CG', 'CG Router'] : [$serviceType],
+                ),
             )
             ->when(
                 $openRequestId < 1 &&
@@ -86,22 +92,37 @@ class ChangePlanRequestController extends Controller
         ]);
     }
 
-    public function updateStatus(Request $request, ChangePlanRequest $changePlanRequest): RedirectResponse
-    {
+    public function updateStatus(
+        Request $request,
+        ChangePlanRequest $changePlanRequest,
+        ServiceRequestStatusPublisher $publisher,
+    ): RedirectResponse {
         $validated = $request->validate([
             'status' => ['required', new Enum(RequestStatus::class)],
         ]);
+        $status = ServiceRequestStatusPublisher::status($validated['status']);
+        $previous = $changePlanRequest->status;
 
         activity(ActivityLogName::ChangePlanRequest->value)
             ->causedBy($request->user())
             ->performedOn($changePlanRequest)
             ->event(ActivityLogEvent::StatusUpdated->value)
-            ->log($validated['status']);
+            ->log($status->value);
 
         $changePlanRequest->update([
-            'status' => $validated['status'],
+            'status' => $status,
             'admin_id' => $request->user()->id,
         ]);
+
+        if ($previous !== $changePlanRequest->fresh()->status) {
+            $publisher->publish(
+                userId: (int) $changePlanRequest->user_id,
+                type: 'change_plan',
+                id: (int) $changePlanRequest->id,
+                status: $changePlanRequest->status,
+                ticketNumber: $changePlanRequest->ticket_number,
+            );
+        }
 
         return back()->with('success', 'change_plan.status_updated');
     }
@@ -116,7 +137,13 @@ class ChangePlanRequestController extends Controller
                 $status !== '' && in_array($status, array_column(RequestStatus::cases(), 'value'), true),
                 fn($query) => $query->where('status', $status),
             )
-            ->when($serviceType !== '', fn($query) => $query->where('service_type', $serviceType));
+            ->when(
+                $serviceType !== '',
+                fn($query) => $query->whereIn(
+                    'service_type',
+                    $serviceType === 'CG' ? ['CG', 'CG Router'] : [$serviceType],
+                ),
+            );
 
         return [
             'total_requests' => (clone $requests)->count(),

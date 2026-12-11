@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Head, router } from '@inertiajs/react';
-import { BellRingIcon, CalendarIcon } from 'lucide-react';
+import { CheckIcon, CircleAlert, MailPlusIcon, SendIcon, type LucideIcon } from 'lucide-react';
 
 import { DataTable, type DataTableColumn } from '@/components/DataTable';
 import { PageContent } from '@/components/PageContent';
@@ -8,8 +8,8 @@ import { PageHeader } from '@/components/PageHeader';
 import type { Paginated } from '@/components/Pagination';
 import { SearchInput } from '@/components/SearchInput';
 import { Button } from '@/components/ui/button';
-import { DatePicker } from '@/components/ui/date-picker';
 import { FormField } from '@/components/ui/form-field';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useCan } from '@/hooks/useCan';
 import { toast } from '@/hooks/use-toast';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -19,7 +19,7 @@ type Alert = {
     user_id: number;
     customer_name: string;
     account_number: string;
-    due_date: string;
+    endtime: string;
     action_id: string;
     notification_id: number | null;
     state: 'not_recorded' | 'unsent' | 'sent';
@@ -28,40 +28,67 @@ type Alert = {
 
 type Props = {
     alerts: Paginated<Alert>;
-    filters: { search: string; due_date: string };
+    errorKey: string | null;
+    filters: { search: string };
 };
 
-export default function BillDueAlertsIndex({ alerts, filters }: Props) {
+type AlertAction = {
+    label: string;
+    icon: LucideIcon;
+    isSent: boolean;
+    disabled: boolean;
+    showTooltip: boolean;
+};
+
+function getAlertAction(row: Pick<Alert, 'state' | 'has_device'>, queued: boolean, working: boolean): AlertAction {
+    const isSent = row.state === 'sent';
+    const shouldSave = row.state === 'not_recorded' && !row.has_device;
+
+    return {
+        label: isSent
+            ? 'notification.bill_due_alerts.states.sent'
+            : queued
+              ? 'notification.bill_due_alerts.states.queued'
+              : shouldSave
+                ? 'notification.bill_due_alerts.save'
+                : 'notification.bill_due_alerts.send',
+        icon: isSent ? CheckIcon : shouldSave ? MailPlusIcon : SendIcon,
+        isSent,
+        disabled: !isSent && (working || queued || (row.state === 'unsent' && !row.has_device)),
+        showTooltip: !isSent && (row.has_device || shouldSave),
+    };
+}
+
+export default function BillDueAlertsIndex({ alerts, errorKey, filters }: Props) {
     const { t } = useTranslation();
     const can = useCan();
     const [search, setSearch] = useState(filters.search);
-    const [dueDate, setDueDate] = useState(filters.due_date);
     const [workingIds, setWorkingIds] = useState<Set<string>>(() => new Set());
     const [queuedIds, setQueuedIds] = useState<Set<string>>(() => new Set());
     const debounce = useRef<number>(0);
     const maySend = can('notifications.create');
 
     useEffect(() => setSearch(filters.search), [filters.search]);
-    useEffect(() => setDueDate(filters.due_date), [filters.due_date]);
     useEffect(() => () => window.clearTimeout(debounce.current), []);
     useEffect(() => {
-        const sentIds = new Set(
-            alerts.data.filter((row) => row.state === 'sent').map((row) => `${row.user_id}-${row.action_id}`),
+        const recordedIds = new Set(
+            alerts.data
+                .filter((row) => row.state === 'sent' || (row.state === 'unsent' && !row.has_device))
+                .map((row) => `${row.user_id}-${row.action_id}`),
         );
-        if (sentIds.size === 0) {
+        if (recordedIds.size === 0) {
             return;
         }
 
-        setQueuedIds((current) => new Set([...current].filter((id) => !sentIds.has(id))));
+        setQueuedIds((current) => new Set([...current].filter((id) => !recordedIds.has(id))));
     }, [alerts.data]);
 
-    const visit = (nextSearch: string, nextDueDate: string) => {
+    const visit = (nextSearch: string) => {
         window.clearTimeout(debounce.current);
         router.get(
             '/notifications/bill-due-alerts',
             {
                 search: nextSearch || undefined,
-                due_date: nextDueDate || undefined,
             },
             { preserveState: true, preserveScroll: true, replace: true },
         );
@@ -70,13 +97,7 @@ export default function BillDueAlertsIndex({ alerts, filters }: Props) {
     const updateSearch = (value: string) => {
         setSearch(value);
         window.clearTimeout(debounce.current);
-        debounce.current = window.setTimeout(() => visit(value, dueDate), 300);
-    };
-
-    const updateDueDate = (value: string) => {
-        window.clearTimeout(debounce.current);
-        setDueDate(value);
-        visit(search, value);
+        debounce.current = window.setTimeout(() => visit(value), 300);
     };
 
     const queueAlert = async (row: Alert) => {
@@ -98,7 +119,7 @@ export default function BillDueAlertsIndex({ alerts, filters }: Props) {
                 body: JSON.stringify({
                     user_id: row.user_id,
                     account_number: row.account_number,
-                    due_date: row.due_date,
+                    endtime: row.endtime,
                     action_id: row.action_id,
                 }),
             });
@@ -109,10 +130,13 @@ export default function BillDueAlertsIndex({ alerts, filters }: Props) {
             }
 
             setQueuedIds((current) => new Set(current).add(id));
+            const successMessageKey = !row.has_device
+                ? 'notification.bill_due_alerts.alert_recorded_no_device'
+                : 'notification.bill_due_alerts.send_queued';
             toast({
                 variant: 'success',
                 title: t('toast.success'),
-                description: payload?.message ?? t('notification.bill_due_alerts.queued'),
+                description: t(successMessageKey),
             });
             router.reload({ only: ['alerts'] });
         } catch (error) {
@@ -141,10 +165,10 @@ export default function BillDueAlertsIndex({ alerts, filters }: Props) {
             cell: (row) => row.account_number,
         },
         {
-            id: 'due_date',
-            header: t('notification.bill_due_alerts.due_date'),
+            id: 'endtime',
+            header: t('notification.bill_due_alerts.end_time'),
             mobile: 'meta',
-            cell: (row) => formatDate(row.due_date),
+            cell: (row) => `${formatDate(row.endtime)} ${row.endtime.slice(11)}`,
         },
         {
             id: 'record_status',
@@ -172,30 +196,47 @@ export default function BillDueAlertsIndex({ alerts, filters }: Props) {
         columns.push({
             id: 'actions',
             header: t('common.actions'),
-            headerClassName: 'w-44 text-right',
-            headerLabelClassName: 'w-full justify-end',
-            className: 'w-44 whitespace-nowrap text-right',
+            headerClassName: 'w-20 text-center',
+            headerLabelClassName: 'w-full justify-center',
+            className: 'w-20 whitespace-nowrap text-center',
             mobile: false,
             cell: (row) => {
                 const id = `${row.user_id}-${row.action_id}`;
-                const queued = queuedIds.has(id);
-
-                return row.state === 'sent' ? null : (
+                const action = getAlertAction(row, queuedIds.has(id), workingIds.has(id));
+                const ActionIcon = action.icon;
+                const actionContent = action.isSent ? (
+                    <span
+                        className="inline-flex size-8 items-center justify-center rounded-[6px] text-emerald-600"
+                        aria-label={t(action.label)}
+                    >
+                        <ActionIcon className="size-5" strokeWidth={2.5} />
+                        <span className="sr-only">{t(action.label)}</span>
+                    </span>
+                ) : (
                     <Button
-                        size="sm"
-                        className="w-25 justify-center whitespace-nowrap"
-                        disabled={workingIds.has(id) || queued || !row.has_device}
+                        variant="ghost"
+                        size="icon"
+                        className="size-7 min-h-7 min-w-7 gap-0.5 rounded-[6px] bg-primary/12 px-0 text-primary transition-all duration-200 ease-out hover:scale-105 hover:bg-primary hover:text-primary-foreground hover:shadow-sm active:scale-95"
+                        aria-label={t(action.label)}
+                        disabled={action.disabled}
                         onClick={() => queueAlert(row)}
                     >
-                        <BellRingIcon />
-                        {t(
-                            queued
-                                ? 'notification.bill_due_alerts.states.queued'
-                                : row.state === 'unsent'
-                                  ? 'notification.bill_due_alerts.retry'
-                                  : 'notification.bill_due_alerts.send',
-                        )}
+                        <ActionIcon className="size-4" strokeWidth={1.85} />
+                        <span className="sr-only">{t(action.label)}</span>
                     </Button>
+                );
+
+                return action.showTooltip ? (
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <span className="inline-flex">{actionContent}</span>
+                        </TooltipTrigger>
+                        <TooltipContent side="top" sideOffset={6} className="rounded-[4px] px-1.5 py-0.5 text-[10px]">
+                            {t(action.label)}
+                        </TooltipContent>
+                    </Tooltip>
+                ) : (
+                    actionContent
                 );
             },
         });
@@ -206,49 +247,38 @@ export default function BillDueAlertsIndex({ alerts, filters }: Props) {
             <Head title={t('menu.bill_due_alerts')} />
             <PageContent>
                 <PageHeader title={t('menu.bill_due_alerts')} />
+                {errorKey ? (
+                    <div
+                        role="alert"
+                        className="flex w-full items-center gap-2 rounded-md ring-1 ring-inset px-3 py-2.5 text-sm font-semibold ring-danger bg-danger/10 text-danger"
+                    >
+                        <CircleAlert className="size-4 shrink-0" />
+                        <span>{t(errorKey)}</span>
+                    </div>
+                ) : null}
                 <DataTable
-                    title={t('notification.bill_due_alerts.results_title')}
-                    description={t('notification.bill_due_alerts.results_description')}
                     data={alerts.data}
                     columns={columns}
                     getRowId={(row) => `${row.user_id}-${row.action_id}`}
-                    emptyLabel={t('notification.bill_due_alerts.no_due_bills')}
+                    emptyLabel={errorKey ? t('common.no_results') : t('notification.bill_due_alerts.no_due_bills')}
                     pagination={alerts}
                     showSearch={false}
                     filters={
-                        <>
-                            <FormField
-                                label={t('common.search')}
-                                htmlFor="bill-due-alert-search"
-                                className="mr-3 w-full shrink-0 sm:w-60"
-                                labelClassName="text-[13px]"
-                            >
-                                <SearchInput
-                                    id="bill-due-alert-search"
-                                    value={search}
-                                    onChange={updateSearch}
-                                    placeholder={t('notification.bill_due_alerts.search_placeholder')}
-                                    ariaLabel={t('common.search')}
-                                    size="sm"
-                                />
-                            </FormField>
-                            <FormField
-                                label={t('notification.bill_due_alerts.due_date')}
-                                htmlFor="bill-due-alert-date"
-                                icon={CalendarIcon}
-                                className="mr-3 w-full shrink-0 sm:w-48"
-                                labelClassName="text-[13px]"
-                            >
-                                <DatePicker
-                                    id="bill-due-alert-date"
-                                    value={dueDate}
-                                    placeholder={t('notification.bill_due_alerts.due_date')}
-                                    aria-label={t('notification.bill_due_alerts.due_date')}
-                                    className="h-8 text-[11px]"
-                                    onChange={updateDueDate}
-                                />
-                            </FormField>
-                        </>
+                        <FormField
+                            label={t('common.search')}
+                            htmlFor="bill-due-alert-search"
+                            className="mr-3 w-full shrink-0 sm:w-60"
+                            labelClassName="text-[13px]"
+                        >
+                            <SearchInput
+                                id="bill-due-alert-search"
+                                value={search}
+                                onChange={updateSearch}
+                                placeholder={t('notification.bill_due_alerts.search_placeholder')}
+                                ariaLabel={t('common.search')}
+                                size="sm"
+                            />
+                        </FormField>
                     }
                 />
             </PageContent>

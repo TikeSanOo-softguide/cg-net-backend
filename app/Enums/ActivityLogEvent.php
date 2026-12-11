@@ -8,6 +8,7 @@ enum ActivityLogEvent: string
     case AccountUnbound = 'account_unbound';
     case Blocked = 'blocked';
     case BulkDeleted = 'bulk_deleted';
+    case BulkUpdated = 'bulk_updated';
     case Cancelled = 'cancelled';
     case Completed = 'completed';
     case Created = 'created';
@@ -24,6 +25,7 @@ enum ActivityLogEvent: string
     case SessionRevoked = 'session_revoked';
     case StatusChanged = 'status_changed';
     case StatusUpdated = 'status_updated';
+    case Synced = 'synced';
     case Succeeded = 'succeeded';
     case Updated = 'updated';
     case WalletAdjusted = 'wallet_adjusted';

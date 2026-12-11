@@ -6,6 +6,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { PageContent } from '@/components/PageContent';
 import { PageHeader } from '@/components/PageHeader';
 import {
+    isMenuOnlyPermissionGroup,
     PERMISSION_ACTION_META,
     PERMISSION_ACTIONS,
     permissionModuleIcon,
@@ -265,6 +266,7 @@ function RolePermissionPreview({ matrix, permissions }: { matrix: PermissionMatr
         <div className="flex flex-col gap-1.5">
             {matrix.map((group) => {
                 const Icon = permissionModuleIcon(group.module);
+                const menuOnly = isMenuOnlyPermissionGroup(group);
                 const selectedCount = group.permissions.filter((permission) =>
                     permissions.includes(permission.name),
                 ).length;
@@ -282,44 +284,51 @@ function RolePermissionPreview({ matrix, permissions }: { matrix: PermissionMatr
                                 {t(group.labelKey)}
                             </p>
                             <p className="text-[10px] text-muted-foreground">
-                                {selectedCount}/{group.permissions.length}
+                                {t(
+                                    permissions.includes(group.menuPermission)
+                                        ? 'permissions.show_menu'
+                                        : 'permissions.hide_menu',
+                                )}
+                                {!menuOnly ? ` · ${selectedCount}/${group.permissions.length}` : null}
                             </p>
                         </div>
-                        <div className="flex shrink-0 items-center gap-1">
-                            {PERMISSION_ACTIONS.map((action) => {
-                                const permission = group.permissions.find((item) => item.action === action);
-                                const meta = PERMISSION_ACTION_META[action];
-                                const ActionIcon = meta.icon;
-                                const danger = Boolean(meta.danger);
+                        {!menuOnly ? (
+                            <div className="flex shrink-0 items-center gap-1">
+                                {PERMISSION_ACTIONS.map((action) => {
+                                    const permission = group.permissions.find((item) => item.action === action);
+                                    const meta = PERMISSION_ACTION_META[action];
+                                    const ActionIcon = meta.icon;
+                                    const danger = Boolean(meta.danger);
 
-                                if (!permission) {
-                                    return <span key={action} className="size-7" />;
-                                }
+                                    if (!permission) {
+                                        return <span key={action} className="size-7" />;
+                                    }
 
-                                const checked = permissions.includes(permission.name);
+                                    const checked = permissions.includes(permission.name);
 
-                                return (
-                                    <span
-                                        key={action}
-                                        title={`${t(group.labelKey)} · ${t(permission.labelKey)}`}
-                                        className={cn(
-                                            'inline-flex size-7 items-center justify-center rounded-[7px] border',
-                                            checked
-                                                ? danger
-                                                    ? 'border-danger/35 bg-danger/10 text-danger'
-                                                    : 'border-primary/40 bg-white text-primary shadow-[0_1px_2px_rgb(23_50_54/0.06)] dark:bg-card'
-                                                : 'border-transparent bg-white/80 text-muted-foreground dark:bg-card/60',
-                                        )}
-                                    >
-                                        {checked ? (
-                                            <ActionIcon className="size-3" strokeWidth={2.2} />
-                                        ) : (
-                                            <ActionIcon className="size-3 opacity-45" strokeWidth={1.9} />
-                                        )}
-                                    </span>
-                                );
-                            })}
-                        </div>
+                                    return (
+                                        <span
+                                            key={action}
+                                            title={`${t(group.labelKey)} · ${t(permission.labelKey)}`}
+                                            className={cn(
+                                                'inline-flex size-7 items-center justify-center rounded-[7px] border',
+                                                checked
+                                                    ? danger
+                                                        ? 'border-danger/35 bg-danger/10 text-danger'
+                                                        : 'border-primary/40 bg-white text-primary shadow-[0_1px_2px_rgb(23_50_54/0.06)] dark:bg-card'
+                                                    : 'border-transparent bg-white/80 text-muted-foreground dark:bg-card/60',
+                                            )}
+                                        >
+                                            {checked ? (
+                                                <ActionIcon className="size-3" strokeWidth={2.2} />
+                                            ) : (
+                                                <ActionIcon className="size-3 opacity-45" strokeWidth={1.9} />
+                                            )}
+                                        </span>
+                                    );
+                                })}
+                            </div>
+                        ) : null}
                     </div>
                 );
             })}

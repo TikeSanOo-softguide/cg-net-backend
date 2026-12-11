@@ -29,6 +29,7 @@ final class CmsBulkDelete
         ?callable $deletionError = null,
         ?callable $beforeDelete = null,
         ?callable $afterDelete = null,
+        bool $redirectBack = false,
     ): RedirectResponse {
         $ids = $request->validate([
             'ids' => ['required', 'array', 'min:1'],
@@ -67,8 +68,10 @@ final class CmsBulkDelete
             return back()->withErrors(['delete' => $skippedReason ?? 'common.bulk_delete_failed']);
         }
 
-        $redirect = redirect()
-            ->route($indexRoute)
+        $redirect = $redirectBack
+            ? back()
+            : redirect()->route($indexRoute);
+        $redirect = $redirect
             ->with('success', 'common.bulk_deleted')
             ->with('deleted_count', $deleted);
 

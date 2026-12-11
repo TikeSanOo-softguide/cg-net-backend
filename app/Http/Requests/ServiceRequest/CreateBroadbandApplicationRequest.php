@@ -13,9 +13,9 @@ class CreateBroadbandApplicationRequest extends CreateServiceRequest
         return InstallationApplication::class;
     }
 
-    protected function pendingRequestColumn(): string
+    protected function pendingRequestColumn(): ?string
     {
-        return 'user_id';
+        return null;
     }
 
     public function authorize(): bool
@@ -25,12 +25,22 @@ class CreateBroadbandApplicationRequest extends CreateServiceRequest
 
     protected function prepareForValidation(): void
     {
-        if (!$this->exists('contact_phone')) {
-            return;
+        $packageDetail = $this->input('package_detail');
+
+        if (
+            is_array($packageDetail) &&
+            (is_int($packageDetail['product_id'] ?? null) || is_float($packageDetail['product_id'] ?? null))
+        ) {
+            $packageDetail['product_id'] = (string) $packageDetail['product_id'];
         }
 
+        $phone = $this->exists('contact_phone')
+            ? PhoneNumber::normalizeLeniently($this->input('contact_phone'))
+            : $this->input('contact_phone');
+
         $this->merge([
-            'contact_phone' => PhoneNumber::normalizeLeniently($this->input('contact_phone')),
+            'package_detail' => $packageDetail,
+            'contact_phone' => $phone,
         ]);
     }
 
@@ -41,7 +51,7 @@ class CreateBroadbandApplicationRequest extends CreateServiceRequest
     {
         return [
             'contact_name' => ['required', 'string', 'max:30'],
-            'service_type' => ['required', 'string', 'in:FTTH,CG'],
+            'service_type' => ['required', 'string', 'in:FTTH,CG,CG Router'],
             'package_detail' => ['required', 'array'],
             'package_detail.product_id' => ['required', 'string', 'max:64'],
             'package_detail.product_name' => ['required', 'string', 'max:255'],
@@ -51,6 +61,9 @@ class CreateBroadbandApplicationRequest extends CreateServiceRequest
             'package_detail.installation_fee' => ['required', 'numeric', 'decimal:0,2', 'min:0'],
             'package_detail.month_cycle' => ['required', 'integer', 'min:1'],
             'package_detail.month_cycle_unit' => ['nullable', 'string', 'max:32'],
+            'quantity' => ['sometimes', 'nullable', 'integer', 'min:1'],
+            'longitude' => ['required', 'numeric', 'between:-180,180', 'decimal:0,15'],
+            'latitude' => ['required', 'numeric', 'between:-90,90', 'decimal:0,15'],
             'address' => ['required', 'string', 'max:255'],
             'contact_phone' => ['required', 'string', 'max:16', 'regex:' . PhoneNumber::SUPPORTED_PATTERN],
             'note' => ['nullable', 'string', 'max:255'],

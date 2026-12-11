@@ -11,6 +11,14 @@ use Spatie\Permission\PermissionRegistrar;
 
 class RolePermissionSeeder extends Seeder
 {
+    private const RETIRED_PERMISSIONS = [
+        'billing.create',
+        'billing.delete',
+        'customers.delete',
+        'service-requests.create',
+        'service-requests.delete',
+    ];
+
     public function run(): void
     {
         echo "Role permission seeder started\n";
@@ -21,6 +29,11 @@ class RolePermissionSeeder extends Seeder
     public static function sync(): void
     {
         $guard = 'web';
+
+        Permission::query()
+            ->where('guard_name', $guard)
+            ->whereIn('name', self::RETIRED_PERMISSIONS)
+            ->delete();
 
         foreach (AppPermissions::names() as $name) {
             Permission::query()->firstOrCreate([
@@ -56,7 +69,7 @@ class RolePermissionSeeder extends Seeder
                     return true;
                 }
 
-                return $permission->name === 'customers.view';
+                return in_array($permission->name, ['customers.menu', 'customers.view'], true);
             }),
         );
 

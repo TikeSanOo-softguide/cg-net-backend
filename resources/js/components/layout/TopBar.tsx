@@ -15,6 +15,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useTranslation } from '@/hooks/useTranslation';
+import { useNotificationAlerts } from '@/hooks/useNotificationAlerts';
 import { resolvePageTitle } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 import { useTheme } from '@/providers/ThemeProvider';
@@ -43,6 +44,7 @@ export function TopBar({ sidebarOpen = false }: TopBarProps) {
     const unread = unreadNotifications ?? 0;
     const canViewNotifications = auth?.permissions?.includes('notifications.view') ?? false;
     const isAdminNotificationsPage = page.url.split('?')[0] === '/dashboard/notifications';
+    const { notify, requestPermission } = useNotificationAlerts(unread, canViewNotifications);
 
     useEffect(() => {
         const echo = window.Echo;
@@ -55,7 +57,9 @@ export function TopBar({ sidebarOpen = false }: TopBarProps) {
         const channel = echo.private(channelName);
         const eventName = '.admin.notification.created';
 
-        channel.listen(eventName, () => {
+        channel.listen(eventName, (notification: { id: number; title: string; message: string }) => {
+            notify(notification.title, notification.message, `admin-notification-${notification.id}`);
+
             const only = ['unreadNotifications', 'totalAdminNotifications', 'recentNotifications'];
 
             if (isAdminNotificationsPage) {
@@ -69,7 +73,7 @@ export function TopBar({ sidebarOpen = false }: TopBarProps) {
             channel.stopListening(eventName);
             echo.leave(channelName);
         };
-    }, [canViewNotifications, isAdminNotificationsPage, user?.id]);
+    }, [canViewNotifications, isAdminNotificationsPage, notify, user?.id]);
 
     const logout = () => {
         router.post('/logout');
@@ -103,7 +107,7 @@ export function TopBar({ sidebarOpen = false }: TopBarProps) {
                 </div>
 
                 <div className="flex items-center gap-0.5">
-                    <NotificationDropdown unread={unread} />
+                    <NotificationDropdown unread={unread} requestPermission={requestPermission} />
 
                     <div className="hidden items-center gap-0.5 sm:flex">
                         <LanguageSwitcher />

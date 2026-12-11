@@ -2,9 +2,6 @@
 
 namespace App\Http\Controllers\Dashboard;
 
-use App\Enums\ActivityLogEvent;
-
-use App\Enums\ActivityLogName;
 use App\Enums\CustomerPackageStatus;
 use App\Enums\LedgerTransactionStatus;
 use App\Enums\LedgerTransactionType;
@@ -21,8 +18,6 @@ use App\Models\RelocationRequest;
 use App\Models\User;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
-use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -53,55 +48,6 @@ class DashboardController extends Controller
         ]);
     }
 
-    public function bulkDestroy(Request $request): RedirectResponse
-    {
-        $ids = $request->validate([
-            'ids' => ['required', 'array', 'min:1'],
-            'ids.*' => [
-                'string',
-                'distinct',
-                'regex:/^(installation|failure|relocation|change_plan|change_password)-\d+$/',
-            ],
-        ])['ids'];
-
-        $deleted = 0;
-        $skipped = false;
-
-        foreach ($ids as $composite) {
-            [$type, $id] = explode('-', $composite, 2);
-            $item = self::REQUEST_MODELS[$type]::query()->find($id);
-
-            if ($item === null) {
-                $skipped = true;
-
-                continue;
-            }
-
-            $item->delete();
-            activity(ActivityLogName::ServiceRequests->value)
-                ->causedBy($request->user())
-                ->performedOn($item)
-                ->event(ActivityLogEvent::Deleted->value)
-                ->log($type . '_deleted');
-            $deleted++;
-        }
-
-        if ($deleted === 0) {
-            return back()->withErrors(['delete' => 'common.bulk_delete_failed']);
-        }
-
-        $redirect = redirect()
-            ->route('dashboard')
-            ->with('success', 'common.bulk_deleted')
-            ->with('deleted_count', $deleted);
-
-        if ($skipped) {
-            return $redirect->withErrors(['delete' => 'dashboard.bulk_delete_partial']);
-        }
-
-        return $redirect;
-    }
-
     /**
      * @return array{total_customers: int, monthly_signups: int, active_packages: int, todays_topup_usage: int, pending_requests: int}
      */
@@ -119,7 +65,10 @@ class DashboardController extends Controller
             'monthly_signups' => User::query()
                 ->whereBetween('created_at', [now()->startOfMonth(), now()->endOfDay()])
                 ->count(),
-            'active_packages' => CustomerPackage::query()->where('status', CustomerPackageStatus::Active)->count(),
+            'active_packages' => CustomerPackage::query()
+                ->where('status', CustomerPackageStatus::Active)
+                ->where(fn($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+                ->count(),
             'todays_topup_usage' => (int) LedgerTransaction::query()
                 ->where('type', LedgerTransactionType::Topup)
                 ->where('status', LedgerTransactionStatus::Completed)
@@ -146,7 +95,13 @@ class DashboardController extends Controller
             ->map(fn(Collection $rows) => $rows->count());
 
         return collect(CarbonPeriod::create($start, $end))
-            ->map(function (Carbon $day) use ($topupUsage, $signups, $ftthBillPayments, $cgBillPayments, $wifiPackageOrders) {
+            ->map(function (Carbon $day) use (
+                $topupUsage,
+                $signups,
+                $ftthBillPayments,
+                $cgBillPayments,
+                $wifiPackageOrders,
+            ) {
                 $key = $day->toDateString();
 
                 return [
@@ -168,7 +123,7 @@ class DashboardController extends Controller
     private function transactionVolumeByDay(LedgerTransactionType|array $types, Carbon $start, Carbon $end): Collection
     {
         $values = is_array($types)
-            ? array_map(fn (LedgerTransactionType $type): string => $type->value, $types)
+            ? array_map(fn(LedgerTransactionType $type): string => $type->value, $types)
             : [$types->value];
 
         return LedgerTransaction::query()
@@ -212,7 +167,10 @@ class DashboardController extends Controller
             ->map(
                 fn(string $class, string $type) => [
                     'type' => $type,
-                    'value' => $class::query()->whereBetween('created_at', [$start, $end])->count(),
+                    'value' => $class
+                        ::query()
+                        ->whereBetween('created_at', [$start, $end])
+                        ->count(),
                 ],
             )
             ->sortByDesc('value')

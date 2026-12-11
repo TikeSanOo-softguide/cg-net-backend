@@ -105,8 +105,7 @@ class EodReportController extends Controller
                 'debits' => (int) $debits,
                 'net' => (int) $credits - (int) $debits,
                 'completed_transactions' => $transactionStatuses[LedgerTransactionStatus::Completed->value] ?? 0,
-                'pending_transactions' => ($transactionStatuses[LedgerTransactionStatus::Pending->value] ?? 0) +
-                    ($transactionStatuses[LedgerTransactionStatus::Processing->value] ?? 0),
+                'processing_transactions' => $transactionStatuses[LedgerTransactionStatus::Processing->value] ?? 0,
                 'failed_transactions' => $transactionStatuses[LedgerTransactionStatus::Failed->value] ?? 0,
             ],
             'breakdown' => $breakdown,

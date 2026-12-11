@@ -38,7 +38,7 @@ class PromotionController extends Controller
 
     public function create(): RedirectResponse
     {
-        return redirect()->route($this->promotionsIndexRoute());
+        return back();
     }
 
     public function store(StorePromotionRequest $request): RedirectResponse
@@ -59,12 +59,12 @@ class PromotionController extends Controller
             ->event(ActivityLogEvent::Created->value)
             ->log('promotion_created');
 
-        return redirect()->route($this->promotionsIndexRoute())->with('success', 'cms.promotions.created');
+        return back()->with('success', 'cms.promotions.created');
     }
 
     public function edit(Promotion $promotion): RedirectResponse
     {
-        return redirect()->route($this->promotionsIndexRoute());
+        return back();
     }
 
     public function update(UpdatePromotionRequest $request, Promotion $promotion): RedirectResponse
@@ -92,7 +92,7 @@ class PromotionController extends Controller
             ->event(ActivityLogEvent::Updated->value)
             ->log('promotion_updated');
 
-        return redirect()->route($this->promotionsIndexRoute())->with('success', 'cms.promotions.updated');
+        return back()->with('success', 'cms.promotions.updated');
     }
 
     public function destroy(Request $request, Promotion $promotion): RedirectResponse
@@ -106,7 +106,7 @@ class PromotionController extends Controller
             ->event(ActivityLogEvent::Deleted->value)
             ->log('promotion_deleted');
 
-        return redirect()->route($this->promotionsIndexRoute())->with('success', 'cms.promotions.deleted');
+        return back()->with('success', 'cms.promotions.deleted');
     }
 
     public function bulkDestroy(Request $request): RedirectResponse
@@ -118,6 +118,7 @@ class PromotionController extends Controller
             'promotion_deleted',
             ActivityLogName::Promotion,
             beforeDelete: fn(Promotion $promotion) => StoresPublicImage::delete($promotion->image_url),
+            redirectBack: true,
         );
     }
 

@@ -99,14 +99,14 @@ export default function PushComposeIndex({ schedules }: Props) {
                                         <th className="px-4 py-2.5 sm:px-5">{t('notification.push.schedule_date')}</th>
                                         <th className="px-4 py-2.5 sm:px-5">{t('notification.push.schedule_time')}</th>
                                         <th className="px-4 py-2.5 sm:px-5">{t('common.status')}</th>
-                                        <th className="px-4 py-2.5 text-right sm:px-5">{t('common.actions')}</th>
+                                        <th className="px-4 py-2.5 text-center sm:px-5">{t('common.actions')}</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {schedules.map((item) => (
                                         <tr key={item.id} className="border-b border-border/50 last:border-b-0">
                                             <td className="px-4 py-3 sm:px-5">
-                                                <p className="max-w-[280px] truncate text-[13px] font-medium text-foreground">
+                                                <p className="max-w-[350px] truncate text-[13px] font-medium text-foreground">
                                                     {localizedTitle(item)}
                                                 </p>
                                             </td>
@@ -119,7 +119,7 @@ export default function PushComposeIndex({ schedules }: Props) {
                                             <td className="px-4 py-3 sm:px-5">
                                                 <StatusBadge status={item.status} />
                                             </td>
-                                            <td className="px-4 py-3 text-right sm:px-5">
+                                            <td className="px-4 py-3 text-center sm:px-5">
                                                 {item.status === 'pending' && can('notifications.update') ? (
                                                     <TableActionButton
                                                         label={t('notification.push.cancel')}
@@ -150,7 +150,7 @@ export default function PushComposeIndex({ schedules }: Props) {
                 title={t('notification.push.cancel_title')}
                 description={t('notification.push.cancel_description')}
                 destructive
-                confirmLabel={t('notification.push.cancel')}
+                confirmLabel={t('notification.push.cancel_push')}
                 onConfirm={() => {
                     if (cancelId === null) {
                         return;

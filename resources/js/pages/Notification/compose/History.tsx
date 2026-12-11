@@ -69,7 +69,7 @@ export default function PushNotificationHistory({ notifications, filters }: Prop
             header: t('notification.push.title'),
             className: 'font-medium',
             mobile: 'title',
-            cell: (item) => truncateText(title(item), 60),
+            cell: (item) => truncateText(title(item), 50),
         },
         {
             id: 'delivery_type',

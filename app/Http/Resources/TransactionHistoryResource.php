@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\LedgerTransactionType;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -29,8 +30,33 @@ class TransactionHistoryResource extends JsonResource
                 : null,
             'balance_before' => $walletEntry?->balance_before,
             'balance_after' => $walletEntry?->balance_after,
+            'package' => $this->wifiPackagePayload(),
             'posted_at' => $this->posted_at,
             'created_at' => $this->created_at,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function wifiPackagePayload(): ?array
+    {
+        if ($this->type !== LedgerTransactionType::WifiPackage) {
+            return null;
+        }
+
+        $order = $this->packageOrder;
+        $snapshot = is_array($order?->snapshot) ? $order->snapshot : [];
+        if ($order === null && $snapshot === []) {
+            return null;
+        }
+
+        return [
+            'product_id' => $order?->product_id ?? ($snapshot['product_id'] ?? null),
+            'product_name' => $snapshot['product_name'] ?? null,
+            'product_speed' => $snapshot['product_speed'] ?? null,
+            'month_cycle' => $snapshot['month_cycle'] ?? ($snapshot['term_cycle'] ?? ($snapshot['term_months'] ?? null)),
+            'month_cycle_unit' => $snapshot['month_cycle_unit'] ?? ($snapshot['term_cycle_unit'] ?? null),
         ];
     }
 }

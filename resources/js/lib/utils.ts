@@ -97,12 +97,15 @@ export function formatDate(value: string | null | undefined): string {
         return value;
     }
 
-    return new Intl.DateTimeFormat(undefined, {
-        day: 'numeric',
-        month: 'short',
+    const parts = new Intl.DateTimeFormat('en-US', {
+        day: '2-digit',
+        month: '2-digit',
         year: 'numeric',
         timeZone: isDateOnly || isLocalDateTime ? 'UTC' : appTimezone(),
-    }).format(date);
+    }).formatToParts(date);
+    const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+
+    return `${values.year}/${values.month}/${values.day}`;
 }
 
 export function formatDateTime(
@@ -125,20 +128,24 @@ export function formatDateTime(
     }
 
     const displayTimezone = hasTimezone ? (timeZone ?? (isUTC ? 'UTC' : appTimezone())) : 'UTC';
-    const datePart = new Intl.DateTimeFormat(undefined, {
-        day: 'numeric',
-        month: 'short',
+    const dateParts = new Intl.DateTimeFormat('en-US', {
+        day: '2-digit',
+        month: '2-digit',
         year: 'numeric',
         timeZone: displayTimezone,
-    }).format(date);
+    }).formatToParts(date);
+    const dateValues = Object.fromEntries(dateParts.map((part) => [part.type, part.value]));
 
-    const timePart = new Intl.DateTimeFormat(undefined, {
+    const timeParts = new Intl.DateTimeFormat('en-US', {
         hour: '2-digit',
         minute: '2-digit',
         second: '2-digit',
         hour12: true,
         timeZone: displayTimezone,
-    }).format(date);
+    }).formatToParts(date);
+    const timeValues = Object.fromEntries(timeParts.map((part) => [part.type, part.value]));
+    const datePart = `${dateValues.year}/${dateValues.month}/${dateValues.day}`;
+    const timePart = `${timeValues.hour}:${timeValues.minute}:${timeValues.second} ${timeValues.dayPeriod}`;
 
     return `${datePart} ${timePart}`;
 }

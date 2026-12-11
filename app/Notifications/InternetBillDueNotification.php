@@ -3,7 +3,9 @@
 namespace App\Notifications;
 
 use App\Enums\NotificationActionType;
+use App\Enums\NotificationCategory;
 use App\Models\User;
+use App\Support\FcmPush;
 use Illuminate\Notifications\Notification;
 use NotificationChannels\Fcm\FcmChannel;
 use NotificationChannels\Fcm\FcmMessage;
@@ -11,11 +13,25 @@ use NotificationChannels\Fcm\Resources\Notification as FcmNotification;
 
 class InternetBillDueNotification extends Notification
 {
+    private readonly FcmDeliveryFailureState $deliveryFailureState;
+
     public function __construct(
         public readonly string $title,
         public readonly string $body,
         public readonly string $actionId,
-    ) {}
+    ) {
+        $this->deliveryFailureState = new FcmDeliveryFailureState();
+    }
+
+    public function markDeliveryFailed(): void
+    {
+        $this->deliveryFailureState->markFailed();
+    }
+
+    public function hadDeliveryFailures(): bool
+    {
+        return $this->deliveryFailureState->hasFailed();
+    }
 
     /**
      * @return list<class-string>
@@ -30,6 +46,7 @@ class InternetBillDueNotification extends Notification
         $unreadCount = $notifiable->unreadAppNotificationCount();
         $data = [
             'type' => 'user_notification',
+            'category' => NotificationCategory::BillAlert->value,
             'action_type' => NotificationActionType::FtthBill->value,
             'action_id' => $this->actionId,
             'unread_count' => (string) $unreadCount,
@@ -47,7 +64,7 @@ class InternetBillDueNotification extends Notification
                     ],
                 ],
             ])
-            ->android(['priority' => 'high'])
-            ->ios(['payload' => ['aps' => ['sound' => 'default', 'badge' => $unreadCount]]]);
+            ->android(FcmPush::android())
+            ->ios(FcmPush::ios($unreadCount));
     }
 }

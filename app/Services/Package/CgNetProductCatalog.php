@@ -19,6 +19,7 @@ class CgNetProductCatalog
      *     monthCycleUnit: '月'|'天',
      *     productLine: string,
      *     productSpeed: string,
+     *     totalData: string|null,
      *     installationFee: float|null
      * }>
      */
@@ -36,6 +37,7 @@ class CgNetProductCatalog
      *     monthCycleUnit: '月'|'天',
      *     productLine: string,
      *     productSpeed: string,
+     *     totalData: string|null,
      *     installationFee: float|null
      * }>
      */
@@ -48,7 +50,7 @@ class CgNetProductCatalog
     {
         return match ($serviceType) {
             'FTTH' => 'FTTHProductInfoListAPI',
-            'CG' => 'CGRouterProductInfoListAPI',
+            'CG', 'CG Router' => 'CGRouterProductInfoListAPI',
             default => throw new \InvalidArgumentException('Unsupported installation service type.'),
         };
     }
@@ -82,6 +84,17 @@ class CgNetProductCatalog
     }
 
     /**
+     * @param  array<string, mixed>  $product
+     */
+    public function isMatchingBillTerm(array $product, string $productLine, string $productSpeed): bool
+    {
+        return trim((string) ($product['productLine'] ?? '')) === trim($productLine)
+            && trim((string) ($product['productSpeed'] ?? '')) === trim($productSpeed)
+            && in_array($product['monthCycleUnit'] ?? null, ['月', '天'], true)
+            && (int) ($product['monthCycle'] ?? 0) > 0;
+    }
+
+    /**
      * @return list<array{
      *     productID: string,
      *     productName: string,
@@ -90,6 +103,7 @@ class CgNetProductCatalog
      *     monthCycleUnit: '月'|'天',
      *     productLine: string,
      *     productSpeed: string,
+     *     totalData: string|null,
      *     installationFee: float|null
      * }>
      */
@@ -98,7 +112,7 @@ class CgNetProductCatalog
         try {
             $response = $this->api->get($command);
         } catch (ConnectionException $exception) {
-            throw new RuntimeException('Unable to retrieve the CG-Net product catalog.', previous: $exception);
+            throw new RuntimeException('Unable to retrieve the Chen Guang product catalog.', previous: $exception);
         }
 
         $payload = $response->json();
@@ -111,14 +125,14 @@ class CgNetProductCatalog
             || ! is_array($payload['result'] ?? null)
             || ! array_is_list($payload['result'])
         ) {
-            throw new RuntimeException('CG-Net returned an invalid product catalog response.');
+            throw new RuntimeException('Chen Guang returned an invalid product catalog response.');
         }
 
         $products = [];
 
         foreach ($payload['result'] as $product) {
             if (! $this->validProduct($product)) {
-                throw new RuntimeException('CG-Net returned an invalid product record.');
+                throw new RuntimeException('Chen Guang returned an invalid product record.');
             }
 
             $products[] = [
@@ -129,6 +143,7 @@ class CgNetProductCatalog
                 'monthCycleUnit' => $product['monthCycleUnit'],
                 'productLine' => $product['productLine'],
                 'productSpeed' => $product['productSpeed'],
+                'totalData' => $product['totalData'] ?? null,
                 'installationFee' => is_numeric($product['installationFee'] ?? null)
                     ? (float) $product['installationFee']
                     : null,
@@ -152,6 +167,11 @@ class CgNetProductCatalog
             && in_array($product['monthCycleUnit'] ?? null, ['月', '天'], true)
             && is_string($product['productLine'] ?? null)
             && is_string($product['productSpeed'] ?? null)
+            && (
+                ! array_key_exists('totalData', $product)
+                || $product['totalData'] === null
+                || is_string($product['totalData'])
+            )
             && (
                 ! array_key_exists('installationFee', $product)
                 || $product['installationFee'] === null

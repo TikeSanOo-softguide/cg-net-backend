@@ -3,6 +3,7 @@
 namespace App\Listeners;
 
 use App\Models\DeviceToken;
+use App\Notifications\InternetBillDueNotification;
 use Illuminate\Notifications\Events\NotificationFailed;
 use Illuminate\Support\Facades\Log;
 use Kreait\Firebase\Messaging\SendReport;
@@ -14,6 +15,10 @@ class PruneInvalidFcmTokens
     {
         if ($event->channel !== FcmChannel::class) {
             return;
+        }
+
+        if ($event->notification instanceof InternetBillDueNotification) {
+            $event->notification->markDeliveryFailed();
         }
 
         $report = $event->data['report'] ?? null;

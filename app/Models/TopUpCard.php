@@ -28,7 +28,7 @@ use LogicException;
         'ledger_transaction_id',
     ]),
 ]
-#[Hidden(['pin'])]
+#[Hidden(['pin', 'pin_encrypted'])]
 class TopUpCard extends Model
 {
     /** @use HasFactory<TopUpCardFactory> */
@@ -65,7 +65,7 @@ class TopUpCard extends Model
 
     public function office(): BelongsTo
     {
-        return $this->belongsTo(Office::class);
+        return $this->belongsTo(Office::class)->withTrashed();
     }
 
     public function redeemedBy(): BelongsTo

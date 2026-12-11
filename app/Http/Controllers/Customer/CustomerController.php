@@ -38,6 +38,8 @@ class CustomerController extends Controller
     {
         $search = trim((string) $request->string('search'));
         $status = $request->string('status')->toString();
+        $serviceType = $request->string('service_type')->toString();
+        $serviceType = in_array($serviceType, ['FTTH', 'CG'], true) ? $serviceType : '';
         $sort = $request->string('sort')->toString();
         $direction = $request->string('direction')->toString() === 'asc' ? 'asc' : 'desc';
         $sortable = ['name', 'status', 'wallet', 'created_at'];
@@ -51,27 +53,23 @@ class CustomerController extends Controller
                 $sort === 'wallet',
                 fn($query) => $query->select('users.*')->leftJoin('wallets', 'wallets.user_id', '=', 'users.id'),
             )
-            ->with([
-                'wallet:id,user_id,balance',
-                'customerPackages' => fn($query) => $query
-                    ->where('status', CustomerPackageStatus::Active->value)
-                    ->with(
-                        'package.network:id,name_en,name_zh,name_my',
-                        'package.speed:id,mbps',
-                        'package.term:id,months',
-                    ),
-            ])
+            ->with(['wallet:id,user_id,balance'])
             ->when($search !== '', function ($query) use ($search): void {
                 $query->where(function ($query) use ($search): void {
                     $query
                         ->whereLike('users.name', '%' . $search . '%')
-                        ->orWhereLike('users.phone', '%' . ltrim($search, '+') . '%');
+                        ->orWhereLike('users.phone', '%' . ltrim($search, '+') . '%')
+                        ->orWhereLike('users.broadband_account_number', '%' . ltrim($search, '+') . '%');
                 });
             })
             ->when($status !== '' && in_array($status, array_column(UserStatus::cases(), 'value'), true), function (
                 $query,
             ) use ($status): void {
                 $query->where('users.status', $status);
+            })
+            ->when($serviceType !== '', function ($query) use ($serviceType): void {
+                $values = $serviceType === 'CG' ? ['CG', 'CG Router'] : ['FTTH'];
+                $query->whereIn('users.service_type', $values);
             })
             ->when(
                 $sort === 'wallet',
@@ -81,15 +79,14 @@ class CustomerController extends Controller
             ->paginate(15)
             ->withQueryString()
             ->through(function (User $customer) {
-                $currentPackage = $customer->customerPackages->first()?->package;
-
                 return [
                     'id' => $customer->id,
                     'name' => $customer->name,
                     'phone' => $customer->phone,
                     'status' => $customer->status->value,
                     'wallet_balance' => $customer->wallet?->balance ?? '0.00',
-                    'broadband_connected' => $customer->broadband_account_number !== null,
+                    'service_type' => $customer->service_type,
+                    'broadband_account_number' => $customer->broadband_account_number,
                     'created_at' => $customer->created_at?->toDateString(),
                 ];
             });
@@ -99,6 +96,7 @@ class CustomerController extends Controller
             'filters' => [
                 'search' => $search,
                 'status' => $status,
+                'service_type' => $serviceType,
                 'sort' => $sort,
                 'direction' => $direction,
             ],
@@ -264,6 +262,12 @@ class CustomerController extends Controller
                     is_string($snapshotProductName) && trim($snapshotProductName) !== ''
                         ? trim($snapshotProductName)
                         : null;
+                $status =
+                    $row->status === CustomerPackageStatus::Active &&
+                    $row->expires_at !== null &&
+                    $row->expires_at->lte(now())
+                        ? CustomerPackageStatus::Expired
+                        : $row->status;
 
                 return [
                     'id' => $row->id,
@@ -274,7 +278,7 @@ class CustomerController extends Controller
                     ],
                     'starts_at' => $row->starts_at,
                     'expires_at' => $row->expires_at,
-                    'status' => $row->status->value,
+                    'status' => $status->value,
                 ];
             });
 
@@ -343,6 +347,7 @@ class CustomerController extends Controller
                         ->values() ?? collect(),
             ],
             'transactionPage' => $transactionPage,
+            'transactionTypeTotals' => $transactionPage ? $transactions->totalsByType($transactionFilters) : [],
             'transactionFilters' => [
                 'customer_id' => $customer->id,
                 'search' => $transactionFilters['search'],
@@ -455,8 +460,9 @@ class CustomerController extends Controller
 
         $serviceType = $validated['service_type'];
         $accountNumber = $validated['account_number'];
+        $storedServiceType = $accountInfoService->storedServiceType($serviceType);
 
-        if ($customer->service_type === $serviceType && $customer->broadband_account_number === $accountNumber) {
+        if ($customer->service_type === $storedServiceType && $customer->broadband_account_number === $accountNumber) {
             return back()->with('success', 'customers.account_already_bound');
         }
 
@@ -477,7 +483,7 @@ class CustomerController extends Controller
         }
 
         $customer->update([
-            'service_type' => $serviceType,
+            'service_type' => $storedServiceType,
             'broadband_account_number' => $accountNumber,
         ]);
 

@@ -105,7 +105,7 @@ function NotificationTemplateEditor({ template }: { template: NotificationTempla
             return t('notification.template.validation.title_max');
         }
 
-        if (field.startsWith('description_') && Array.from(value).length > 5000) {
+        if (field.startsWith('description_') && Array.from(value).length > 300) {
             return t('notification.template.validation.description_max');
         }
 
@@ -182,7 +182,7 @@ function NotificationTemplateEditor({ template }: { template: NotificationTempla
         <form onSubmit={submit}>
             <Accordion
                 title={t(`notification.template.types.${template.type}`)}
-                description={t('notification.template.description')}
+                description={t(`notification.template.type_descriptions.${template.type}`)}
             >
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
                     {(['en', 'my', 'zh'] as const).map((locale) => (
@@ -214,8 +214,8 @@ function NotificationTemplateEditor({ template }: { template: NotificationTempla
                                     >
                                         <Textarea
                                             id={`description_${template.id}_${locale}`}
-                                            className="min-h-20"
-                                            maxLength={5000}
+                                            className="h-30"
+                                            maxLength={300}
                                             aria-invalid={Boolean(fieldError(`description_${locale}`))}
                                             value={form.data[`description_${locale}`]}
                                             onBlur={() => markTouched(`description_${locale}`)}
@@ -229,7 +229,7 @@ function NotificationTemplateEditor({ template }: { template: NotificationTempla
                                         <p className="mt-1 text-sm font-medium">{form.data[`title_${locale}`]}</p>
                                     </div>
                                     <div>
-                                        <p className="mt-1 whitespace-pre-wrap text-sm">
+                                        <p className="mt-1 h-25 overflow-y-auto whitespace-pre-wrap text-sm">
                                             {form.data[`description_${locale}`]}
                                         </p>
                                     </div>

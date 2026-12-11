@@ -66,7 +66,9 @@ class TopUpReportController extends Controller
                 $office = $card->office;
 
                 return [
-                    'name' => $office?->localizedName(),
+                    'name_en' => $office?->name_en,
+                    'name_mm' => $office?->name_mm,
+                    'name_zh' => $office?->name_zh,
                     'code' => $office?->cd,
                     'cards' => (int) $card->cards,
                     'percentage' => $totalCards > 0 ? round(((int) $card->cards / $totalCards) * 100, 1) : 0,
@@ -100,7 +102,9 @@ class TopUpReportController extends Controller
                 ->map(
                     fn(Office $office) => [
                         'value' => (string) $office->id,
-                        'label' => $office->localizedName(),
+                        'name_en' => $office->name_en,
+                        'name_mm' => $office->name_mm,
+                        'name_zh' => $office->name_zh,
                         'code' => $office->cd,
                     ],
                 )

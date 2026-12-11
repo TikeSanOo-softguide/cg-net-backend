@@ -21,6 +21,7 @@ use App\Services\BroarbandAccount\AccountInfoService;
 use App\Services\CgNetApiClient;
 use App\Services\InternetBill\InternetBillPaymentService;
 use App\Services\Ledger\TransactionIdGenerator;
+use App\Services\Package\CgNetProductCatalog;
 use App\Services\Order\OrderNumberGenerator;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -73,6 +74,7 @@ class InternetBillPaymentTest extends TestCase
 
                 return [
                     'account' => $account,
+                    'name' => 'Broadband Account Holder',
                     'productID' => 'ftth-product-1',
                     'productName' => 'FTTH 100M',
                     'productPrice' => 1000,
@@ -444,7 +446,7 @@ class InternetBillPaymentTest extends TestCase
             ->assertJsonPath('data.0.account', $user->broadband_account_number);
 
         $this->withToken($token, 'Bearer')
-            ->getJson('/api/internet-bills/history/'.$boundBillPayment->id)
+            ->getJson('/api/internet-bills/history/' . $boundBillPayment->id)
             ->assertOk()
             ->assertJsonPath('data.id', $boundBillPayment->id)
             ->assertJsonPath('data.transaction_no', $boundAccountTransaction->transaction_no)
@@ -460,7 +462,7 @@ class InternetBillPaymentTest extends TestCase
             ->assertJsonPath('data.description_code', 'MSG-FTTH-008');
 
         $this->withToken($token, 'Bearer')
-            ->getJson('/api/internet-bills/history/'.$otherAccountTransaction->billPayment->id)
+            ->getJson('/api/internet-bills/history/' . $otherAccountTransaction->billPayment->id)
             ->assertNotFound();
     }
 
@@ -531,16 +533,17 @@ class InternetBillPaymentTest extends TestCase
             ->assertJsonPath('data.billing_status', 'completed')
             ->assertJsonPath(
                 'data.transaction_no',
-                fn (string $transactionNo) => app(TransactionIdGenerator::class)
-                    ->matches($transactionNo, TransactionIdPrefix::PayBillFtth),
+                fn(string $transactionNo) => app(TransactionIdGenerator::class)->matches(
+                    $transactionNo,
+                    TransactionIdPrefix::PayBillFtth,
+                ),
             )
             ->assertJsonPath(
                 'data.order_no',
-                fn (string $orderNo) => app(OrderNumberGenerator::class)->matches($orderNo),
+                fn(string $orderNo) => app(OrderNumberGenerator::class)->matches($orderNo),
             )
             ->assertJsonPath('data.account', $user->broadband_account_number)
             ->assertJsonPath('data.service_type', 'FTTH')
-            ->assertJsonPath('data.customer_name', $user->name)
             ->assertJsonPath('data.package.product_id', 'ftth-product-1')
             ->assertJsonPath('data.package.product_name', 'FTTH 100M')
             ->assertJsonPath('data.package.product_line', 'FTTH')
@@ -548,6 +551,8 @@ class InternetBillPaymentTest extends TestCase
             ->assertJsonPath('data.package.product_speed', '100M')
             ->assertJsonPath('data.package.month_cycle', 1)
             ->assertJsonPath('data.package.month_cycle_unit', '月')
+            ->assertJsonPath('data.customer_name', 'Broadband Account Holder')
+            ->assertJsonPath('data.end_time', null)
             ->assertJsonPath('data.remark', 'monthly bill')
             ->assertJsonPath('data.status', 'completed')
             ->assertJsonPath(
@@ -593,6 +598,7 @@ class InternetBillPaymentTest extends TestCase
                 'month_cycle_unit' => '月',
                 'product_line' => 'FTTH',
                 'product_speed' => '100M',
+                'customer_name' => 'Broadband Account Holder',
             ],
             $billPayment->snapshot,
         );
@@ -615,7 +621,10 @@ class InternetBillPaymentTest extends TestCase
         $this->assertSame(1000.0, $this->rechargeRequests[0]['payload']['ProductPrice']);
         $this->assertSame('monthly bill', $this->rechargeRequests[0]['payload']['Remark']);
         $this->assertSame(
-            [['service_type' => 'FTTH', 'account' => $user->broadband_account_number]],
+            [
+                ['service_type' => 'FTTH', 'account' => $user->broadband_account_number],
+                ['service_type' => 'FTTH', 'account' => $user->broadband_account_number],
+            ],
             $this->accountLookups,
         );
 
@@ -626,6 +635,189 @@ class InternetBillPaymentTest extends TestCase
             fn(InternetBillPaymentStatusNotification $notification) => $notification->event ===
                 BillPaymentNotificationEvent::Completed && $notification->amount === 1000,
         );
+    }
+
+    public function test_successful_payment_returns_updated_due_date_from_account_info(): void
+    {
+        $this->bindAccountInfoLookups(function (int $lookup): array {
+            return [
+                ...$this->accountInfoPayload(),
+                'endtime' => $lookup === 1 ? '2026-01-10 00:00:00' : '2026-02-10 00:00:00',
+            ];
+        });
+
+        [$user] = $this->makePayer(balance: 1500);
+
+        $this->withToken($user->createToken('test')->plainTextToken, 'Bearer')
+            ->postJson('/api/internet-bills/pay', [
+                'broadband_account_number' => $user->broadband_account_number,
+                'service_type' => 'FTTH',
+                'idempotency_key' => 'ftth-pay-updated-due-1',
+                'password' => '123456',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.billing_status', 'completed')
+            ->assertJsonPath('data.customer_name', 'Broadband Account Holder')
+            ->assertJsonPath('data.end_time', '2026-02-10 00:00:00');
+
+        $this->assertSame(
+            '2026-02-10 00:00:00',
+            BillPayment::query()->latest('id')->firstOrFail()->snapshot['end_time'] ?? null,
+        );
+        $this->assertCount(2, $this->accountLookups);
+    }
+
+    public function test_successful_payment_keeps_due_date_when_account_info_has_not_changed(): void
+    {
+        $this->bindAccountInfoLookups(function (): array {
+            return [
+                ...$this->accountInfoPayload(),
+                'endtime' => '2026-01-10 00:00:00',
+            ];
+        });
+
+        [$user] = $this->makePayer(balance: 1500);
+
+        $this->withToken($user->createToken('test')->plainTextToken, 'Bearer')
+            ->postJson('/api/internet-bills/pay', [
+                'broadband_account_number' => $user->broadband_account_number,
+                'service_type' => 'FTTH',
+                'idempotency_key' => 'ftth-pay-stale-due-1',
+                'password' => '123456',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.billing_status', 'completed')
+            ->assertJsonPath('data.end_time', '2026-01-10 00:00:00');
+
+        $snapshot = BillPayment::query()->latest('id')->firstOrFail()->snapshot;
+        $this->assertSame('2026-01-10 00:00:00', $snapshot['end_time_before'] ?? null);
+        $this->assertSame('2026-01-10 00:00:00', $snapshot['end_time'] ?? null);
+    }
+
+    public function test_successful_payment_still_completes_when_follow_up_account_info_fails(): void
+    {
+        $this->bindAccountInfoLookups(function (int $lookup): array {
+            if ($lookup >= 2) {
+                throw new RuntimeException('AccountInfo after pay failed.');
+            }
+
+            return [
+                ...$this->accountInfoPayload(),
+                'endtime' => '2026-01-10 00:00:00',
+            ];
+        });
+
+        [$user, $wallet] = $this->makePayer(balance: 1500);
+
+        $this->withToken($user->createToken('test')->plainTextToken, 'Bearer')
+            ->postJson('/api/internet-bills/pay', [
+                'broadband_account_number' => $user->broadband_account_number,
+                'service_type' => 'FTTH',
+                'idempotency_key' => 'ftth-pay-accountinfo-fail-1',
+                'password' => '123456',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.billing_status', 'completed')
+            ->assertJsonPath('data.customer_name', 'Broadband Account Holder')
+            ->assertJsonPath('data.end_time', '2026-01-10 00:00:00');
+
+        $this->assertEquals(500, $wallet->fresh()->balance);
+        $this->assertDatabaseHas('ledger_transactions', [
+            'wallet_id' => $wallet->id,
+            'status' => LedgerTransactionStatus::Completed->value,
+        ]);
+    }
+
+    public function test_user_can_pay_a_matching_line_and_speed_term_product(): void
+    {
+        Http::fake();
+
+        $catalog = Mockery::mock(CgNetProductCatalog::class);
+        $catalog
+            ->shouldReceive('findForServiceType')
+            ->once()
+            ->with('FTTH', 'ftth-product-3')
+            ->andReturn([
+                'productID' => 'ftth-product-3',
+                'productName' => 'FTTH 100M 3 months',
+                'productPrice' => 2700.0,
+                'monthCycle' => 3,
+                'monthCycleUnit' => '月',
+                'productLine' => 'FTTH',
+                'productSpeed' => '100M',
+            ]);
+        $catalog
+            ->shouldReceive('isMatchingBillTerm')
+            ->once()
+            ->andReturn(true);
+        $this->app->instance(CgNetProductCatalog::class, $catalog);
+
+        [$user, $wallet] = $this->makePayer(balance: 4000);
+
+        $this->withToken($user->createToken('test')->plainTextToken, 'Bearer')
+            ->postJson('/api/internet-bills/pay', [
+                'broadband_account_number' => $user->broadband_account_number,
+                'service_type' => 'FTTH',
+                'idempotency_key' => 'ftth-pay-term-3',
+                'password' => '123456',
+                'product_id' => 'ftth-product-3',
+            ])
+            ->assertSuccessful();
+
+        $wallet->refresh();
+        $this->assertEquals(1300, $wallet->balance);
+
+        $billPayment = BillPayment::query()
+            ->where('broadband_account_number', $user->broadband_account_number)
+            ->latest('id')
+            ->firstOrFail();
+
+        $this->assertSame('ftth-product-3', $billPayment->product_id);
+        $this->assertSame('2700.00', $billPayment->product_price);
+        $this->assertSame('FTTH 100M 3 months', $billPayment->snapshot['product_name']);
+        $this->assertSame(3, $billPayment->snapshot['month_cycle']);
+    }
+
+    public function test_pay_rejects_a_product_that_does_not_match_the_account_line_and_speed(): void
+    {
+        Http::fake();
+
+        $catalog = Mockery::mock(CgNetProductCatalog::class);
+        $catalog
+            ->shouldReceive('findForServiceType')
+            ->once()
+            ->with('FTTH', 'other-line-3')
+            ->andReturn([
+                'productID' => 'other-line-3',
+                'productName' => 'Other 50M 3 months',
+                'productPrice' => 900.0,
+                'monthCycle' => 3,
+                'monthCycleUnit' => '月',
+                'productLine' => 'Other',
+                'productSpeed' => '50M',
+            ]);
+        $catalog
+            ->shouldReceive('isMatchingBillTerm')
+            ->once()
+            ->andReturn(false);
+        $this->app->instance(CgNetProductCatalog::class, $catalog);
+
+        [$user, $wallet] = $this->makePayer(balance: 4000);
+
+        $this->withToken($user->createToken('test')->plainTextToken, 'Bearer')
+            ->postJson('/api/internet-bills/pay', [
+                'broadband_account_number' => $user->broadband_account_number,
+                'service_type' => 'FTTH',
+                'idempotency_key' => 'ftth-pay-wrong-term',
+                'password' => '123456',
+                'product_id' => 'other-line-3',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonPath('code', 'MSG-FTTH-016');
+
+        $wallet->refresh();
+        $this->assertEquals(4000, $wallet->balance);
+        $this->assertDatabaseCount('ledger_transactions', 0);
     }
 
     public function test_user_can_pay_cg_bill_with_pbcg_transaction_id(): void
@@ -645,8 +837,10 @@ class InternetBillPaymentTest extends TestCase
             ->assertJsonPath('data.service_type', 'CG')
             ->assertJsonPath(
                 'data.transaction_no',
-                fn (string $transactionNo) => app(TransactionIdGenerator::class)
-                    ->matches($transactionNo, TransactionIdPrefix::PayBillCg),
+                fn(string $transactionNo) => app(TransactionIdGenerator::class)->matches(
+                    $transactionNo,
+                    TransactionIdPrefix::PayBillCg,
+                ),
             );
 
         $this->assertEquals(500, $wallet->fresh()->balance);
@@ -677,7 +871,10 @@ class InternetBillPaymentTest extends TestCase
         $this->assertNotEmpty($orderNo);
 
         $this->assertSame(
-            [['service_type' => 'FTTH', 'account' => $user->broadband_account_number]],
+            [
+                ['service_type' => 'FTTH', 'account' => $user->broadband_account_number],
+                ['service_type' => 'FTTH', 'account' => $user->broadband_account_number],
+            ],
             $this->accountLookups,
         );
         $this->assertCount(1, $this->rechargeRequests);
@@ -722,7 +919,6 @@ class InternetBillPaymentTest extends TestCase
             ->assertJsonPath('success', false)
             ->assertJsonPath('message', 'External billing payment failed. Wallet was refunded.')
             ->assertJsonPath('data.account', $user->broadband_account_number)
-            ->assertJsonPath('data.customer_name', $user->name)
             ->assertJsonPath('data.status', 'failed')
             ->assertJsonPath('data.billing_status', 'failed')
             ->assertJsonPath('data.created_at', fn(string $createdAt) => !empty($createdAt))
@@ -734,7 +930,6 @@ class InternetBillPaymentTest extends TestCase
                     'order_no',
                     'account',
                     'service_type',
-                    'customer_name',
                     'amount',
                     'package' => [
                         'product_id',
@@ -872,7 +1067,6 @@ class InternetBillPaymentTest extends TestCase
             ->assertJsonPath('data.status', 'processing')
             ->assertJsonPath('data.account', $user->broadband_account_number)
             ->assertJsonPath('data.service_type', 'FTTH')
-            ->assertJsonPath('data.customer_name', $user->name)
             ->assertJsonPath('data.package.product_name', 'FTTH 100M')
             ->assertJsonPath('data.package.product_speed', '100M')
             ->assertJsonPath('data.created_at', fn(string $createdAt) => !empty($createdAt))
@@ -883,7 +1077,6 @@ class InternetBillPaymentTest extends TestCase
                     'order_no',
                     'account',
                     'service_type',
-                    'customer_name',
                     'amount',
                     'package' => [
                         'product_id',
@@ -983,7 +1176,6 @@ class InternetBillPaymentTest extends TestCase
             ->assertJsonPath('message', 'Internet bill payment already processed.')
             ->assertJsonPath('data.status', 'completed')
             ->assertJsonPath('data.account', $user->broadband_account_number)
-            ->assertJsonPath('data.customer_name', $user->name)
             ->assertJsonPath('data.confirmed_at', fn(string $confirmedAt) => !empty($confirmedAt))
             ->assertJsonStructure([
                 'data' => [
@@ -991,7 +1183,6 @@ class InternetBillPaymentTest extends TestCase
                     'order_no',
                     'account',
                     'service_type',
-                    'customer_name',
                     'amount',
                     'package' => [
                         'product_id',
@@ -1048,7 +1239,6 @@ class InternetBillPaymentTest extends TestCase
             ->assertJsonPath('data.billing_status', 'failed')
             ->assertJsonPath('data.status', 'failed')
             ->assertJsonPath('data.account', $user->broadband_account_number)
-            ->assertJsonPath('data.customer_name', $user->name)
             ->assertJsonPath('data.confirmed_at', fn(string $confirmedAt) => !empty($confirmedAt))
             ->assertJsonPath('data.refund_transaction_no', fn(string $transactionNo) => !empty($transactionNo))
             ->assertJsonStructure([
@@ -1057,7 +1247,6 @@ class InternetBillPaymentTest extends TestCase
                     'order_no',
                     'account',
                     'service_type',
-                    'customer_name',
                     'amount',
                     'package' => [
                         'product_id',
@@ -1151,6 +1340,59 @@ class InternetBillPaymentTest extends TestCase
         (new ReconcileStuckInternetBillPaymentsJob($transaction->id))->handle(app(InternetBillPaymentService::class));
 
         Notification::assertSentToTimes($user, InternetBillPaymentStatusNotification::class, 1);
+    }
+
+    public function test_reconcile_retries_a_term_product_when_live_account_sku_still_matches_line_and_speed(): void
+    {
+        Notification::fake();
+        Http::fake();
+        $this->rechargeResponse = [
+            'ErrCode' => 0,
+            'Message' => 'success',
+            'billing_ref' => 'BILL-RECON-TERM',
+        ];
+
+        [$user, $wallet] = $this->makePayer(balance: 500);
+
+        $transaction = LedgerTransaction::factory()->create([
+            'wallet_id' => $wallet->id,
+            'type' => LedgerTransactionType::FtthBill,
+            'status' => LedgerTransactionStatus::Processing,
+            'amount' => 2700,
+            'idempotency_key' => 'ftth-stuck-term-3',
+            'transaction_no' => 'FTTH-STUCK-TERM-3',
+            'created_at' => now()->subMinutes(5),
+            'updated_at' => now()->subMinutes(5),
+        ]);
+
+        BillPayment::query()->create([
+            'ledger_transaction_id' => $transaction->id,
+            'broadband_account_number' => $user->broadband_account_number,
+            'order_no' => 'FTTH-RECON-TERM-3',
+            'service_type' => 'FTTH',
+            'product_id' => 'ftth-product-3',
+            'product_price' => 2700,
+            'snapshot' => [
+                'product_id' => 'ftth-product-3',
+                'product_name' => 'FTTH 100M 3 months',
+                'product_price' => 2700,
+                'month_cycle' => 3,
+                'month_cycle_unit' => '月',
+                'product_line' => 'FTTH',
+                'product_speed' => '100M',
+            ],
+            'status' => BillPaymentStatus::Processing,
+            'external_response' => [
+                'broadband_account_number' => $user->broadband_account_number,
+            ],
+        ]);
+
+        (new ReconcileStuckInternetBillPaymentsJob($transaction->id))->handle(app(InternetBillPaymentService::class));
+
+        $transaction->refresh();
+        $this->assertSame(LedgerTransactionStatus::Completed, $transaction->status);
+        $this->assertSame('ftth-product-3', $this->rechargeRequests[0]['payload']['ProductID']);
+        $this->assertSame(2700.0, $this->rechargeRequests[0]['payload']['ProductPrice']);
     }
 
     public function test_reconcile_job_refunds_when_billing_reports_not_found(): void
@@ -1289,7 +1531,7 @@ class InternetBillPaymentTest extends TestCase
     {
         RolePermissionSeeder::sync();
         $admin = Admin::factory()->create();
-        $admin->givePermissionTo(['billing.view', 'billing.update']);
+        $admin->givePermissionTo(['billing.menu', 'billing.view', 'billing.update']);
         [$user, $wallet] = $this->makePayer(balance: 500);
         $transaction = LedgerTransaction::factory()->create([
             'wallet_id' => $wallet->id,
@@ -1310,7 +1552,9 @@ class InternetBillPaymentTest extends TestCase
         ]);
 
         $this->actingAs($admin, 'web')
-            ->post('/billing/bill-payments/'.$billPayment->id.'/review/refund')
+            ->post('/billing/bill-payments/' . $billPayment->id . '/review/refund', [
+                'note' => 'Payment is no longer under review.',
+            ])
             ->assertRedirect()
             ->assertSessionHas('error', 'transactions.review_unavailable');
 
@@ -1324,7 +1568,7 @@ class InternetBillPaymentTest extends TestCase
     {
         RolePermissionSeeder::sync();
         $admin = Admin::factory()->create();
-        $admin->givePermissionTo(['billing.view']);
+        $admin->givePermissionTo(['billing.menu', 'billing.view']);
         [$user, $wallet, , $ftthPayment] = $this->makeReviewBillPayment();
 
         $cgTransaction = LedgerTransaction::factory()->create([
@@ -1344,31 +1588,54 @@ class InternetBillPaymentTest extends TestCase
             'product_price' => 1000,
             'status' => BillPaymentStatus::Review,
         ]);
+        $cgRouterTransaction = LedgerTransaction::factory()->create([
+            'wallet_id' => $wallet->id,
+            'type' => LedgerTransactionType::CgBill,
+            'status' => LedgerTransactionStatus::Review,
+            'amount' => 1000,
+            'idempotency_key' => fake()->unique()->uuid(),
+            'transaction_no' => fake()->unique()->bothify('CG-ROUTER-########'),
+        ]);
+        $cgRouterPayment = BillPayment::query()->create([
+            'ledger_transaction_id' => $cgRouterTransaction->id,
+            'broadband_account_number' => $user->broadband_account_number,
+            'order_no' => fake()->unique()->bothify('CG-ROUTER-ORDER-########'),
+            'service_type' => 'CG Router',
+            'product_id' => 'cg-router-product-1',
+            'product_price' => 1000,
+            'status' => BillPaymentStatus::Review,
+        ]);
 
         $this->actingAs($admin, 'web')
             ->get('/billing/bill-payments?service_type=CG')
             ->assertOk()
-            ->assertInertia(fn(Assert $page) => $page
-                ->component('BillPayment/BillPayment/Index')
-                ->where('filters.service_type', 'CG')
-                ->has('payments.data', 1)
-                ->where('payments.data.0.id', $cgPayment->id));
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->component('BillPayment/BillPayment/Index')
+                    ->where('filters.service_type', 'CG')
+                    ->has('payments.data', 2),
+            );
 
         $this->assertNotSame($ftthPayment->id, $cgPayment->id);
+        $this->assertNotSame($ftthPayment->id, $cgRouterPayment->id);
     }
 
     public function test_admin_successfully_completes_bill_payment_review_and_logs_activity(): void
     {
         RolePermissionSeeder::sync();
         $admin = Admin::factory()->create();
-        $admin->givePermissionTo(['billing.view', 'billing.update']);
+        $admin->givePermissionTo(['billing.menu', 'billing.view', 'billing.update']);
         [$user, , $transaction, $billPayment] = $this->makeReviewBillPayment();
 
         $this->actingAs($admin, 'web')
-            ->post('/billing/bill-payments/'.$billPayment->id.'/review/complete')
+            ->post('/billing/bill-payments/' . $billPayment->id . '/review/complete', [
+                'note' => 'Verified the provider completed the payment.',
+            ])
             ->assertRedirect();
 
-        $this->assertSame(LedgerTransactionStatus::Completed, $transaction->fresh()->status);
+        $completed = $transaction->fresh();
+        $this->assertSame(LedgerTransactionStatus::Completed, $completed->status);
+        $this->assertSame('Verified the provider completed the payment.', $completed->note);
         $this->assertDatabaseHas('activity_log', [
             'log_name' => ActivityLogName::BillPayments->value,
             'description' => 'bill_payment_completed',
@@ -1384,14 +1651,23 @@ class InternetBillPaymentTest extends TestCase
     {
         RolePermissionSeeder::sync();
         $admin = Admin::factory()->create();
-        $admin->givePermissionTo(['billing.view', 'billing.update']);
+        $admin->givePermissionTo(['billing.menu', 'billing.view', 'billing.update']);
         [$user, , $transaction, $billPayment] = $this->makeReviewBillPayment();
 
         $this->actingAs($admin, 'web')
-            ->post('/billing/bill-payments/'.$billPayment->id.'/review/refund')
+            ->post('/billing/bill-payments/' . $billPayment->id . '/review/refund', [
+                'note' => 'Provider confirmed the payment failed.',
+            ])
             ->assertRedirect();
 
-        $this->assertSame(LedgerTransactionStatus::Failed, $transaction->fresh()->status);
+        $failed = $transaction->fresh();
+        $this->assertSame(LedgerTransactionStatus::Failed, $failed->status);
+        $this->assertSame('Provider confirmed the payment failed.', $failed->note);
+        $refund = $failed->reversals()->where('type', LedgerTransactionType::Refund)->first();
+        $this->assertNotNull($refund);
+        $this->assertNull($refund->note);
+        $this->assertNull($refund->resolved_by);
+        $this->assertNull($refund->resolved_at);
         $this->assertDatabaseHas('activity_log', [
             'log_name' => ActivityLogName::BillPayments->value,
             'description' => 'bill_payment_refunded',
@@ -1574,6 +1850,41 @@ class InternetBillPaymentTest extends TestCase
     /**
      * @return array{0: User, 1: Wallet}
      */
+    /**
+     * @return array<string, mixed>
+     */
+    private function accountInfoPayload(): array
+    {
+        return [
+            'name' => 'Broadband Account Holder',
+            'productID' => 'ftth-product-1',
+            'productName' => 'FTTH 100M',
+            'productPrice' => 1000,
+            'productLine' => 'FTTH',
+            'productSpeed' => '100M',
+            'monthCycle' => 1,
+            'monthCycleUnit' => '月',
+            'installationFee' => 0,
+        ];
+    }
+
+    /**
+     * @param  callable(int, string, string): array<string, mixed>  $resolver
+     */
+    private function bindAccountInfoLookups(callable $resolver): void
+    {
+        $this->accountLookups = [];
+        $this->accountInfo = Mockery::mock(AccountInfoService::class);
+        $this->accountInfo
+            ->shouldReceive('find')
+            ->andReturnUsing(function (string $serviceType, string $account) use ($resolver): ?array {
+                $this->accountLookups[] = ['service_type' => $serviceType, 'account' => $account];
+
+                return $resolver(count($this->accountLookups), $serviceType, $account);
+            });
+        $this->app->instance(AccountInfoService::class, $this->accountInfo);
+    }
+
     private function makePayer(int $balance): array
     {
         $accountNumber = 'CG' . fake()->unique()->numerify('########');

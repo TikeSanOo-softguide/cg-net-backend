@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { router } from '@inertiajs/react';
-import { HeadsetIcon, ListPlusIcon, SquarePenIcon, StepForward, ListTodo } from 'lucide-react';
+import { ListPlusIcon, SquarePenIcon, StepForward, ListTodo } from 'lucide-react';
 
 import { FormActionBar } from '@/components/FormActionBar';
 import { FormDialog } from '@/components/FormDialog';
@@ -398,24 +398,6 @@ function OptionFormDialogBody({
                         }}
                         onBlur={(language) => markMessageTouched('replies', language)}
                     />
-                ) : null}
-                {action === 'transfer_agent' ? (
-                    <div className="flex items-start gap-3 rounded-md border border-sky-200 bg-sky-50 p-3 text-sky-900">
-                        <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-sky-100 text-sky-700">
-                            <HeadsetIcon className="size-4" />
-                        </div>
-                        <div>
-                            <p className="text-xs font-semibold">{t('support.chatbot_flows.transfer_agent')}</p>
-                            <p className="mt-1 text-[11px] leading-4 text-sky-800/80">
-                                {t('support.chatbot_flows.transfer_agent_des')}
-                            </p>
-                        </div>
-                    </div>
-                ) : null}
-                {action === 'close_chat' ? (
-                    <div className="rounded-md border bg-muted/30 p-3 text-xs text-muted-foreground">
-                        {t('support.chatbot_flows.close_chat')}
-                    </div>
                 ) : null}
             </div>
             <FormActionBar

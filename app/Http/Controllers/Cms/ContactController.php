@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Cms\StoreContactRequest;
 use App\Http\Requests\Cms\UpdateContactRequest;
 use App\Models\Contact;
+use App\Models\SocialLink;
 use App\Support\CmsBulkDelete;
 use App\Support\CmsListing;
 use Illuminate\Http\RedirectResponse;
@@ -30,6 +31,10 @@ class ContactController extends Controller
         return Inertia::render('Cms/contact/Index', [
             'items' => $listing['paginator']->through(fn(Contact $item) => $this->payload($item)),
             'filters' => $listing['filters'],
+            'socialLinks' => SocialLink::query()
+                ->orderBy('platform')
+                ->orderBy('id')
+                ->get(['id', 'platform', 'url', 'is_active', 'created_at', 'updated_at']),
         ]);
     }
 
@@ -59,7 +64,7 @@ class ContactController extends Controller
 
         activity(ActivityLogName::Contact->value)->causedBy($request->user())->performedOn($contact)->event(ActivityLogEvent::Updated->value)->log('contact_updated');
 
-        return redirect()->route('cms.contacts.index')->with('success', 'cms.contact.updated');
+        return redirect()->back()->with('success', 'cms.contact.updated');
     }
 
     public function destroy(Request $request, Contact $contact): RedirectResponse

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\ChatConversationChannel;
 use App\Enums\ChatConversationStatus;
 use Database\Factories\ChatConversationFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -15,6 +16,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 #[Fillable([
     'user_id',
     'agent_id',
+    'channel',
     'current_step_id',
     'status',
 ])]
@@ -26,6 +28,7 @@ class ChatConversation extends Model
     protected function casts(): array
     {
         return [
+            'channel' => ChatConversationChannel::class,
             'status' => ChatConversationStatus::class,
         ];
     }
@@ -33,6 +36,19 @@ class ChatConversation extends Model
     public function scopeActive(Builder $query): void
     {
         $query->whereIn('status', ChatConversationStatus::activeValues());
+    }
+
+    public function canSendMessage(): bool
+    {
+        if ($this->channel === ChatConversationChannel::Staff) {
+            return $this->status === ChatConversationStatus::WithAgent
+                || (
+                    $this->status === ChatConversationStatus::Open &&
+                    $this->agent_id !== null
+                );
+        }
+
+        return $this->status->isLive();
     }
 
     public function user(): BelongsTo

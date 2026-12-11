@@ -46,6 +46,8 @@ class CustomerManagementTest extends TestCase
             'name' => 'Aung Aung',
             'phone' => '09111111111',
             'status' => UserStatus::Active,
+            'service_type' => 'CG',
+            'broadband_account_number' => 'CG12345678',
         ]);
         User::factory()
             ->suspended()
@@ -64,7 +66,9 @@ class CustomerManagementTest extends TestCase
                     ->where('filters.sort', 'name')
                     ->has('customers.data', 1)
                     ->where('customers.data.0.id', $match->id)
-                    ->where('customers.data.0.name', 'Aung Aung'),
+                    ->where('customers.data.0.name', 'Aung Aung')
+                    ->where('customers.data.0.service_type', 'CG')
+                    ->where('customers.data.0.broadband_account_number', 'CG12345678'),
             );
 
         $this->actingAs($admin, 'web')
@@ -74,7 +78,57 @@ class CustomerManagementTest extends TestCase
                 fn(Assert $page) => $page
                     ->where('filters.status', 'suspended')
                     ->has('customers.data', 1)
-                    ->where('customers.data.0.status', 'suspended'),
+                    ->where('customers.data.0.status', 'suspended')
+                    ->where('customers.data.0.service_type', null)
+                    ->where('customers.data.0.broadband_account_number', null),
+            );
+
+        $this->actingAs($admin, 'web')
+            ->get('/customers?search=12345678')
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('filters.search', '12345678')
+                    ->has('customers.data', 1)
+                    ->where('customers.data.0.id', $match->id)
+                    ->where('customers.data.0.broadband_account_number', 'CG12345678'),
+            );
+    }
+
+    public function test_admins_can_filter_customers_by_service_type(): void
+    {
+        $admin = Admin::factory()->create();
+        $ftth = User::factory()->create([
+            'name' => 'FTTH Customer',
+            'service_type' => 'FTTH',
+        ]);
+        $cg = User::factory()->create([
+            'name' => 'CG Customer',
+            'service_type' => 'CG Router',
+        ]);
+        User::factory()->create([
+            'name' => 'Unbound Customer',
+            'service_type' => null,
+        ]);
+
+        $this->actingAs($admin, 'web')
+            ->get('/customers?service_type=FTTH')
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('filters.service_type', 'FTTH')
+                    ->has('customers.data', 1)
+                    ->where('customers.data.0.id', $ftth->id),
+            );
+
+        $this->actingAs($admin, 'web')
+            ->get('/customers?service_type=CG')
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('filters.service_type', 'CG')
+                    ->has('customers.data', 1)
+                    ->where('customers.data.0.id', $cg->id),
             );
     }
 
@@ -106,6 +160,7 @@ class CustomerManagementTest extends TestCase
             'user_id' => $customer->id,
             'package_order_id' => $packageOrder->id,
             'starts_at' => now()->subDays(2),
+            'expires_at' => now()->subDay(),
         ]);
         $newerPackage = CustomerPackage::factory()->create([
             'user_id' => $customer->id,
@@ -135,6 +190,7 @@ class CustomerManagementTest extends TestCase
                     ->has('packageHistory', 2)
                     ->where('packageHistory.0.id', $newerPackage->id)
                     ->where('packageHistory.1.package_name.en', 'Snapshot package name')
+                    ->where('packageHistory.1.status', 'expired')
                     ->where('wallet.balance', '15000.00')
                     ->has('wallet.transactions', 1),
             );
@@ -273,7 +329,7 @@ class CustomerManagementTest extends TestCase
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
         $admin = Admin::factory()->create();
-        $admin->givePermissionTo(['customers.view', AppPermissions::SystemExport]);
+        $admin->givePermissionTo(['customers.menu', 'customers.view', AppPermissions::SystemExport]);
         $customer = User::factory()->create();
         $otherCustomer = User::factory()->create();
         $customerTransaction = LedgerTransaction::factory()->create([
@@ -300,7 +356,7 @@ class CustomerManagementTest extends TestCase
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
         $admin = Admin::factory()->create();
-        $admin->givePermissionTo('customers.view');
+        $admin->givePermissionTo(['customers.menu', 'customers.view']);
         $customer = User::factory()->create();
 
         $this->actingAs($admin, 'web')
@@ -407,7 +463,7 @@ class CustomerManagementTest extends TestCase
             ->assertRedirect();
 
         $this->assertSame('99999999', $customer->fresh()->broadband_account_number);
-        $this->assertSame('CG', $customer->fresh()->service_type);
+        $this->assertSame('CG Router', $customer->fresh()->service_type);
         $this->assertDatabaseHas('activity_log', [
             'description' => 'broadband_account_bound',
             'subject_id' => $customer->id,
@@ -418,7 +474,7 @@ class CustomerManagementTest extends TestCase
             ->assertInertia(
                 fn(Assert $page) => $page
                     ->where('accountBinding.account_number', '99999999')
-                    ->where('accountBinding.service_type', 'CG'),
+                    ->where('accountBinding.service_type', 'CG Router'),
             );
 
         $this->actingAs($admin, 'web')
@@ -472,7 +528,7 @@ class CustomerManagementTest extends TestCase
             ->assertSessionHasNoErrors();
 
         $this->assertSame('99999999', $customer->fresh()->broadband_account_number);
-        $this->assertSame('CG', $customer->fresh()->service_type);
+        $this->assertSame('CG Router', $customer->fresh()->service_type);
     }
 
     public function test_admin_can_unbind_a_legacy_account_without_a_service_type(): void
@@ -521,6 +577,25 @@ class CustomerManagementTest extends TestCase
             'subject_id' => $customer->id,
             'causer_id' => $admin->id,
         ]);
+    }
+
+    public function test_admin_can_create_a_customer_with_a_one_character_name(): void
+    {
+        $admin = Admin::factory()->create();
+
+        $response = $this->actingAs($admin, 'web')->post('/customers', [
+            'name' => 'X',
+            'phone' => '+95921112223',
+            'password' => '123456',
+            'password_confirmation' => '123456',
+            'status' => 'active',
+        ]);
+
+        $customer = User::query()->where('phone', '95921112223')->first();
+
+        $this->assertNotNull($customer);
+        $this->assertSame('X', $customer->name);
+        $response->assertRedirect('/customers/' . $customer->id);
     }
 
     public function test_create_rejects_duplicate_phone_numbers(): void
@@ -751,7 +826,7 @@ class CustomerManagementTest extends TestCase
 
         $this->actingAs($admin, 'web')
             ->delete('/customers/bulk-destroy', ['ids' => [$customer->id]])
-            ->assertRedirect();
+            ->assertForbidden();
 
         $this->assertNotSoftDeleted($customer);
     }

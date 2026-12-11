@@ -49,6 +49,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class PackagePurchaseTest extends TestCase
@@ -93,6 +94,33 @@ class PackagePurchaseTest extends TestCase
         $this->network = Network::factory()->create();
     }
 
+    public function test_package_order_shows_expired_status_when_active_package_has_expired(): void
+    {
+        $admin = Admin::factory()->create();
+        $user = User::factory()->create();
+        $order = PackageOrder::query()->create([
+            'user_id' => $user->id,
+            'status' => PackageOrderStatus::Completed,
+            'snapshot' => ['product_name' => 'Expired package'],
+        ]);
+        CustomerPackage::factory()->create([
+            'user_id' => $user->id,
+            'package_order_id' => $order->id,
+            'status' => CustomerPackageStatus::Active,
+            'expires_at' => now()->subSecond(),
+        ]);
+
+        $this->actingAs($admin, 'web')
+            ->get('/billing/package-orders')
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->component('PackageOrders/Index')
+                    ->where('orders.data.0.id', $order->id)
+                    ->where('orders.data.0.customer_package.status', CustomerPackageStatus::Expired->value),
+            );
+    }
+
     public function test_user_can_buy_package_when_wallet_has_enough_balance(): void
     {
         CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-01-15 12:00:00'));
@@ -130,7 +158,8 @@ class PackagePurchaseTest extends TestCase
                 ->assertJsonPath('data.package.product_line', 'test-line')
                 ->assertJsonPath('data.package.product_speed', (string) $this->mbps)
                 ->assertJsonPath('data.package.month_cycle', 6)
-                ->assertJsonPath('data.package.month_cycle_unit', '月');
+                ->assertJsonPath('data.package.month_cycle_unit', '月')
+                ->assertJsonPath('data.package.total_data', '12G');
 
             $account = $response->json('data.credentials.account');
             $password = $response->json('data.credentials.password');
@@ -148,6 +177,7 @@ class PackagePurchaseTest extends TestCase
             $this->assertNull($order->package_id);
             $this->assertSame(50000, $order->snapshot['price']);
             $this->assertSame(6, $order->snapshot['term_months']);
+            $this->assertSame('12G', $order->snapshot['total_data']);
             $this->assertNotNull($order->ledger_transaction_id);
             $this->assertSame('2026-01-15 12:00:00', $order->completed_at?->format('Y-m-d H:i:s'));
 
@@ -905,7 +935,7 @@ class PackagePurchaseTest extends TestCase
         Notification::fake();
         RolePermissionSeeder::sync();
         $admin = Admin::factory()->create();
-        $admin->givePermissionTo(['billing.view', 'billing.update']);
+        $admin->givePermissionTo(['billing.menu', 'billing.view', 'billing.update']);
         [$user, $wallet, $order] = $this->makeReviewPackageOrder();
         $user->deviceTokens()->create([
             'token' => 'manual-review-complete-device',
@@ -913,7 +943,9 @@ class PackagePurchaseTest extends TestCase
         ]);
 
         $this->actingAs($admin, 'web')
-            ->post('/billing/package-orders/' . $order->id . '/review/complete')
+            ->post('/billing/package-orders/' . $order->id . '/review/complete', [
+                'note' => 'Verified the package activation completed.',
+            ])
             ->assertRedirect();
 
         $order->refresh();
@@ -922,10 +954,12 @@ class PackagePurchaseTest extends TestCase
 
         $this->assertSame(PackageOrderStatus::Completed, $order->status);
         $this->assertSame(LedgerTransactionStatus::Completed, $transaction->status);
+        $this->assertSame('Verified the package activation completed.', $transaction->note);
         $this->assertSame($order->account, $customerPackage->username);
         $this->assertSame($order->activation_password, $customerPackage->password);
         $this->assertSame('manual_review_completed', $order->external_response['phase']);
-        $this->assertSame($admin->id, $order->external_response['resolved_by']);
+        $this->assertSame($admin->id, $transaction->resolved_by);
+        $this->assertNotNull($transaction->resolved_at);
         $this->assertDatabaseHas('activity_log', [
             'log_name' => ActivityLogName::PackageOrders->value,
             'description' => 'package_order_completed',
@@ -951,7 +985,7 @@ class PackagePurchaseTest extends TestCase
         Notification::fake();
         RolePermissionSeeder::sync();
         $admin = Admin::factory()->create();
-        $admin->givePermissionTo(['billing.view', 'billing.update']);
+        $admin->givePermissionTo(['billing.menu', 'billing.view', 'billing.update']);
         [$user, $wallet, $order] = $this->makeReviewPackageOrder();
         $user->deviceTokens()->create([
             'token' => 'manual-review-refund-device',
@@ -959,7 +993,9 @@ class PackagePurchaseTest extends TestCase
         ]);
 
         $this->actingAs($admin, 'web')
-            ->post('/billing/package-orders/' . $order->id . '/review/refund')
+            ->post('/billing/package-orders/' . $order->id . '/review/refund', [
+                'note' => 'Provider confirmed the package activation failed.',
+            ])
             ->assertRedirect();
 
         $order->refresh();
@@ -967,8 +1003,10 @@ class PackagePurchaseTest extends TestCase
 
         $this->assertSame(PackageOrderStatus::Failed, $order->status);
         $this->assertSame(LedgerTransactionStatus::Failed, $transaction->status);
+        $this->assertSame('Provider confirmed the package activation failed.', $transaction->note);
         $this->assertSame('manual_review_refunded', $order->external_response['phase']);
-        $this->assertSame($admin->id, $order->external_response['resolved_by']);
+        $this->assertSame($admin->id, $transaction->resolved_by);
+        $this->assertNotNull($transaction->resolved_at);
         $this->assertDatabaseHas('activity_log', [
             'log_name' => ActivityLogName::PackageOrders->value,
             'description' => 'package_order_refunded',
@@ -982,6 +1020,8 @@ class PackagePurchaseTest extends TestCase
             'type' => LedgerTransactionType::Refund->value,
             'reversal_of' => $transaction->id,
             'status' => LedgerTransactionStatus::Completed->value,
+            'actor_type' => WalletActorType::Admin->value,
+            'actor_id' => $admin->id,
         ]);
         $wallet->refresh();
         $this->assertEquals(80000, $wallet->balance);
@@ -997,13 +1037,15 @@ class PackagePurchaseTest extends TestCase
     {
         RolePermissionSeeder::sync();
         $admin = Admin::factory()->create();
-        $admin->givePermissionTo(['billing.view', 'billing.update']);
+        $admin->givePermissionTo(['billing.menu', 'billing.view', 'billing.update']);
         [, , $order] = $this->makeReviewPackageOrder();
         $order->update(['status' => PackageOrderStatus::Completed]);
         $order->ledgerTransaction()->update(['status' => LedgerTransactionStatus::Completed]);
 
         $this->actingAs($admin, 'web')
-            ->post('/billing/package-orders/' . $order->id . '/review/refund')
+            ->post('/billing/package-orders/' . $order->id . '/review/refund', [
+                'note' => 'Provider confirmed the package activation failed.',
+            ])
             ->assertRedirect()
             ->assertSessionHas('error', 'package_orders.review_unavailable');
 
@@ -1017,13 +1059,15 @@ class PackagePurchaseTest extends TestCase
     {
         RolePermissionSeeder::sync();
         $admin = Admin::factory()->create();
-        $admin->givePermissionTo(['billing.view', 'billing.update']);
+        $admin->givePermissionTo(['billing.menu', 'billing.view', 'billing.update']);
         [, , $order] = $this->makeReviewPackageOrder();
         $order->update(['status' => PackageOrderStatus::Completed]);
         $order->ledgerTransaction()->update(['status' => LedgerTransactionStatus::Completed]);
 
         $this->actingAs($admin, 'web')
-            ->post('/billing/package-orders/' . $order->id . '/review/complete')
+            ->post('/billing/package-orders/' . $order->id . '/review/complete', [
+                'note' => 'Verified the package activation completed.',
+            ])
             ->assertRedirect()
             ->assertSessionHas('error', 'package_orders.review_unavailable');
 
@@ -1034,11 +1078,13 @@ class PackagePurchaseTest extends TestCase
     {
         RolePermissionSeeder::sync();
         $admin = Admin::factory()->create();
-        $admin->givePermissionTo(['billing.view']);
+        $admin->givePermissionTo(['billing.menu', 'billing.view']);
         [, , $order] = $this->makeReviewPackageOrder();
 
         $this->actingAs($admin, 'web')
-            ->postJson('/billing/package-orders/' . $order->id . '/review/complete')
+            ->postJson('/billing/package-orders/' . $order->id . '/review/complete', [
+                'note' => 'Verified the package activation completed.',
+            ])
             ->assertForbidden();
 
         $this->assertSame(PackageOrderStatus::Review, $order->fresh()->status);
@@ -1285,6 +1331,7 @@ class PackagePurchaseTest extends TestCase
             'monthCycleUnit' => '月',
             'productLine' => 'test-line',
             'productSpeed' => (string) $this->mbps,
+            'totalData' => '12G',
             'installationFee' => null,
         ];
 

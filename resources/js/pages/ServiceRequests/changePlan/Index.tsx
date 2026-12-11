@@ -71,25 +71,25 @@ export default function ChangePlanIndex({ requests, filters, statuses, stats }: 
     const cards = [
         {
             key: 'change_plan.total_requests',
-            title: t('change_plan.total_requests'),
+            title: t('requests.total_requests'),
             value: stats.total_requests.toLocaleString(),
             icon: ClipboardList,
         },
         {
             key: 'change_plan.under_review_requests',
-            title: t('change_plan.under_review_requests'),
+            title: t('requests.under_review_requests'),
             value: stats.under_reviews_requests.toLocaleString(),
             icon: ScanEye,
         },
         {
             key: 'change_plan.approved_requests',
-            title: t('change_plan.approved_requests'),
+            title: t('requests.approved_requests'),
             value: stats.approved_requests.toLocaleString(),
             icon: CircleCheckBig,
         },
         {
             key: 'change_plan.cancelled_requests',
-            title: t('change_plan.cancelled_requests'),
+            title: t('requests.cancelled_requests'),
             value: stats.cancelled_requests.toLocaleString(),
             icon: BookX,
         },
@@ -101,11 +101,13 @@ export default function ChangePlanIndex({ requests, filters, statuses, stats }: 
     useEffect(() => () => window.clearTimeout(debounce.current), []);
 
     const visit = (next: Partial<Filters>) => {
+        const status = next.status ?? filters.status;
+
         router.get(
             '/service-requests/change-plan',
             {
                 search: (next.search ?? filters.search) || undefined,
-                status: next.status ?? filters.status,
+                status: status || 'all',
                 service_type: (next.service_type ?? filters.service_type) || undefined,
             },
             { preserveState: true, preserveScroll: true, replace: true },
@@ -192,7 +194,7 @@ export default function ChangePlanIndex({ requests, filters, statuses, stats }: 
                                     value={filters.status || 'all'}
                                     onValueChange={(status) =>
                                         visit({
-                                            status: status === 'all' ? '' : status,
+                                            status,
                                         })
                                     }
                                 >
@@ -264,7 +266,9 @@ export default function ChangePlanIndex({ requests, filters, statuses, stats }: 
                             mobile: 'meta' as const,
                             cell: (request) => (
                                 <div className="min-w-0 text-xs text-muted-foreground">
-                                    <p className="truncate font-medium leading-6 text-foreground">{request.contact_name}</p>
+                                    <p className="truncate font-medium leading-6 text-foreground">
+                                        {request.contact_name}
+                                    </p>
                                     <p className="truncate">{formatPhoneInternational(request.contact_phone)}</p>
                                 </div>
                             ),
@@ -276,7 +280,7 @@ export default function ChangePlanIndex({ requests, filters, statuses, stats }: 
                             mobile: false,
                             cell: (request) => (
                                 <span>
-                                    {request.service_type === 'CG'
+                                    {request.service_type === 'CG' || request.service_type === 'CG Router'
                                         ? t('change_plan.cg_router')
                                         : request.service_type?.trim() || '—'}
                                 </span>

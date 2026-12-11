@@ -95,28 +95,14 @@ function windowedPageNumbers(current: number, last: number, onEachSide: number):
     const window = onEachSide + 4;
 
     if (current <= window) {
-        return [
-            ...range(1, window + onEachSide),
-            null,
-            ...range(last - 1, last),
-        ];
+        return [...range(1, window + onEachSide), null, ...range(last - 1, last)];
     }
 
     if (current > last - window) {
-        return [
-            ...range(1, 2),
-            null,
-            ...range(last - (window + (onEachSide - 1)), last),
-        ];
+        return [...range(1, 2), null, ...range(last - (window + (onEachSide - 1)), last)];
     }
 
-    return [
-        ...range(1, 2),
-        null,
-        ...range(current - onEachSide, current + onEachSide),
-        null,
-        ...range(last - 1, last),
-    ];
+    return [...range(1, 2), null, ...range(current - onEachSide, current + onEachSide), null, ...range(last - 1, last)];
 }
 
 function range(start: number, end: number): number[] {

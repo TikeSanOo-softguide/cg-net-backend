@@ -67,4 +67,4 @@ jobs:
       - name: Build assets
         run: npm run build
         env:
-          VITE_APP_NAME: YNO Admin
+          VITE_APP_NAME: Chen Guang Admin

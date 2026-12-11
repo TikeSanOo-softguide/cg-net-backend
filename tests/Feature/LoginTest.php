@@ -22,7 +22,7 @@ class LoginTest extends TestCase
         $admin = Admin::factory()->create([
             'username' => 'admin',
         ]);
-        $admin->givePermissionTo('dashboard.view');
+        $admin->givePermissionTo('dashboard.menu');
 
         $response = $this->post('/login', [
             'username' => $admin->username,
@@ -31,6 +31,7 @@ class LoginTest extends TestCase
 
         $response->assertRedirect('/dashboard');
         $this->assertAuthenticatedAs($admin, 'web');
+        $this->get('/dashboard')->assertOk();
 
         $this->assertDatabaseCount('activity_log', 1);
         $this->assertDatabaseHas('activity_log', [

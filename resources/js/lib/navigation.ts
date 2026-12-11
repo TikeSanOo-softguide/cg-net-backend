@@ -25,7 +25,6 @@ import {
     MessageSquare,
     Move,
     Newspaper,
-    Package,
     PackageCheck,
     PenLine,
     Plug,
@@ -34,6 +33,7 @@ import {
     Rss,
     ScrollText,
     Settings,
+    Settings2,
     Shield,
     ShieldCheck,
     SlidersHorizontal,
@@ -69,13 +69,14 @@ const navIconTones: Record<string, string> = {
     '/notifications/promotions': 'text-[#EC4899]',
     '/notifications/bill-due-alerts': 'text-[#EF4444]',
     '/notifications/compose': 'text-[#8B5CF6]',
-    '/notifications/templates': 'text-[#64748B]',
+    '/notifications/templates': 'text-[#06B6D4]',
     support: 'text-[#14B8A6]',
     '/support/conversations': 'text-[#3B82F6]',
     '/support/quick-replies': 'text-[#22C55E]',
     '/support/chatbot-flows': 'text-[#8B5CF6]',
-    packages: 'text-[#F97316]',
-    regions: 'text-[#06B6D4]',
+    '/packages': 'text-[#F97316]',
+    '/packages/cg-net-products': 'text-[#8B5CF6]',
+    '/regions': 'text-[#06B6D4]',
     reports: 'text-[#8B5CF6]',
     cms: 'text-[#EC4899]',
     '/cms/promotions': 'text-[#F59E0B]',
@@ -85,6 +86,7 @@ const navIconTones: Record<string, string> = {
     '/cms/services': 'text-[#14B8A6]',
     '/cms/gallery': 'text-[#A855F7]',
     '/cms/contacts': 'text-[#22C55E]',
+    'service-setup': 'text-[#F97316]',
     staff: 'text-[#6366F1]',
     '/staff': 'text-[#3B82F6]',
     '/roles': 'text-[#8B5CF6]',
@@ -159,6 +161,33 @@ export const navigation: NavGroup[] = [
                 descriptionKey: 'menu.bill_payment_description',
                 href: '/billing/bill-payments',
                 icon: ScrollText,
+            },
+        ],
+    },
+    {
+        id: 'service-setup',
+        labelKey: 'menu.service_setup',
+        icon: Settings2,
+        children: [
+            /*
+            {
+                labelKey: 'menu.packages',
+                descriptionKey: 'menu.packages_description',
+                href: '/packages',
+                icon: Package,
+            },
+            */
+            {
+                labelKey: 'menu.cg_products',
+                descriptionKey: 'menu.cg_net_packages_description',
+                href: '/packages/cg-net-products',
+                icon: PackageCheck,
+            },
+            {
+                labelKey: 'menu.region_management',
+                descriptionKey: 'menu.region_management_description',
+                href: '/regions',
+                icon: MapPinned,
             },
         ],
     },
@@ -241,14 +270,12 @@ export const navigation: NavGroup[] = [
                 href: '/notifications/promotions',
                 icon: Gift,
             },
-            /*
             {
                 labelKey: 'menu.bill_due_alerts',
                 descriptionKey: 'menu.bill_due_alerts_description',
                 href: '/notifications/bill-due-alerts',
                 icon: Bell,
             },
-            */
             {
                 labelKey: 'menu.push_composer',
                 descriptionKey: 'menu.push_composer_description',
@@ -287,20 +314,6 @@ export const navigation: NavGroup[] = [
                 icon: Workflow,
             },
         ],
-    },
-    {
-        id: 'packages',
-        labelKey: 'menu.packages',
-        descriptionKey: 'menu.packages_description',
-        href: '/packages',
-        icon: Package,
-    },
-    {
-        id: 'regions',
-        labelKey: 'menu.region_management',
-        descriptionKey: 'menu.region_management_description',
-        href: '/regions',
-        icon: MapPinned,
     },
     {
         id: 'reports',
@@ -530,18 +543,24 @@ export function viewPermissionForHref(href: string): string | undefined {
     return undefined;
 }
 
+export function menuPermissionForHref(href: string): string | undefined {
+    const permission = viewPermissionForHref(href);
+
+    return permission?.replace(/\.view$/, '.menu');
+}
+
 export function filterNavigation(groups: NavGroup[], can: (permission: string) => boolean): NavGroup[] {
     return groups.flatMap((group) => {
         if (group.children?.length) {
             const children = group.children.filter((child) => {
-                const permission = viewPermissionForHref(child.href);
+                const permission = menuPermissionForHref(child.href);
                 return !permission || can(permission);
             });
 
             return children.length > 0 ? [{ ...group, children }] : [];
         }
 
-        const permission = group.href ? viewPermissionForHref(group.href) : undefined;
+        const permission = group.href ? menuPermissionForHref(group.href) : undefined;
         return !permission || can(permission) ? [group] : [];
     });
 }

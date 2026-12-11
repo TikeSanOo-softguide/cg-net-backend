@@ -277,6 +277,8 @@ class FinancialSummaryTest extends TestCase
         $this->assertSame(4, $snapshot->results['top_up_cards']['activated']['count']);
         $this->assertSame('33.00', $snapshot->results['top_up_cards']['activated']['amount']);
         $this->assertSame('12.00', $snapshot->results['top_up_cards']['active']['amount']);
+        $this->assertSame(1, $snapshot->results['top_up_cards']['pending']['count']);
+        $this->assertSame('30.00', $snapshot->results['top_up_cards']['pending']['amount']);
         $this->assertSame('5.00', $snapshot->results['top_up_cards']['redeemed']['amount']);
         $this->assertSame(1, $snapshot->results['top_up_cards']['blocked']['count']);
         $this->assertSame('7.00', $snapshot->results['top_up_cards']['blocked']['amount']);
@@ -300,7 +302,7 @@ class FinancialSummaryTest extends TestCase
         RolePermissionSeeder::sync();
 
         $admin = Admin::factory()->create();
-        $admin->givePermissionTo(['notifications.view', 'reports.view']);
+        $admin->givePermissionTo(['notifications.view', 'reports.menu', 'reports.view']);
 
         return $admin;
     }

@@ -35,6 +35,7 @@ enum ActivityLogName: string
     case Role = 'role';
     case Service = 'service';
     case ServiceRequests = 'service-requests';
+    case SocialLink = 'social_link';
     case Speed = 'speed';
     case State = 'state';
     case Staff = 'staff';
@@ -126,6 +127,7 @@ enum ActivityLogName: string
             self::Network->value => self::eventValues(
                 ActivityLogEvent::Created,
                 ActivityLogEvent::Updated,
+                ActivityLogEvent::BulkUpdated,
                 ActivityLogEvent::Deleted,
                 ActivityLogEvent::BulkDeleted,
             ),
@@ -138,6 +140,8 @@ enum ActivityLogName: string
             self::Package->value => self::eventValues(
                 ActivityLogEvent::Created,
                 ActivityLogEvent::Updated,
+                ActivityLogEvent::BulkUpdated,
+                ActivityLogEvent::Synced,
                 ActivityLogEvent::Deleted,
                 ActivityLogEvent::BulkDeleted,
             ),
@@ -177,6 +181,11 @@ enum ActivityLogName: string
                 ActivityLogEvent::Deleted,
             ),
             self::Service->value => self::eventValues(
+                ActivityLogEvent::Created,
+                ActivityLogEvent::Updated,
+                ActivityLogEvent::Deleted,
+            ),
+            self::SocialLink->value => self::eventValues(
                 ActivityLogEvent::Created,
                 ActivityLogEvent::Updated,
                 ActivityLogEvent::Deleted,
@@ -253,11 +262,24 @@ enum ActivityLogName: string
             self::PushNotification
                 => 'menu.notifications',
             self::ChatbotFlow, self::QuickReply => 'menu.support',
-            self::Addon, self::Network, self::Package, self::Speed, self::Term => 'menu.packages',
+            self::Addon,
+            self::Area,
+            self::Network,
+            self::Package,
+            self::Region,
+            self::Speed,
+            self::State,
+            self::Term
+                => 'menu.service_setup',
             self::PackageOrders, self::BillPayments => 'menu.billing',
-            self::Area, self::Region, self::State => 'menu.region_management',
             self::Reports => 'menu.reports',
-            self::Banner, self::Category, self::Contact, self::Gallery, self::News, self::Service => 'menu.cms',
+            self::Banner,
+            self::Category,
+            self::Contact,
+            self::Gallery,
+            self::News,
+            self::Service,
+            self::SocialLink => 'menu.cms',
             self::Admin, self::Role, self::Staff => 'menu.staff_role_management',
             self::AppVersion, self::Faq, self::SupportContact, self::TermsAndConditions => 'menu.settings',
         };
@@ -278,6 +300,16 @@ enum ActivityLogName: string
         $orderedGroups = [
             'menu.customers_list' => [self::Customers],
             'menu.billing' => [self::PackageOrders, self::BillPayments],
+            'menu.service_setup' => [
+                self::Network,
+                self::Speed,
+                self::Term,
+                self::Addon,
+                self::Package,
+                self::State,
+                self::Region,
+                self::Area,
+            ],
             'menu.service_requests' => [
                 self::InstallationApplication,
                 self::FailureReport,
@@ -294,10 +326,16 @@ enum ActivityLogName: string
                 self::NotificationTemplate,
             ],
             'menu.support' => [self::QuickReply, self::ChatbotFlow],
-            'menu.packages' => [self::Network, self::Speed, self::Term, self::Addon, self::Package],
-            'menu.region_management' => [self::State, self::Region, self::Area],
             'menu.reports' => [self::Reports],
-            'menu.cms' => [self::Banner, self::Category, self::News, self::Service, self::Gallery, self::Contact],
+            'menu.cms' => [
+                self::Banner,
+                self::Category,
+                self::News,
+                self::Service,
+                self::Gallery,
+                self::Contact,
+                self::SocialLink,
+            ],
             'menu.staff_role_management' => [self::Staff, self::Role, self::Admin],
             'menu.settings' => [self::AppVersion, self::TermsAndConditions, self::Faq, self::SupportContact],
         ];

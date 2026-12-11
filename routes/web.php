@@ -11,6 +11,7 @@ use App\Http\Controllers\Cms\GalleryController;
 use App\Http\Controllers\Cms\NewsController;
 use App\Http\Controllers\Cms\PromotionController;
 use App\Http\Controllers\Cms\ServiceController;
+use App\Http\Controllers\Cms\SocialLinkController;
 use App\Http\Controllers\Customer\CustomerController;
 use App\Http\Controllers\Dashboard\DashboardController;
 use App\Http\Controllers\Locale\LocaleController;
@@ -22,6 +23,7 @@ use App\Http\Controllers\Notification\BillDueAlertController;
 use App\Http\Controllers\Notification\NotificationTemplateController;
 use App\Http\Controllers\Notification\PushNotificationController;
 use App\Http\Controllers\Package\AddonController;
+use App\Http\Controllers\Package\CgNetPackageCatalogController;
 use App\Http\Controllers\Package\NetworkController;
 use App\Http\Controllers\Package\PackageController;
 use App\Http\Controllers\Package\PackageOrderController;
@@ -66,12 +68,12 @@ Route::post('/locale/{lang}', LocaleController::class)->name('locale.update');
 Route::middleware(['auth:web', 'admin.active'])->group(function () {
     Route::get('/', fn(Request $request) => redirect()->to(AdminHome::path($request->user())))->name('home');
     Route::prefix('dashboard')->group(function (): void {
-        Route::get('/', DashboardController::class)->middleware('can:dashboard.view')->name('dashboard');
+        Route::get('/', DashboardController::class)->middleware('can:dashboard.menu')->name('dashboard');
         Route::get('/notifications', [AdminNotificationController::class, 'index'])
-            ->middleware('can:notifications.view')
+            ->middleware('can:notifications.menu')
             ->name('dashboard.notifications.index');
         Route::put('/notifications/{notification}/read', [AdminNotificationController::class, 'markRead'])
-            ->middleware('can:notifications.view')
+            ->middleware('can:notifications.update')
             ->name('dashboard.notifications.read');
         Route::put('/notifications/reference/{referenceType}/{referenceId}/read', [
             AdminNotificationController::class,
@@ -80,12 +82,8 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
             ->whereNumber('referenceId')
             ->name('dashboard.notifications.reference.read');
     });
-    Route::delete('/dashboard/requests/bulk-destroy', [DashboardController::class, 'bulkDestroy'])
-        ->middleware('can:service-requests.delete')
-        ->name('dashboard.requests.bulk-destroy');
-
     Route::get('/customers', [CustomerController::class, 'index'])
-        ->middleware('can:customers.view')
+        ->middleware('can:customers.menu')
         ->name('customers.index');
     Route::get('/customers/create', [CustomerController::class, 'create'])
         ->middleware('can:customers.create')
@@ -121,7 +119,7 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
         ->middleware('can:customers.delete')
         ->name('customers.destroy');
     Route::get('/customers/{customer}/transactions/export', [TransactionController::class, 'exportCustomer'])
-        ->middleware(['can:customers.view', 'can:' . AppPermissions::SystemExport])
+        ->middleware(['can:customers.menu', 'can:' . AppPermissions::SystemExport])
         ->name('customers.transactions.export');
     Route::get('/customers/{customer}', [CustomerController::class, 'show'])
         ->middleware('can:customers.view')
@@ -129,7 +127,7 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
 
     Route::prefix('billing')
         ->name('billing.')
-        ->middleware('can:billing.view')
+        ->middleware('can:billing.menu')
         ->group(function () {
             Route::get('/transactions', [TransactionController::class, 'index'])->name('transactions');
             Route::get('/transactions/export', [TransactionController::class, 'export'])
@@ -164,8 +162,14 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
         ->name('regions.')
         ->group(function () {
             Route::get('/', [RegionManagementController::class, 'index'])
-                ->middleware('can:regions.view')
+                ->middleware('can:regions.menu')
                 ->name('index');
+            Route::post('/validate-import', [RegionManagementController::class, 'validateImport'])
+                ->middleware('can:regions.create')
+                ->name('validate-import');
+            Route::post('/import', [RegionManagementController::class, 'import'])
+                ->middleware('can:regions.create')
+                ->name('import');
 
             Route::post('/states', [RegionManagementController::class, 'storeState'])
                 ->middleware('can:regions.create')
@@ -223,7 +227,7 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
                 as $name => [$controller, $parameter]
             ) {
                 Route::get($name, [$controller, 'index'])
-                    ->middleware('can:cms.view')
+                    ->middleware('can:cms.menu')
                     ->name($name . '.index');
                 Route::get($name . '/create', [$controller, 'create'])
                     ->middleware('can:cms.create')
@@ -244,6 +248,15 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
                     ->middleware('can:cms.delete')
                     ->name($name . '.destroy');
             }
+            Route::post('/social-links', [SocialLinkController::class, 'store'])
+                ->middleware('can:cms.create')
+                ->name('social-links.store');
+            Route::put('/social-links/{socialLink}', [SocialLinkController::class, 'update'])
+                ->middleware('can:cms.update')
+                ->name('social-links.update');
+            Route::delete('/social-links/{socialLink}', [SocialLinkController::class, 'destroy'])
+                ->middleware('can:cms.delete')
+                ->name('social-links.destroy');
         });
 
     Route::prefix('notifications')
@@ -253,7 +266,7 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
                 ->name('announcement.')
                 ->group(function () {
                     Route::get('/', [AnnouncementController::class, 'index'])
-                        ->middleware('can:notifications.view')
+                        ->middleware('can:notifications.menu')
                         ->name('index');
                     Route::get('/create', [AnnouncementController::class, 'create'])
                         ->middleware('can:notifications.create')
@@ -282,7 +295,7 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
                 ->name('promotions.')
                 ->group(function () {
                     Route::get('/', [PromotionController::class, 'index'])
-                        ->middleware('can:notifications.view')
+                        ->middleware('can:notifications.menu')
                         ->name('index');
                     Route::get('/create', [PromotionController::class, 'create'])
                         ->middleware('can:notifications.create')
@@ -308,7 +321,7 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
                 ->name('bill-due-alerts.')
                 ->group(function (): void {
                     Route::get('/', [BillDueAlertController::class, 'index'])
-                        ->middleware('can:notifications.view')
+                        ->middleware('can:notifications.menu')
                         ->name('index');
                     Route::post('/send', [BillDueAlertController::class, 'send'])
                         ->middleware('can:notifications.create')
@@ -317,10 +330,10 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
 
             Route::prefix('compose')->group(function (): void {
                 Route::get('/', [PushNotificationController::class, 'index'])
-                    ->middleware('can:notifications.view')
+                    ->middleware('can:notifications.menu')
                     ->name('compose');
                 Route::get('/history', [PushNotificationController::class, 'history'])
-                    ->middleware('can:notifications.view')
+                    ->middleware('can:notifications.menu')
                     ->name('compose.history');
                 Route::post('/push-now', [PushNotificationController::class, 'pushNow'])
                     ->middleware('can:notifications.create')
@@ -348,9 +361,15 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
         ->group(function () {
             Route::prefix('conversations')
                 ->name('conversations.')
-                ->middleware('can:support.view')
+                ->middleware('can:support.menu')
                 ->group(function () {
                     Route::get('/', [ChatConversationsController::class, 'index'])->name('chat-conversations.index');
+                    Route::get('/customers/search', [ChatConversationsController::class, 'searchCustomers'])
+                        ->middleware('can:support.create')
+                        ->name('chat-conversations.customers.search');
+                    Route::post('/', [ChatConversationsController::class, 'startConversation'])
+                        ->middleware('can:support.create')
+                        ->name('chat-conversations.store');
                     Route::get('/{conversation}', [ChatConversationsController::class, 'show'])->name(
                         'chat-conversations.show',
                     );
@@ -377,7 +396,7 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
                 ->name('quick-replies.')
                 ->group(function () {
                     Route::get('/', [QuickRepliesController::class, 'index'])
-                        ->middleware('can:support.view')
+                        ->middleware('can:support.menu')
                         ->name('index');
                     Route::post('/replies', [QuickRepliesController::class, 'store'])
                         ->middleware('can:support.create')
@@ -397,7 +416,7 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
                 ->name('chatbot-flows.')
                 ->controller(ChatbotFlowsController::class)
                 ->group(function () {
-                    Route::get('/', 'index')->middleware('can:support.view')->name('index');
+                    Route::get('/', 'index')->middleware('can:support.menu')->name('index');
                     Route::post('/steps', 'storeStep')->middleware('can:support.create')->name('steps.store');
                     Route::put('/steps/{step}', 'updateStep')->middleware('can:support.update')->name('steps.update');
                     Route::delete('/steps/{step}', 'destroyStep')
@@ -419,7 +438,7 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
         ->name('top-up-cards.')
         ->group(function () {
             Route::get('/offices', [OfficeController::class, 'index'])
-                ->middleware('can:top-up-cards.view')
+                ->middleware('can:top-up-cards.menu')
                 ->name('offices');
             Route::post('/offices', [OfficeController::class, 'store'])
                 ->middleware('can:top-up-cards.create')
@@ -431,7 +450,7 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
                 ->middleware('can:top-up-cards.delete')
                 ->name('offices.destroy');
             Route::get('/card-import', [TopUpCardBatchController::class, 'cardImport'])
-                ->middleware('can:top-up-cards.view')
+                ->middleware('can:top-up-cards.menu')
                 ->name('card-import');
             Route::patch('/batches/{batch}/block', [TopUpCardBatchController::class, 'blockBatch'])
                 ->middleware('can:top-up-cards.update')
@@ -439,6 +458,15 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
             Route::patch('/batches/{batch}/activate', [TopUpCardBatchController::class, 'activateBatch'])
                 ->middleware('can:top-up-cards.update')
                 ->name('batches.activate');
+            Route::patch('/batches/{batch}/reverse-activation', [
+                TopUpCardBatchController::class,
+                'reverseBatchActivation',
+            ])
+                ->middleware('can:top-up-cards.update')
+                ->name('batches.reverse-activation');
+            Route::delete('/batches/{batch}', [TopUpCardBatchController::class, 'destroyBatch'])
+                ->middleware('can:top-up-cards.delete')
+                ->name('batches.destroy');
             Route::post('/offices/validate-import', [TopUpCardBatchController::class, 'validateImport'])
                 ->middleware('can:top-up-cards.create')
                 ->name('offices.validate-import');
@@ -446,8 +474,23 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
                 ->middleware('can:top-up-cards.create')
                 ->name('cards.import');
             Route::get('/card-history', [TopUpCardController::class, 'cardHistory'])
-                ->middleware('can:top-up-cards.view')
+                ->middleware('can:top-up-cards.menu')
                 ->name('card-history');
+            Route::post('/card-history/export', [TopUpCardController::class, 'queueCardHistoryExport'])
+                ->middleware(['can:top-up-cards.view', 'can:' . AppPermissions::SystemExport])
+                ->name('card-history.export');
+            Route::get('/card-history/export/{exportId}/status', [
+                TopUpCardController::class,
+                'cardHistoryExportStatus',
+            ])
+                ->middleware(['can:top-up-cards.view', 'can:' . AppPermissions::SystemExport])
+                ->name('card-history.export.status');
+            Route::get('/card-history/export/{exportId}/download', [
+                TopUpCardController::class,
+                'downloadCardHistoryExport',
+            ])
+                ->middleware(['can:top-up-cards.view', 'can:' . AppPermissions::SystemExport])
+                ->name('card-history.export.download');
             Route::patch('/{topUpCard}/block', [TopUpCardController::class, 'block'])
                 ->middleware('can:top-up-cards.update')
                 ->name('block');
@@ -457,7 +500,7 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
         ->name('staff.')
         ->group(function () {
             Route::get('/', [StaffController::class, 'index'])
-                ->middleware('can:staff.view')
+                ->middleware('can:staff.menu')
                 ->name('index');
             Route::get('/create', [StaffController::class, 'create'])
                 ->middleware('can:staff.create')
@@ -486,7 +529,7 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
         ->name('roles.')
         ->group(function () {
             Route::get('/', [RoleController::class, 'index'])
-                ->middleware('can:roles.view')
+                ->middleware('can:roles.menu')
                 ->name('index');
             Route::get('/create', [RoleController::class, 'create'])
                 ->middleware('can:roles.create')
@@ -515,7 +558,7 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
                 ->name('installations.')
                 ->group(function () {
                     Route::get('/', [BroadbandApplicationRequestController::class, 'index'])
-                        ->middleware('can:service-requests.view')
+                        ->middleware('can:service-requests.menu')
                         ->name('index');
                     Route::patch('/{installationApplication}/status', [
                         BroadbandApplicationRequestController::class,
@@ -528,7 +571,7 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
                 ->name('failures.')
                 ->group(function () {
                     Route::get('/', [FailureReportController::class, 'index'])
-                        ->middleware('can:service-requests.view')
+                        ->middleware('can:service-requests.menu')
                         ->name('index');
                     Route::patch('/{failureReport}/status', [FailureReportController::class, 'updateStatus'])
                         ->middleware('can:service-requests.update')
@@ -538,7 +581,7 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
                 ->name('change-plan.')
                 ->group(function () {
                     Route::get('/', [ChangePlanRequestController::class, 'index'])
-                        ->middleware('can:service-requests.view')
+                        ->middleware('can:service-requests.menu')
                         ->name('index');
                     Route::patch('/{changePlanRequest}/status', [ChangePlanRequestController::class, 'updateStatus'])
                         ->middleware('can:service-requests.update')
@@ -548,7 +591,7 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
                 ->name('relocations.')
                 ->group(function () {
                     Route::get('/', [RelocationRequestController::class, 'index'])
-                        ->middleware('can:service-requests.view')
+                        ->middleware('can:service-requests.menu')
                         ->name('index');
                     Route::patch('/{relocationRequest}/status', [RelocationRequestController::class, 'updateStatus'])
                         ->middleware('can:service-requests.update')
@@ -558,7 +601,7 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
                 ->name('change-password.')
                 ->group(function () {
                     Route::get('/', [ChangePasswordRequestController::class, 'index'])
-                        ->middleware('can:service-requests.view')
+                        ->middleware('can:service-requests.menu')
                         ->name('index');
                     Route::patch('/{changePasswordRequest}/status', [
                         ChangePasswordRequestController::class,
@@ -580,8 +623,23 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
         ->name('packages.')
         ->group(function () {
             Route::get('/', [PackageController::class, 'index'])
-                ->middleware('can:packages.view')
+                ->middleware('can:packages.menu')
                 ->name('index');
+            Route::get('/cg-net-products', [CgNetPackageCatalogController::class, 'index'])
+                ->middleware('can:packages.menu')
+                ->name('cg-net-products.index');
+            Route::post('/cg-net-products/sync', [CgNetPackageCatalogController::class, 'sync'])
+                ->middleware('can:packages.update')
+                ->name('cg-net-products.sync');
+            Route::put('/cg-net-products/line', [CgNetPackageCatalogController::class, 'updateLine'])
+                ->middleware('can:packages.update')
+                ->name('cg-net-products.line.update');
+            Route::put('/cg-net-products/bulk-update', [CgNetPackageCatalogController::class, 'bulkUpdate'])
+                ->middleware('can:packages.update')
+                ->name('cg-net-products.bulk-update');
+            Route::put('/cg-net-products/{product}', [CgNetPackageCatalogController::class, 'update'])
+                ->middleware('can:packages.update')
+                ->name('cg-net-products.update');
             Route::get('/create', [PackageController::class, 'create'])
                 ->middleware('can:packages.create')
                 ->name('create');
@@ -675,7 +733,7 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
 
     Route::prefix('reports')
         ->name('reports.')
-        ->middleware('can:reports.view')
+        ->middleware('can:reports.menu')
         ->group(function () {
             Route::get('/', [ReportController::class, 'index'])->name('index');
             Route::get('/customers', [CustomerReportController::class, 'index'])->name('customers');
@@ -705,7 +763,7 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
         ->name('settings.')
         ->group(function () {
             Route::get('/app-version', [AppVersionController::class, 'index'])
-                ->middleware('can:settings.view')
+                ->middleware('can:settings.menu')
                 ->name('app-version.index');
             Route::post('/app-version', [AppVersionController::class, 'store'])
                 ->middleware('can:settings.create')
@@ -723,7 +781,7 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
                 ->name('general.')
                 ->group(function () {
                     Route::get('/', [GeneralSettingsController::class, 'index'])
-                        ->middleware('can:settings.view')
+                        ->middleware('can:settings.menu')
                         ->name('index');
 
                     Route::post('/terms-and-conditions', [TermAndConditionController::class, 'store'])
@@ -773,22 +831,22 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
         ->name('logs.')
         ->group(function () {
             Route::get('/activity', [ActivityLogController::class, 'index'])
-                ->middleware('can:activity.view')
+                ->middleware('can:activity.menu')
                 ->name('activity.index');
             Route::get('/activity/export', [ActivityLogController::class, 'export'])
-                ->middleware(['can:activity.view', 'can:' . AppPermissions::SystemExport])
+                ->middleware(['can:activity.menu', 'can:' . AppPermissions::SystemExport])
                 ->name('activity.export');
             Route::get('/security/export', [SecurityLogController::class, 'export'])
-                ->middleware(['can:activity.view', 'can:' . AppPermissions::SystemExport])
+                ->middleware(['can:activity.menu', 'can:' . AppPermissions::SystemExport])
                 ->name('security.export');
             Route::get('/security', [SecurityLogController::class, 'index'])
-                ->middleware('can:activity.view')
+                ->middleware('can:activity.menu')
                 ->name('security');
             Route::get('/users', [UserLogController::class, 'index'])
-                ->middleware('can:activity.view')
+                ->middleware('can:activity.menu')
                 ->name('users.index');
             Route::get('/users/export', [UserLogController::class, 'export'])
-                ->middleware(['can:activity.view', 'can:' . AppPermissions::SystemExport])
+                ->middleware(['can:activity.menu', 'can:' . AppPermissions::SystemExport])
                 ->name('users.export');
         });
 });
