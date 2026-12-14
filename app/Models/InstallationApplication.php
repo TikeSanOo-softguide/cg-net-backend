@@ -19,6 +19,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
         'quantity',
         'longitude',
         'latitude',
+        'accuracy',
+        'captured_at',
         'address',
         'contact_phone',
         'note',
@@ -36,6 +38,8 @@ class InstallationApplication extends Model
         return [
             'status' => RequestStatus::class,
             'package_detail' => 'array',
+            'accuracy' => 'decimal:2',
+            'captured_at' => 'datetime',
         ];
     }
 

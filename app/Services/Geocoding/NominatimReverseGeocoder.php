@@ -33,20 +33,104 @@ class NominatimReverseGeocoder
             'addressdetails' => 1,
         ], $locale, 'Nominatim reverse geocode');
 
-        if (!is_array($result)) {
+        if (!is_array($result) || $this->streetName($result) === null) {
+            $streetLevel = $this->jsonGet('reverse', [
+                'format' => 'jsonv2',
+                'lat' => $latitude,
+                'lon' => $longitude,
+                'zoom' => 17,
+                'addressdetails' => 1,
+            ], $locale, 'Nominatim reverse geocode');
+            if (is_array($streetLevel) && $this->streetName($streetLevel) !== null) {
+                $result = $streetLevel;
+            }
+        }
+
+        $address = $this->format(is_array($result) ? $result : null);
+        if (!is_array($result) || $this->streetName($result) === null) {
+            $road = $this->nearestRoadName($latitude, $longitude);
+            if ($road !== null) {
+                $address = $address === null ? $road : $road . ', ' . $address;
+            }
+        }
+
+        if ($address === null) {
             return null;
         }
 
-        $address = $this->format($result);
-        if ($address !== null) {
-            Cache::put(
-                $cacheKey,
-                $address,
-                now()->addSeconds(max(60, (int) config('services.nominatim.cache_ttl', 2592000))),
-            );
-        }
+        Cache::put(
+            $cacheKey,
+            $address,
+            now()->addSeconds(max(60, (int) config('services.nominatim.cache_ttl', 2592000))),
+        );
 
         return $address;
+    }
+
+    private function nearestRoadName(float $latitude, float $longitude): ?string
+    {
+        $query = sprintf(
+            '[out:json][timeout:8];way(around:150,%.7F,%.7F)["highway"]["name"];out center 15;',
+            $latitude,
+            $longitude,
+        );
+
+        try {
+            $response = Http::acceptJson()
+                ->asForm()
+                ->connectTimeout(3)
+                ->timeout(8)
+                ->post(rtrim((string) config('services.overpass.base_url'), '/'), [
+                    'data' => $query,
+                ]);
+        } catch (ConnectionException $exception) {
+            Log::warning('Nearest road lookup connection failed.', [
+                'error' => $exception->getMessage(),
+            ]);
+
+            return null;
+        } catch (Throwable $exception) {
+            Log::warning('Nearest road lookup failed.', [
+                'error' => $exception->getMessage(),
+            ]);
+
+            return null;
+        }
+
+        if (!$response->successful()) {
+            return null;
+        }
+
+        $elements = $response->json('elements');
+        if (!is_array($elements)) {
+            return null;
+        }
+
+        $bestName = null;
+        $bestDistance = null;
+        foreach ($elements as $element) {
+            if (!is_array($element)) {
+                continue;
+            }
+            $tags = $element['tags'] ?? null;
+            $center = $element['center'] ?? null;
+            $name = is_array($tags) ? ($tags['name'] ?? null) : null;
+            if (!is_string($name) || trim($name) === '' || !is_array($center)) {
+                continue;
+            }
+            $lat = isset($center['lat']) ? (float) $center['lat'] : null;
+            $lon = isset($center['lon']) ? (float) $center['lon'] : null;
+            if ($lat === null || $lon === null) {
+                continue;
+            }
+            $distance = (($lat - $latitude) ** 2) + (($lon - $longitude) ** 2);
+            if ($bestDistance === null || $distance < $bestDistance) {
+                $bestDistance = $distance;
+                $bestName = trim($name);
+            }
+        }
+
+        return $bestName;
     }
 
     /**
@@ -130,7 +214,7 @@ class NominatimReverseGeocoder
 
             $street = trim(implode(' ', array_filter([
                 $first(['house_number']),
-                $first(['road', 'pedestrian', 'residential']),
+                $first(self::streetKeys()),
             ])));
             $area = $first(['neighbourhood', 'suburb', 'quarter', 'city_district']);
             $city = $first(['city', 'town', 'village', 'municipality', 'hamlet']);
@@ -151,6 +235,44 @@ class NominatimReverseGeocoder
         return is_string($displayName) && trim($displayName) !== ''
             ? trim($displayName)
             : null;
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $result
+     */
+    private function streetName(?array $result): ?string
+    {
+        $address = $result['address'] ?? null;
+        if (!is_array($address)) {
+            return null;
+        }
+
+        foreach (self::streetKeys() as $key) {
+            $value = $address[$key] ?? null;
+            if (is_string($value) && trim($value) !== '') {
+                return trim($value);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function streetKeys(): array
+    {
+        return [
+            'road',
+            'residential',
+            'living_street',
+            'pedestrian',
+            'footway',
+            'path',
+            'cycleway',
+            'service',
+            'track',
+        ];
     }
 
     /**

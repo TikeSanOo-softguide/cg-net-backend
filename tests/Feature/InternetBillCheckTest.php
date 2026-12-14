@@ -57,6 +57,38 @@ class InternetBillCheckTest extends TestCase
             ->assertJsonMissingPath('data.terms');
     }
 
+    public function test_check_accepts_a_linked_cg_router_account(): void
+    {
+        $this->mock(AccountInfoService::class)
+            ->shouldReceive('find')
+            ->once()
+            ->with('CG', 'CG123456')
+            ->andReturn([
+                'account' => 'CG123456',
+                'productID' => '88',
+                'productName' => 'CG 20M',
+                'productLine' => 'CG Router',
+                'productPrice' => 200,
+                'productSpeed' => '20M',
+                'endtime' => '2026-12-31 23:59:59',
+                'name' => 'Aye',
+                'mobile' => '09987654321',
+                'address' => 'Mandalay',
+            ]);
+
+        $user = User::factory()->create();
+
+        $this->withToken($user->createToken('pay-bill')->plainTextToken)
+            ->postJson('/api/internet-bills/check', [
+                'account_number' => 'CG123456',
+                'service_type' => 'CG Router',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.service_type', 'CG')
+            ->assertJsonPath('data.account', 'CG123456')
+            ->assertJsonPath('data.product_line', 'CG Router');
+    }
+
     public function test_check_returns_not_found_when_the_account_does_not_match(): void
     {
         $this->mock(AccountInfoService::class)
