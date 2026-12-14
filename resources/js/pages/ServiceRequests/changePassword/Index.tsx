@@ -34,6 +34,7 @@ import { StatCard } from '@/components/StatCard';
 import { useOpenRequestFromQuery } from '@/hooks/useOpenRequestFromQuery';
 import { formatPhoneInternational } from '@/lib/phone';
 import { formatDate } from '@/lib/utils';
+import { REQUEST_STATUS } from '@/lib/CommonNameConst';
 
 type RequestItem = {
     id: number;
@@ -416,7 +417,7 @@ function ChangePasswordDetailDialog({
                 </div>
                 <div className="flex items-center justify-between rounded-xl border border-border/60 bg-muted/10 p-3">
                     <StatusBadge status={request.status} />
-                    {canUpdate && request?.status !== 'cancelled' && (
+                    {canUpdate && request.status !== 'cancelled' && nextStatus !== REQUEST_STATUS.UNDER_REVIEW && (
                         <Button type="button" size="sm" disabled={processing} onClick={updateStatus}>
                             {t(`status.${nextButton}`)}
                         </Button>

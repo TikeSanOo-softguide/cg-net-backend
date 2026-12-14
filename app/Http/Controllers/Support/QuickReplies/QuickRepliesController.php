@@ -39,7 +39,10 @@ class QuickRepliesController extends Controller
 
         return Inertia::render('Support/quickReplies/Index', [
             'items' => $listing['paginator']->through(fn(QuickReply $reply) => $this->payload($reply)),
-            'existingKeywords' => QuickReply::query()->pluck('keyword')->all(),
+            'existingQuickReplies' => QuickReply::query()
+                ->get(['id', 'keyword'])
+                ->map(fn(QuickReply $reply) => ['id' => $reply->id, 'keyword' => $reply->keyword])
+                ->all(),
             'filters' => [...$listing['filters'], 'category' => $category],
             'categories' => array_map(
                 fn(QuickReplyCategory $category) => [

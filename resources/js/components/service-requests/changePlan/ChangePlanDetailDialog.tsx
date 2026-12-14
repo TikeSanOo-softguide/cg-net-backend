@@ -287,16 +287,18 @@ export function ChangePlanDetailDialog({ open, onOpenChange, request }: ChangePl
                         </div>
 
                         <div className="flex items-center gap-2">
-                            {canUpdate && request?.status !== 'cancelled' && (
-                                <Button
-                                    type="button"
-                                    size="sm"
-                                    onClick={handleStatusUpdate}
-                                    className="h-9 px-4 text-xs font-semibold"
-                                >
-                                    {t(`status.${nextButton}`)}
-                                </Button>
-                            )}
+                            {canUpdate &&
+                                request.status !== 'cancelled' &&
+                                nextStatus !== REQUEST_STATUS.UNDER_REVIEW && (
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        onClick={handleStatusUpdate}
+                                        className="h-9 px-4 text-xs font-semibold"
+                                    >
+                                        {t(`status.${nextButton}`)}
+                                    </Button>
+                                )}
                         </div>
                     </div>
                 </div>
