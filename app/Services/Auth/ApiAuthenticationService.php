@@ -191,6 +191,15 @@ final class ApiAuthenticationService
 
     private function assertDeviceAllowed(User $user, string $deviceId): void
     {
+        $hasActiveToken = $user
+            ->tokens()
+            ->where(fn($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+            ->exists();
+
+        if (!$hasActiveToken) {
+            return;
+        }
+
         $boundDeviceId = UserLog::latestAuthenticationEventFor($user)?->deviceId();
 
         if ($boundDeviceId !== null && !hash_equals($boundDeviceId, $deviceId)) {

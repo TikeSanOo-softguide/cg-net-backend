@@ -36,6 +36,7 @@ use App\Http\Controllers\Reports\EodReportController;
 use App\Http\Controllers\Reports\FinancialSummaryController;
 use App\Http\Controllers\Reports\LedgerHealthReportController;
 use App\Http\Controllers\Reports\ReportController;
+use App\Http\Controllers\Api\Geocoding\ReverseGeocodeController;
 use App\Http\Controllers\ServiceRequest\BroadbandApplicationRequestController;
 use App\Http\Controllers\ServiceRequest\ChangePasswordRequestController;
 use App\Http\Controllers\ServiceRequest\ChangePlanRequestController;
@@ -560,6 +561,9 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
                     Route::get('/', [BroadbandApplicationRequestController::class, 'index'])
                         ->middleware('can:service-requests.menu')
                         ->name('index');
+                    Route::get('/reverse-geocode', ReverseGeocodeController::class)
+                        ->middleware('can:service-requests.menu')
+                        ->name('reverse-geocode');
                     Route::patch('/{installationApplication}/status', [
                         BroadbandApplicationRequestController::class,
                         'updateStatus',

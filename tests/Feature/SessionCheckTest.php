@@ -96,6 +96,23 @@ class SessionCheckTest extends TestCase
             ->assertJsonPath('show_alert', false);
     }
 
+    public function test_a_stale_device_binding_without_an_active_token_does_not_block_another_device(): void
+    {
+        $user = User::factory()->create(['phone' => '95922345678']);
+        UserLog::query()->create([
+            'user_id' => $user->id,
+            'event' => 'login_success',
+            'metadata' => ['device_id' => 'previous-device-id'],
+        ]);
+
+        $this->postJson('/api/auth/session/check', [
+            'phone' => '95922345678',
+            'device_id' => self::DEVICE_ID,
+        ])
+            ->assertOk()
+            ->assertJsonPath('show_alert', false);
+    }
+
     public function test_it_does_not_show_an_alert_without_a_user(): void
     {
         $this->postJson('/api/auth/session/check', [

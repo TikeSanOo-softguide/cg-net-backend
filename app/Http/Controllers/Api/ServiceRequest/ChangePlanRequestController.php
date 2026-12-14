@@ -140,23 +140,22 @@ class ChangePlanRequestController extends Controller
     }
 
     /**
-     * Prefer server-authored package snapshots when package_id is present.
+     * Current package stays as the broadband snapshot from the app.
+     * A selected new package is replaced from the catalog when it has an id.
      *
      * @param  array<string, mixed>  $validated
      * @return array<string, mixed>
      */
     private function fillPackageDetails(array $validated): array
     {
-        foreach (['current_package_detail', 'new_package_detail'] as $key) {
-            $packageId = data_get($validated, "{$key}.package_id");
-            if ($packageId === null || $packageId === '') {
-                continue;
-            }
+        $packageId = data_get($validated, 'new_package_detail.package_id');
+        if ($packageId === null || $packageId === '') {
+            return $validated;
+        }
 
-            $package = Package::query()->find($packageId);
-            if ($package !== null) {
-                $validated[$key] = $package->changePlanDetail();
-            }
+        $package = Package::query()->find($packageId);
+        if ($package !== null) {
+            $validated['new_package_detail'] = $package->changePlanDetail();
         }
 
         return $validated;

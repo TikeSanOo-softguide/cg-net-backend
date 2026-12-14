@@ -61,6 +61,8 @@ class CreateBroadbandApplicationRequest extends CreateServiceRequest
             'package_detail.installation_fee' => ['required', 'numeric', 'decimal:0,2', 'min:0'],
             'package_detail.month_cycle' => ['required', 'integer', 'min:1'],
             'package_detail.month_cycle_unit' => ['nullable', 'string', 'max:32'],
+            'package_detail.location_source' => ['nullable', 'string', 'in:current,custom'],
+            'package_detail.location_description' => ['nullable', 'string', 'max:255'],
             'quantity' => ['sometimes', 'nullable', 'integer', 'min:1'],
             'longitude' => ['required', 'numeric', 'between:-180,180', 'decimal:0,15'],
             'latitude' => ['required', 'numeric', 'between:-90,90', 'decimal:0,15'],

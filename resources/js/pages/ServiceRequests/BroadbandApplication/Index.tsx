@@ -42,6 +42,7 @@ type BroadbandApplication = {
         installation_fee?: number | string;
         month_cycle?: number | string;
         month_cycle_unit?: string;
+        location_description?: string;
     } | null;
     user: {
         id: number;

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Admin;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -146,5 +147,27 @@ class ReverseGeocodeApiTest extends TestCase
             ->getJson('/api/installation-application/geocode?q=unknown-place')
             ->assertOk()
             ->assertJsonPath('data', null);
+    }
+
+    public function test_admin_reverse_geocode_uses_the_same_formatter_as_mobile(): void
+    {
+        Http::fake([
+            'https://nominatim.test/reverse*' => Http::response([
+                'name' => 'Some POI',
+                'address' => [
+                    'road' => 'Pyay Road',
+                    'suburb' => 'Kamayut',
+                    'city' => 'Yangon',
+                ],
+                'display_name' => 'Some POI, Pyay Road, Kamayut, Yangon, Myanmar',
+            ], 200),
+        ]);
+
+        $admin = Admin::factory()->create();
+
+        $this->actingAs($admin, 'web')
+            ->getJson('/service-requests/installations/reverse-geocode?latitude=16.825&longitude=96.131')
+            ->assertOk()
+            ->assertJsonPath('data.address', 'Pyay Road, Kamayut, Yangon');
     }
 }
