@@ -1,4 +1,4 @@
-import type { QuickReplyFormValues } from '@/components/support/quick-reply/QuickReplyForm';
+import type { QuickReplyFormValues, QuickReplyKeyword } from '@/components/support/quick-reply/QuickReplyForm';
 
 type Translate = (key: string) => string;
 
@@ -10,7 +10,8 @@ export function validateQuickReplyField(
     data: QuickReplyFormValues,
     categories: string[],
     t: Translate,
-    existingKeywords: string[] = [],
+    existingQuickReplies: QuickReplyKeyword[] = [],
+    editingId?: number,
 ): string | undefined {
     const value = data[field];
 
@@ -24,7 +25,7 @@ export function validateQuickReplyField(
                 return t('support.quick_replies.validation.keyword_max');
             }
 
-            if (existingKeywords.some((keyword) => keyword.trim() === value.trim())) {
+            if (existingQuickReplies.some((reply) => reply.id !== editingId && reply.keyword.trim() === value.trim())) {
                 return t('support.quick_replies.validation.keyword_unique');
             }
 
@@ -61,12 +62,13 @@ export function validateQuickReply(
     data: QuickReplyFormValues,
     categories: string[],
     t: Translate,
-    existingKeywords: string[] = [],
+    existingQuickReplies: QuickReplyKeyword[] = [],
+    editingId?: number,
 ): Partial<Record<keyof QuickReplyFormValues, string>> {
     const errors: Partial<Record<keyof QuickReplyFormValues, string>> = {};
 
     (Object.keys(data) as (keyof QuickReplyFormValues)[]).forEach((field) => {
-        const message = validateQuickReplyField(field, data, categories, t, existingKeywords);
+        const message = validateQuickReplyField(field, data, categories, t, existingQuickReplies, editingId);
 
         if (message) {
             errors[field] = message;

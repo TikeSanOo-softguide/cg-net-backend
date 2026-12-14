@@ -6,6 +6,7 @@ import { FormDialog } from '@/components/FormDialog';
 import {
     QuickReplyForm,
     type QuickReplyCategoryOption,
+    type QuickReplyKeyword,
     type QuickReplyFormValues,
 } from '@/components/support/quick-reply/QuickReplyForm';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -26,7 +27,7 @@ type QuickReplyFormDialogProps = {
     onOpenChange: (open: boolean) => void;
     item: QuickReplyItem | null;
     categories: QuickReplyCategoryOption[];
-    existingKeywords: string[];
+    existingQuickReplies: QuickReplyKeyword[];
 };
 
 function emptyQuickReplyForm(): QuickReplyFormValues {
@@ -44,7 +45,7 @@ export function QuickReplyFormDialog({
     onOpenChange,
     item,
     categories,
-    existingKeywords,
+    existingQuickReplies,
 }: QuickReplyFormDialogProps) {
     const { t } = useTranslation();
     const isEdit = item !== null;
@@ -65,7 +66,7 @@ export function QuickReplyFormDialog({
                     key={item ? `edit-${item.id}` : 'create'}
                     item={item}
                     categories={categories}
-                    existingKeywords={existingKeywords.filter((keyword) => keyword !== item?.keyword)}
+                    existingQuickReplies={existingQuickReplies}
                     onClose={() => onOpenChange(false)}
                 />
             ) : null}
@@ -76,12 +77,12 @@ export function QuickReplyFormDialog({
 function QuickReplyFormDialogBody({
     item,
     categories,
-    existingKeywords,
+    existingQuickReplies,
     onClose,
 }: {
     item: QuickReplyItem | null;
     categories: QuickReplyCategoryOption[];
-    existingKeywords: string[];
+    existingQuickReplies: QuickReplyKeyword[];
     onClose: () => void;
 }) {
     const isEdit = item !== null;
@@ -117,10 +118,13 @@ function QuickReplyFormDialogBody({
         <QuickReplyForm
             form={form}
             categories={categories}
-            existingKeywords={existingKeywords}
+            existingQuickReplies={existingQuickReplies}
+            editingId={item?.id}
             onSubmit={submit}
             onCancel={onClose}
             mode={isEdit ? 'edit' : 'create'}
+            createdAt={item?.created_at}
+            updatedAt={item?.updated_at}
         />
     );
 }

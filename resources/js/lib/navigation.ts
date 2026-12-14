@@ -79,7 +79,7 @@ const navIconTones: Record<string, string> = {
     '/regions': 'text-[#06B6D4]',
     reports: 'text-[#8B5CF6]',
     cms: 'text-[#EC4899]',
-    '/cms/promotions': 'text-[#F59E0B]',
+    '/cms/promotions': 'text-[#EC4899]',
     '/cms/banners': 'text-[#3B82F6]',
     '/cms/categories': 'text-[#6366F1]',
     '/cms/news': 'text-[#0EA5E9]',
@@ -331,7 +331,7 @@ export const navigation: NavGroup[] = [
                 labelKey: 'menu.cms_promotions',
                 descriptionKey: 'menu.cms_promotions_description',
                 href: '/cms/promotions',
-                icon: Megaphone,
+                icon: Gift,
             },
             {
                 labelKey: 'menu.cms_banners',

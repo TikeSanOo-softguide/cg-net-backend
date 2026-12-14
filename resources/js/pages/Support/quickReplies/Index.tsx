@@ -11,7 +11,7 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { TableActionButton } from '@/components/TableActionButton';
 import { QuickReplyDetailDialog } from '@/components/support/quick-reply/QuickReplyDetailDialog';
 import { QuickReplyFormDialog, type QuickReplyItem } from '@/components/support/quick-reply/QuickReplyFormDialog';
-import type { QuickReplyCategoryOption } from '@/components/support/quick-reply/QuickReplyForm';
+import type { QuickReplyCategoryOption, QuickReplyKeyword } from '@/components/support/quick-reply/QuickReplyForm';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -28,7 +28,7 @@ type Filters = {
 
 type Props = {
     items: Paginated<QuickReplyItem>;
-    existingKeywords: string[];
+    existingQuickReplies: QuickReplyKeyword[];
     filters: Filters;
     categories: QuickReplyCategoryOption[];
 };
@@ -45,7 +45,7 @@ function responseForLocale(row: QuickReplyItem, locale: string): string {
     return row.response_en;
 }
 
-export default function QuickRepliesIndex({ items, existingKeywords, filters, categories }: Props) {
+export default function QuickRepliesIndex({ items, existingQuickReplies, filters, categories }: Props) {
     const { t, locale } = useTranslation();
     const can = useCan();
     const [search, setSearch] = useState(filters.search);
@@ -202,7 +202,7 @@ export default function QuickRepliesIndex({ items, existingKeywords, filters, ca
 
                                 return (
                                     <span
-                                        className="block max-w-[280px] truncate text-muted-foreground"
+                                        className="block max-w-[280px] truncate leading-[1.6] text-muted-foreground"
                                         title={response}
                                     >
                                         {truncateText(response, 80)}
@@ -256,7 +256,7 @@ export default function QuickRepliesIndex({ items, existingKeywords, filters, ca
                 }}
                 item={editingReply}
                 categories={categories}
-                existingKeywords={existingKeywords}
+                existingQuickReplies={existingQuickReplies}
             />
             <QuickReplyDetailDialog
                 item={viewingReply}
