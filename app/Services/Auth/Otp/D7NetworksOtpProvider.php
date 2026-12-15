@@ -29,7 +29,8 @@ final class D7NetworksOtpProvider implements OtpProviderInterface
             throw new RuntimeException('OTP provider is unavailable.', 0, $exception);
         }
 
-        $otpId = $response->json('otp_id');
+        // D7's send response example uses request_id; its parameter table uses otp_id.
+        $otpId = $response->json('otp_id') ?: $response->json('request_id');
 
         if ($response->failed() || !is_string($otpId) || $otpId === '') {
             throw new RuntimeException(sprintf(

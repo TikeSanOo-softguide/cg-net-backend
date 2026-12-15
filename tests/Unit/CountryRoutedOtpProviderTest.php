@@ -12,9 +12,9 @@ use Tests\TestCase;
 
 class CountryRoutedOtpProviderTest extends TestCase
 {
-    public function test_smspoh_configuration_binds_country_routing_provider(): void
+    public function test_country_routed_configuration_binds_country_routing_provider(): void
     {
-        config(['otp.provider' => 'smspoh']);
+        config(['otp.provider' => 'country_routed']);
         $this->app->forgetInstance(OtpProviderInterface::class);
 
         $this->assertInstanceOf(CountryRoutedOtpProvider::class, $this->app->make(OtpProviderInterface::class));
@@ -28,7 +28,10 @@ class CountryRoutedOtpProviderTest extends TestCase
             'otp.d7.flow_id' => 'china-login',
         ]);
         Http::fake([
-            'd7.test/verify/v2/otp/send-otp' => Http::response(['otp_id' => 'd7-otp-id', 'status' => 'OPEN']),
+            'd7.test/verify/v2/otp/send-otp' => Http::response([
+                'request_id' => 'd7-otp-id',
+                'status' => 'accepted',
+            ]),
             'd7.test/verify/v2/otp/verify-otp' => Http::sequence()
                 ->push(['status' => 'APPROVED'])
                 ->push(['status' => 'FAILED']),

@@ -45,7 +45,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(OtpProviderInterface::class, function (): OtpProviderInterface {
             return match (config('otp.provider')) {
                 'mock' => new MockOtpProvider(),
-                'smspoh' => new CountryRoutedOtpProvider(new D7NetworksOtpProvider(), new SmsPohOtpProvider()),
+                'country_routed' => new CountryRoutedOtpProvider(new D7NetworksOtpProvider(), new SmsPohOtpProvider()),
                 default => throw new \InvalidArgumentException('Unsupported OTP provider.'),
             };
         });
@@ -81,7 +81,7 @@ class AppServiceProvider extends ServiceProvider
         );
 
         Event::listen(Login::class, function (Login $event): void {
-            if ($event->guard !== 'web' || !$event->user instanceof Admin) {
+            if ($event->guard !== 'web' || !($event->user instanceof Admin)) {
                 return;
             }
 
