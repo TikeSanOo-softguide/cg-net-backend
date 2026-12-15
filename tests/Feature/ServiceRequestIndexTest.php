@@ -9,6 +9,7 @@ use App\Models\Admin;
 use App\Models\ChangePasswordRequest;
 use App\Models\ChangePlanRequest;
 use App\Models\FailureReport;
+use App\Models\FailureReportQuestion;
 use App\Models\InstallationApplication;
 use App\Models\Notification;
 use App\Models\RelocationRequest;
@@ -25,10 +26,7 @@ class ServiceRequestIndexTest extends TestCase
 
     public function test_admin_can_approve_or_cancel_broadband_application_and_customer_is_notified(): void
     {
-        Event::fake([
-            InstallationApplicationStatusChanged::class,
-            ServiceRequestStatusChanged::class,
-        ]);
+        Event::fake([InstallationApplicationStatusChanged::class, ServiceRequestStatusChanged::class]);
 
         $admin = Admin::factory()->create();
         $user = User::factory()->create();
@@ -39,7 +37,7 @@ class ServiceRequestIndexTest extends TestCase
         ]);
 
         $this->actingAs($admin, 'web')
-            ->patch('/service-requests/installations/'.$application->id.'/status', [
+            ->patch('/service-requests/installations/' . $application->id . '/status', [
                 'status' => RequestStatus::Approved->value,
             ])
             ->assertRedirect();
@@ -58,9 +56,9 @@ class ServiceRequestIndexTest extends TestCase
         Event::assertDispatched(InstallationApplicationStatusChanged::class);
         Event::assertDispatched(
             ServiceRequestStatusChanged::class,
-            fn (ServiceRequestStatusChanged $event) => $event->type === 'installation_application'
-                && $event->requestId === $application->id
-                && $event->status === RequestStatus::Approved,
+            fn(ServiceRequestStatusChanged $event) => $event->type === 'installation_application' &&
+                $event->requestId === $application->id &&
+                $event->status === RequestStatus::Approved,
         );
         Notification::query()
             ->where('user_id', $user->id)
@@ -70,7 +68,7 @@ class ServiceRequestIndexTest extends TestCase
             ->update(['is_read' => true]);
 
         $this->actingAs($admin, 'web')
-            ->patch('/service-requests/installations/'.$application->id.'/status', [
+            ->patch('/service-requests/installations/' . $application->id . '/status', [
                 'status' => RequestStatus::Cancelled->value,
             ])
             ->assertRedirect();
@@ -270,6 +268,42 @@ class ServiceRequestIndexTest extends TestCase
         }
     }
 
+    public function test_failure_report_detail_resolves_question_and_dropdown_answer_from_question_id(): void
+    {
+        $admin = Admin::factory()->create();
+        $question = FailureReportQuestion::query()->create([
+            'question_en' => 'Current question text?',
+            'question_my' => 'လက်ရှိမေးခွန်း?',
+            'question_zh' => '当前问题？',
+            'field_type' => 'select',
+            'options' => [['en' => 'Yes, restarted', 'my' => 'ပြန်စတင်ပြီးပါပြီ', 'zh' => '已重新启动']],
+            'is_active' => true,
+        ]);
+        FailureReport::factory()->create([
+            'status' => RequestStatus::UnderReview,
+            'custom_answers' => [
+                [
+                    'question_id' => $question->id,
+                    'question_en' => 'Old question text?',
+                    'question_my' => 'အဟောင်းမေးခွန်း?',
+                    'question_zh' => '旧问题？',
+                    'field_type' => 'select',
+                    'answer' => 'Yes, restarted',
+                ],
+            ],
+        ]);
+
+        $this->actingAs($admin, 'web')
+            ->get('/service-requests/failures')
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('reports.data.0.custom_answers.0.question_en', 'Current question text?')
+                    ->where('reports.data.0.custom_answers.0.answer_my', 'ပြန်စတင်ပြီးပါပြီ')
+                    ->where('reports.data.0.custom_answers.0.answer_zh', '已重新启动'),
+            );
+    }
+
     public function test_search_does_not_match_failure_description_or_change_password_wifi_name(): void
     {
         $admin = Admin::factory()->create();
@@ -306,17 +340,17 @@ class ServiceRequestIndexTest extends TestCase
         ]);
 
         $this->actingAs($admin, 'web')
-            ->patch('/service-requests/relocations/'.$relocation->id.'/status', [
+            ->patch('/service-requests/relocations/' . $relocation->id . '/status', [
                 'status' => RequestStatus::Approved->value,
             ])
             ->assertRedirect();
 
         Event::assertDispatched(
             ServiceRequestStatusChanged::class,
-            fn (ServiceRequestStatusChanged $event) => $event->userId === $user->id
-                && $event->type === 'relocation'
-                && $event->requestId === $relocation->id
-                && $event->status === RequestStatus::Approved,
+            fn(ServiceRequestStatusChanged $event) => $event->userId === $user->id &&
+                $event->type === 'relocation' &&
+                $event->requestId === $relocation->id &&
+                $event->status === RequestStatus::Approved,
         );
     }
 }

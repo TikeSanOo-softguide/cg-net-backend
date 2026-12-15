@@ -24,6 +24,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
         'ticket_number',
         'status',
         'admin_id',
+        'custom_answers',
     ]),
 ]
 class FailureReport extends Model
@@ -36,6 +37,7 @@ class FailureReport extends Model
         return [
             'failure_type' => FailureType::class,
             'status' => RequestStatus::class,
+            'custom_answers' => 'array',
         ];
     }
 

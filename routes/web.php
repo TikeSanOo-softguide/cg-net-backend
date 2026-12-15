@@ -41,6 +41,7 @@ use App\Http\Controllers\ServiceRequest\BroadbandApplicationRequestController;
 use App\Http\Controllers\ServiceRequest\ChangePasswordRequestController;
 use App\Http\Controllers\ServiceRequest\ChangePlanRequestController;
 use App\Http\Controllers\ServiceRequest\FailureReportController;
+use App\Http\Controllers\ServiceRequest\FailureReportQuestionController;
 use App\Http\Controllers\ServiceRequest\RelocationRequestController;
 use App\Http\Controllers\ServiceRequest\ServiceRequestController;
 use App\Http\Controllers\Settings\AppVersionController;
@@ -581,6 +582,27 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
                         ->middleware('can:service-requests.update')
                         ->name('status');
                 });
+            Route::get('/failure-questions', [FailureReportQuestionController::class, 'index'])
+                ->middleware('can:service-requests.menu')
+                ->name('failure-questions.index');
+            Route::post('/failure-questions', [FailureReportQuestionController::class, 'store'])
+                ->middleware('can:service-requests.create')
+                ->name('failure-questions.store');
+            Route::put('/failure-questions/{question}', [FailureReportQuestionController::class, 'update'])
+                ->middleware('can:service-requests.update')
+                ->name('failure-questions.update');
+            Route::patch('/failure-questions/{question}/toggle-active', [
+                FailureReportQuestionController::class,
+                'toggleActive',
+            ])
+                ->middleware('can:service-requests.update')
+                ->name('failure-questions.toggle-active');
+            Route::post('/failure-questions/reorder', [FailureReportQuestionController::class, 'reorder'])
+                ->middleware('can:service-requests.update')
+                ->name('failure-questions.reorder');
+            Route::delete('/failure-questions/{question}', [FailureReportQuestionController::class, 'destroy'])
+                ->middleware('can:service-requests.delete')
+                ->name('failure-questions.destroy');
             Route::prefix('change-plan')
                 ->name('change-plan.')
                 ->group(function () {

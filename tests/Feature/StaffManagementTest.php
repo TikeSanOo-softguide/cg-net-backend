@@ -188,8 +188,10 @@ class StaffManagementTest extends TestCase
                     ) &&
                         $matrix->contains(
                             fn(array $group): bool => $group['module'] === 'service-requests' &&
-                                count($group['permissions']) === 2 &&
-                                $group['permissions'][1]['name'] === 'service-requests.update',
+                                count($group['permissions']) === 4 &&
+                                $group['permissions'][1]['name'] === 'service-requests.create' &&
+                                $group['permissions'][2]['name'] === 'service-requests.update' &&
+                                $group['permissions'][3]['name'] === 'service-requests.delete',
                         ),
                 ),
             );
@@ -205,8 +207,6 @@ class StaffManagementTest extends TestCase
             'billing.create',
             'billing.delete',
             'customers.delete',
-            'service-requests.create',
-            'service-requests.delete',
         ];
 
         foreach ($retiredPermissions as $name) {

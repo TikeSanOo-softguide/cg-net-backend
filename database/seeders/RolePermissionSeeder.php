@@ -15,8 +15,6 @@ class RolePermissionSeeder extends Seeder
         'billing.create',
         'billing.delete',
         'customers.delete',
-        'service-requests.create',
-        'service-requests.delete',
     ];
 
     public function run(): void

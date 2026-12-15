@@ -31,7 +31,7 @@ class CreateFailureReport extends CreateServiceRequest
     private function mergeStoredBroadbandAccount(): void
     {
         $stored = $this->user()?->broadband_account_number;
-        if (!is_string($stored) || $stored === '') {
+        if (! is_string($stored) || $stored === '') {
             return;
         }
 
@@ -75,6 +75,15 @@ class CreateFailureReport extends CreateServiceRequest
             ],
             'photos' => ['nullable', 'array', 'min:1'],
             'photos.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'custom_answers' => ['sometimes', 'array'],
+            'custom_answers.*' => ['required', 'array:question_id,answer'],
+            'custom_answers.*.question_id' => [
+                'required',
+                'integer',
+                'distinct',
+                Rule::exists('failure_report_questions', 'id')->whereNull('deleted_at'),
+            ],
+            'custom_answers.*.answer' => ['present'],
         ];
     }
 }

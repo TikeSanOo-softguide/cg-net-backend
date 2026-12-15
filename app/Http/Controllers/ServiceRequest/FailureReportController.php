@@ -8,6 +8,7 @@ use App\Enums\ActivityLogName;
 use App\Enums\RequestStatus;
 use App\Http\Controllers\Controller;
 use App\Models\FailureReport;
+use App\Models\FailureReportQuestion;
 use App\Services\AdminNotification\AdminNotificationReadStatus;
 use App\Services\ServiceRequest\ServiceRequestStatusPublisher;
 use App\Support\StoresPublicImage;
@@ -68,6 +69,14 @@ class FailureReportController extends Controller
             'failure_report',
             $reports->getCollection()->pluck('id')->all(),
         );
+        $questionIds = $reports
+            ->getCollection()
+            ->flatMap(fn(FailureReport $report) => collect($report->custom_answers ?? [])->pluck('question_id'))
+            ->filter()
+            ->unique()
+            ->values();
+        $questionsById = FailureReportQuestion::withTrashed()->whereIn('id', $questionIds)->get()->keyBy('id');
+
         $reports->through(
             fn(FailureReport $report) => [
                 'id' => $report->id,
@@ -79,6 +88,62 @@ class FailureReportController extends Controller
                 'broadband_account_number' => $report->broadband_account_number ?? '—',
                 'account_customer' => $report->user?->name ?? '—',
                 'failure_type' => $report->failure_type->value,
+                'custom_answers' => collect($report->custom_answers ?? [])
+                    ->map(function (array $answer) use ($questionsById): array {
+                        $question = $questionsById->get($answer['question_id'] ?? null);
+                        if ($question) {
+                            $answer['question_en'] = $question->question_en;
+                            $answer['question_my'] = $question->question_my;
+                            $answer['question_zh'] = $question->question_zh;
+                            $answer['field_type'] = $question->field_type;
+
+                            if ($question->field_type === 'select') {
+                                $rawAnswer = $answer['answer'] ?? null;
+                                $selectedValues = is_array($rawAnswer) ? $rawAnswer : [$rawAnswer];
+                                $selectedOptions = collect($selectedValues)->map(function (mixed $selectedValue) use (
+                                    $question,
+                                ): ?array {
+                                    if (!is_string($selectedValue)) {
+                                        return null;
+                                    }
+
+                                    $option = collect($question->options ?? [])->first(
+                                        fn(mixed $option): bool => is_array($option) &&
+                                            in_array($selectedValue, array_filter($option, 'is_string'), true),
+                                    );
+
+                                    return is_array($option) ? $option : null;
+                                });
+
+                                if (
+                                    $selectedOptions->isNotEmpty() &&
+                                    $selectedOptions->every(fn(?array $option) => $option !== null)
+                                ) {
+                                    foreach (['en', 'my', 'zh'] as $locale) {
+                                        $localized = $selectedOptions
+                                            ->map(fn(array $option) => $option[$locale] ?? null)
+                                            ->filter(fn(mixed $label): bool => is_string($label))
+                                            ->values()
+                                            ->all();
+                                        $answer['answer_' . $locale] = is_array($rawAnswer)
+                                            ? $localized
+                                            : $localized[0] ?? null;
+                                    }
+                                }
+                            }
+                        }
+
+                        if (
+                            ($answer['field_type'] ?? null) === 'image' &&
+                            is_string($answer['answer'] ?? null) &&
+                            !Str::startsWith($answer['answer'], ['http://', 'https://'])
+                        ) {
+                            $answer['answer'] = StoresPublicImage::url($answer['answer']);
+                        }
+
+                        return $answer;
+                    })
+                    ->values(),
                 'contact_name' => $report->contact_name,
                 'contact_phone' => $report->contact_phone,
                 'description' => $report->description,

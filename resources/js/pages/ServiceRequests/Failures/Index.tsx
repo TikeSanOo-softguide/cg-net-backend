@@ -19,7 +19,10 @@ import { REQUEST_STATUS } from '@/lib/CommonNameConst';
 import { StatCard } from '@/components/StatCard';
 import { DataTable } from '@/components/DataTable';
 import { StaffListAvatar } from '@/components/staff/StaffListAvatar';
-import { FailureReportDetailDialog } from '@/components/service-requests/failure-report/FailureReportDetailDialog';
+import {
+    FailureReportDetailDialog,
+    type FailureReportAnswer,
+} from '@/components/service-requests/failure-report/FailureReportDetailDialog';
 import { useOpenRequestFromQuery } from '@/hooks/useOpenRequestFromQuery';
 
 type FailureReportPhoto = {
@@ -41,6 +44,7 @@ type FailureReportRow = {
     contact_name: string;
     contact_phone: string;
     description: string;
+    custom_answers: FailureReportAnswer[];
     status: string;
     created_at: string;
     admin_name: string;

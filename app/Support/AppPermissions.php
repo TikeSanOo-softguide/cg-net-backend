@@ -41,7 +41,7 @@ final class AppPermissions
             [
                 'module' => 'service-requests',
                 'labelKey' => 'menu.service_requests',
-                'actions' => ['view', 'update'],
+                'actions' => ['view', 'create', 'update', 'delete'],
             ],
             [
                 'module' => 'top-up-cards',
