@@ -30,6 +30,13 @@ class InternetBillController extends Controller
 
     public function check(Request $request): JsonResponse
     {
+        $incomingServiceType = $request->input('service_type');
+        if (is_string($incomingServiceType)) {
+            $request->merge([
+                'service_type' => AccountInfoService::toProviderServiceType($incomingServiceType),
+            ]);
+        }
+
         $validated = $request->validate([
             'account_number' => ['required', 'string', 'max:32'],
             'service_type' => ['required', 'string', 'in:FTTH,CG'],

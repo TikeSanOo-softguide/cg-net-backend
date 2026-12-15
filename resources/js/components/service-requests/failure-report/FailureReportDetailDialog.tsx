@@ -1,7 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from '@inertiajs/react';
 import {
     Calendar1Icon,
+    EyeIcon,
     FileTextIcon,
     ImageIcon,
     ImageOffIcon,
@@ -17,6 +18,7 @@ import {
     ServiceRequestSectionHeading,
 } from '@/components/service-requests/ServiceRequestInfoCard';
 import { StatusBadge } from '@/components/StatusBadge';
+import { ImagePreviewModal, type ImagePreviewState } from '@/components/ui/image-preview-modal';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/useTranslation';
 import { formatDate } from '@/lib/utils';
@@ -61,6 +63,7 @@ export function FailureReportDetailDialog({
     canUpdate: boolean;
 }) {
     const { t } = useTranslation();
+    const [previewImage, setPreviewImage] = useState<ImagePreviewState | null>(null);
     const nextStatus =
         request?.status === REQUEST_STATUS.UNDER_REVIEW ? REQUEST_STATUS.APPROVED : REQUEST_STATUS.UNDER_REVIEW;
     const { data, setData, patch } = useForm({ status: nextStatus });
@@ -70,6 +73,10 @@ export function FailureReportDetailDialog({
             setData('status', nextStatus);
         }
     }, [request?.id, request?.status, statuses]);
+
+    useEffect(() => {
+        setPreviewImage(null);
+    }, [open, request?.id]);
 
     if (!request) {
         return null;
@@ -96,7 +103,8 @@ export function FailureReportDetailDialog({
             size="2xl"
         >
             {request ? (
-                <div className="mt-1 space-y-4 overflow-y-auto p-2">
+                <>
+                    <div className="mt-1 space-y-4 overflow-y-auto p-2">
                     <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
                         <div className="grid gap-3 sm:grid-cols-2">
                             <div className="min-w-0 space-y-1">
@@ -186,13 +194,28 @@ export function FailureReportDetailDialog({
                                 {request.photos.map((photo) => (
                                     <div
                                         key={photo.id}
-                                        className="group relative shrink-0 overflow-hidden rounded-lg border border-border/50 bg-background w-[250px] sm:w-[318px]"
+                                        className="relative shrink-0 overflow-hidden rounded-lg border border-border/50 bg-background p-3 w-[250px] sm:w-[318px]"
                                     >
                                         <img
                                             src={photo.image_url}
                                             alt=""
-                                            className="h-[160px] sm:h-[200px] w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                                            className="h-[160px] sm:h-[200px] w-full object-cover"
                                         />
+                                        <div className="flex justify-end border-t border-border/40 pt-1">
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    setPreviewImage({
+                                                        url: photo.image_url,
+                                                        title: photo.label || t('requests.images'),
+                                                    })
+                                                }
+                                                className="inline-flex items-center gap-1.5 rounded-md bg-background/80 px-3 py-1.5 text-xs font-medium text-primary shadow-sm transition-colors hover:bg-accent hover:underline focus:outline-none"
+                                            >
+                                                <EyeIcon className="size-3.5" />
+                                                {t('cms.banner.preview') || 'Preview'}
+                                            </button>
+                                        </div>
                                     </div>
                                 ))}
                             </div>
@@ -223,7 +246,7 @@ export function FailureReportDetailDialog({
                             <StatusBadge status={request.status} />
                         </div>
 
-                        {canUpdate && request?.status !== 'cancelled' && (
+                        {canUpdate && request.status !== 'cancelled' && nextStatus !== REQUEST_STATUS.UNDER_REVIEW && (
                             <Button
                                 type="button"
                                 size="sm"
@@ -234,7 +257,15 @@ export function FailureReportDetailDialog({
                             </Button>
                         )}
                     </div>
-                </div>
+                    </div>
+                    {previewImage && (
+                        <ImagePreviewModal
+                            preview={previewImage}
+                            previewClassName="aspect-[16/9] w-full"
+                            onClose={() => setPreviewImage(null)}
+                        />
+                    )}
+                </>
             ) : null}
         </FormDialog>
     );

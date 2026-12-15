@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api\InternetBill;
 
+use App\Services\BroarbandAccount\AccountInfoService;
 use Illuminate\Foundation\Http\FormRequest;
 
 class PayInternetBillRequest extends FormRequest
@@ -9,6 +10,18 @@ class PayInternetBillRequest extends FormRequest
     public function authorize(): bool
     {
         return true;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $serviceType = $this->input('service_type');
+        if (! is_string($serviceType)) {
+            return;
+        }
+
+        $this->merge([
+            'service_type' => AccountInfoService::toProviderServiceType($serviceType),
+        ]);
     }
 
     public function rules(): array

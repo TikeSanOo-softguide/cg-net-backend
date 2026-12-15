@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useState } from 'react';
 import type { InertiaFormProps } from '@inertiajs/react';
 import {
     CalendarClockIcon,
@@ -9,9 +9,9 @@ import {
     HashIcon,
     ImageIcon,
     Settings2Icon,
-    XIcon,
 } from 'lucide-react';
 
+import { ImagePreviewModal, type ImagePreviewState } from '@/components/ui/image-preview-modal';
 import { FormField } from '@/components/ui/form-field';
 import { CmsFormShell } from '@/components/cms/shared/CmsFormShell';
 import { DatePicker } from '@/components/ui/date-picker';
@@ -93,11 +93,6 @@ type BannerFormProps = {
 
 type ImageField = 'image_url_en' | 'image_url_zh' | 'image_url_my';
 
-interface PreviewModalState {
-    url: string;
-    title: string;
-}
-
 export function BannerForm({
     form,
     onSubmit,
@@ -115,7 +110,7 @@ export function BannerForm({
     const [imageZh, setImageZh] = useState<File | null>(null);
     const [imageMy, setImageMy] = useState<File | null>(null);
     const [submitted, setSubmitted] = useState(false);
-    const [activePreview, setActivePreview] = useState<PreviewModalState | null>(null);
+    const [activePreview, setActivePreview] = useState<ImagePreviewState | null>(null);
 
     const [touched, setTouched] = useState<Record<keyof BannerFormValues, boolean>>({
         image_url_en: false,
@@ -522,66 +517,12 @@ export function BannerForm({
             </div>
 
             {activePreview && (
-                <BannerImagePreviewModal
+                <ImagePreviewModal
                     preview={activePreview}
                     previewClassName={getPreviewSize()}
                     onClose={() => setActivePreview(null)}
                 />
             )}
         </CmsFormShell>
-    );
-}
-
-function BannerImagePreviewModal({
-    preview,
-    previewClassName,
-    onClose,
-}: {
-    preview: PreviewModalState;
-    previewClassName: string;
-    onClose: () => void;
-}) {
-    const handleClose = () => {
-        if (preview.url.startsWith('blob:')) {
-            URL.revokeObjectURL(preview.url);
-        }
-
-        onClose();
-    };
-
-    useEffect(() => {
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') {
-                handleClose();
-            }
-        };
-        window.addEventListener('keydown', handleKeyDown);
-
-        return () => {
-            window.removeEventListener('keydown', handleKeyDown);
-        };
-    }, [preview.url]);
-
-    return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80" onClick={handleClose}>
-            <div className={cn('relative overflow-hidden', previewClassName)} onClick={(e) => e.stopPropagation()}>
-                <img
-                    src={preview.url}
-                    alt={preview.title}
-                    className="absolute inset-0 h-full w-full object-cover"
-                    style={{
-                        transform: 'scale(1.02)',
-                    }}
-                />
-
-                <button
-                    type="button"
-                    onClick={handleClose}
-                    className="absolute right-3 top-3 z-20 rounded-lg bg-black/60 p-2 text-white"
-                >
-                    <XIcon className="size-4" />
-                </button>
-            </div>
-        </div>
     );
 }

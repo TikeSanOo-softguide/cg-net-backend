@@ -21,6 +21,7 @@ class ReverseGeocodeApiTest extends TestCase
             'services.nominatim.base_url' => 'https://nominatim.test',
             'services.nominatim.user_agent' => 'CG-NET-Test/1.0',
             'services.nominatim.min_interval_ms' => 0,
+            'services.overpass.base_url' => 'https://overpass.test/interpreter',
         ]);
     }
 
@@ -85,10 +86,73 @@ class ReverseGeocodeApiTest extends TestCase
         $this->assertTrue(Cache::has('nominatim:reverse:16.82511:96.13122:en'));
     }
 
+    public function test_reverse_geocode_uses_the_street_level_name_when_the_building_has_no_road(): void
+    {
+        Http::fake([
+            'https://nominatim.test/reverse*' => Http::sequence()
+                ->push([
+                    'address' => [
+                        'neighbourhood' => 'Kamayut',
+                        'city' => 'Yangon',
+                    ],
+                ], 200)
+                ->push([
+                    'address' => [
+                        'residential' => 'Small Lane',
+                        'suburb' => 'Kamayut',
+                        'city' => 'Yangon',
+                    ],
+                ], 200),
+        ]);
+
+        $user = User::factory()->create();
+        $token = $user->createToken('reverse-geocode')->plainTextToken;
+
+        $this->withToken($token)
+            ->getJson('/api/installation-application/reverse-geocode?latitude=16.8&longitude=96.1')
+            ->assertOk()
+            ->assertJsonPath('data.address', 'Small Lane, Kamayut, Yangon');
+
+        Http::assertSentCount(2);
+    }
+
+    public function test_reverse_geocode_uses_the_nearest_named_road_when_nominatim_has_none(): void
+    {
+        Http::fake([
+            'https://nominatim.test/reverse*' => Http::response([
+                'address' => [
+                    'suburb' => 'Kamayut',
+                    'city' => 'Yangon',
+                ],
+            ], 200),
+            'https://overpass.test/interpreter' => Http::response([
+                'elements' => [
+                    [
+                        'tags' => ['name' => 'Main Road'],
+                        'center' => ['lat' => 16.90, 'lon' => 96.20],
+                    ],
+                    [
+                        'tags' => ['name' => 'Lane 4'],
+                        'center' => ['lat' => 16.801, 'lon' => 96.101],
+                    ],
+                ],
+            ], 200),
+        ]);
+
+        $user = User::factory()->create();
+        $token = $user->createToken('reverse-geocode')->plainTextToken;
+
+        $this->withToken($token)
+            ->getJson('/api/installation-application/reverse-geocode?latitude=16.8&longitude=96.1')
+            ->assertOk()
+            ->assertJsonPath('data.address', 'Lane 4, Kamayut, Yangon');
+    }
+
     public function test_nominatim_failure_returns_null_address(): void
     {
         Http::fake([
             'https://nominatim.test/reverse*' => Http::response(['error' => 'Unavailable'], 503),
+            'https://overpass.test/interpreter' => Http::response(['elements' => []], 200),
         ]);
 
         $user = User::factory()->create();

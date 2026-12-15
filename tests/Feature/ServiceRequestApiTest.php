@@ -353,6 +353,59 @@ class ServiceRequestApiTest extends TestCase
             ->assertJsonMissing(['message' => 'provider boom']);
     }
 
+    public function test_broadband_application_stores_accuracy_and_rejects_extra_coordinate_decimals(): void
+    {
+        Storage::fake('public');
+        config([
+            'services.telegram.bot_token' => 'test-bot-token',
+            'services.telegram.chat_id' => 'test-chat-id',
+        ]);
+        Http::fake([
+            'https://api.telegram.org/*' => Http::response(['ok' => true], 200),
+        ]);
+
+        $user = User::factory()->create();
+        $token = $user->createToken('service-requests')->plainTextToken;
+        $capturedAt = '2026-12-14T05:30:00Z';
+        $applicationData = [
+            'contact_name' => 'Test Customer',
+            'service_type' => 'FTTH',
+            'package_detail' => [
+                'product_id' => '249',
+                'product_name' => '100M office',
+                'product_price' => 2000,
+                'installation_fee' => 500,
+                'month_cycle' => 1,
+                'location_source' => 'current',
+            ],
+            'quantity' => 1,
+            'longitude' => '96.1234567',
+            'latitude' => '16.9876543',
+            'accuracy' => '12.34',
+            'captured_at' => $capturedAt,
+            'address' => 'Customer address',
+            'contact_phone' => '09922345678',
+        ];
+
+        $response = $this->withToken($token)
+            ->postJson('/api/installation-application/create', $applicationData)
+            ->assertCreated()
+            ->assertJsonPath('data.accuracy', '12.34');
+
+        $application = InstallationApplication::query()->findOrFail($response->json('data.id'));
+        $this->assertEquals('12.34', $application->accuracy);
+        $this->assertNotNull($application->captured_at);
+        $this->assertTrue($application->captured_at->equalTo(\Illuminate\Support\Carbon::parse($capturedAt)));
+
+        $this->withToken($token)
+            ->postJson('/api/installation-application/create', [
+                ...$applicationData,
+                'longitude' => '96.12345678',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['longitude']);
+    }
+
     public function test_customer_can_create_update_cancel_and_delete_a_relocation_request(): void
     {
         config([
