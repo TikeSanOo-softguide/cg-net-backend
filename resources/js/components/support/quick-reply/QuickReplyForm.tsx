@@ -18,6 +18,11 @@ export type QuickReplyCategoryOption = {
     label_key: string;
 };
 
+export type QuickReplyKeyword = {
+    id: number;
+    keyword: string;
+};
+
 export type QuickReplyFormValues = {
     keyword: string;
     category: string;
@@ -29,10 +34,13 @@ export type QuickReplyFormValues = {
 type QuickReplyFormProps = {
     form: InertiaFormProps<QuickReplyFormValues>;
     categories: QuickReplyCategoryOption[];
-    existingKeywords: string[];
+    existingQuickReplies: QuickReplyKeyword[];
+    editingId?: number;
     onSubmit: (event: FormEvent) => void;
     onCancel?: () => void;
     mode?: 'create' | 'edit';
+    createdAt?: string | null;
+    updatedAt?: string | null;
 };
 
 const responseFields = [
@@ -44,10 +52,13 @@ const responseFields = [
 export function QuickReplyForm({
     form,
     categories,
-    existingKeywords,
+    existingQuickReplies,
+    editingId,
     onSubmit,
     onCancel,
     mode = 'create',
+    createdAt,
+    updatedAt,
 }: QuickReplyFormProps) {
     const { t } = useTranslation();
     const categoryValues = categories.map((category) => category.value);
@@ -74,7 +85,8 @@ export function QuickReplyForm({
             return 'idle';
         }
 
-        return form.errors[field] || validateQuickReplyField(field, form.data, categoryValues, t, existingKeywords)
+        return form.errors[field] ||
+            validateQuickReplyField(field, form.data, categoryValues, t, existingQuickReplies, editingId)
             ? 'error'
             : 'success';
     };
@@ -84,7 +96,10 @@ export function QuickReplyForm({
             return undefined;
         }
 
-        return form.errors[field] || validateQuickReplyField(field, form.data, categoryValues, t, existingKeywords);
+        return (
+            form.errors[field] ||
+            validateQuickReplyField(field, form.data, categoryValues, t, existingQuickReplies, editingId)
+        );
     };
 
     const submit = (event: FormEvent) => {
@@ -98,7 +113,7 @@ export function QuickReplyForm({
             response_zh: true,
         });
 
-        const errors = validateQuickReply(form.data, categoryValues, t, existingKeywords);
+        const errors = validateQuickReply(form.data, categoryValues, t, existingQuickReplies, editingId);
 
         if (Object.keys(errors).length > 0) {
             form.setError(errors);
@@ -111,7 +126,14 @@ export function QuickReplyForm({
     };
 
     return (
-        <CmsFormShell onSubmit={submit} onCancel={onCancel} processing={form.processing} mode={mode}>
+        <CmsFormShell
+            onSubmit={submit}
+            onCancel={onCancel}
+            processing={form.processing}
+            mode={mode}
+            createdAt={createdAt}
+            updatedAt={updatedAt}
+        >
             <FormField
                 label={t('support.quick_replies.keyword')}
                 htmlFor="keyword"

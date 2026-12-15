@@ -1,6 +1,6 @@
-import { EyeIcon } from 'lucide-react';
+import { CircleXIcon, EyeIcon, SquarePenIcon } from 'lucide-react';
 
-import { formActionBarClass, formActionButtonClass, formActionSubmitClass } from '@/components/FormActionBar';
+import { formActionBarClass, formActionCancelClass, formActionSubmitClass } from '@/components/FormActionBar';
 import { FormDialog } from '@/components/FormDialog';
 import type { QuickReplyItem } from '@/components/support/quick-reply/QuickReplyFormDialog';
 import { Button } from '@/components/ui/button';
@@ -20,7 +20,7 @@ const languages = [
 ] as const;
 
 export function QuickReplyDetailDialog({ item, onOpenChange, onEdit }: QuickReplyDetailDialogProps) {
-    const { t } = useTranslation();
+    const { t, timezone } = useTranslation();
 
     return (
         <FormDialog
@@ -44,8 +44,6 @@ export function QuickReplyDetailDialog({ item, onOpenChange, onEdit }: QuickRepl
                                     label={t('support.quick_replies.category')}
                                     value={t(`support.quick_replies.categories.${item.category}`)}
                                 />
-                                <DetailItem label={t('common.created_at')} value={formatDateTime(item.created_at)} />
-                                <DetailItem label={t('common.updated_at')} value={formatDateTime(item.updated_at)} />
                             </dl>
                         </section>
                         <section className="space-y-3">
@@ -60,19 +58,43 @@ export function QuickReplyDetailDialog({ item, onOpenChange, onEdit }: QuickRepl
                                     <h4 className="text-[13px] font-semibold">
                                         {language.flag} {t(language.labelKey)}
                                     </h4>
-                                    <p className="mt-2 text-[13px] leading-6 whitespace-pre-wrap text-foreground">
+                                    <p className="mt-2 max-h-[120px] overflow-y-auto text-[13px] leading-6 whitespace-pre-wrap text-foreground">
                                         {item[language.key]}
                                     </p>
                                 </article>
                             ))}
                         </section>
+                        {item.created_at || item.updated_at ? (
+                            <div className="flex flex-wrap gap-x-6 gap-y-2 pt-3 text-xs text-muted-foreground">
+                                {item.created_at ? (
+                                    <p>
+                                        <span className="font-medium text-foreground">{t('common.created_at')}: </span>
+                                        {formatDateTime(item.created_at, false, timezone)}
+                                    </p>
+                                ) : null}
+                                {item.updated_at ? (
+                                    <p>
+                                        <span className="font-medium text-foreground">{t('common.updated_at')}: </span>
+                                        {formatDateTime(item.updated_at, false, timezone)}
+                                    </p>
+                                ) : null}
+                            </div>
+                        ) : null}
                     </div>
                     <div className={formActionBarClass}>
-                        <Button type="button" className={formActionButtonClass} onClick={() => onOpenChange(false)}>
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="destructive"
+                            className={formActionCancelClass}
+                            onClick={() => onOpenChange(false)}
+                        >
+                            <CircleXIcon className="size-3.5" strokeWidth={1.9} />
                             {t('common.close')}
                         </Button>
                         {onEdit ? (
                             <Button type="button" className={formActionSubmitClass} onClick={() => onEdit(item)}>
+                                <SquarePenIcon className="size-3.5" strokeWidth={1.85} />
                                 {t('common.edit')}
                             </Button>
                         ) : null}

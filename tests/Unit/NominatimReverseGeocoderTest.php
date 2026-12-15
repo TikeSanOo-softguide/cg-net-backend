@@ -22,6 +22,19 @@ class NominatimReverseGeocoderTest extends TestCase
         $this->assertSame('12 Pyay Road, Kamayut, Yangon', $address);
     }
 
+    public function test_formats_a_small_lane(): void
+    {
+        $address = app(NominatimReverseGeocoder::class)->format([
+            'address' => [
+                'footway' => 'Lane 4',
+                'suburb' => 'Kamayut',
+                'city' => 'Yangon',
+            ],
+        ]);
+
+        $this->assertSame('Lane 4, Kamayut, Yangon', $address);
+    }
+
     public function test_falls_back_to_display_name(): void
     {
         $address = app(NominatimReverseGeocoder::class)->format([

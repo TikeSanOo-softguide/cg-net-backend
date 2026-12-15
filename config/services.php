@@ -78,4 +78,8 @@ return [
         'cache_ttl' => (int) env('NOMINATIM_CACHE_TTL', 2592000),
         'min_interval_ms' => (int) env('NOMINATIM_MIN_INTERVAL_MS', 1000),
     ],
+
+    'overpass' => [
+        'base_url' => env('OVERPASS_BASE_URL', 'https://overpass-api.de/api/interpreter'),
+    ],
 ];

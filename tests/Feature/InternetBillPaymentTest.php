@@ -820,6 +820,30 @@ class InternetBillPaymentTest extends TestCase
         $this->assertDatabaseCount('ledger_transactions', 0);
     }
 
+    public function test_linked_cg_router_service_type_pays_as_cg(): void
+    {
+        Http::fake();
+
+        [$user, $wallet] = $this->makePayer(balance: 1500);
+
+        $this->withToken($user->createToken('test')->plainTextToken, 'Bearer')
+            ->postJson('/api/internet-bills/pay', [
+                'broadband_account_number' => $user->broadband_account_number,
+                'service_type' => 'CG Router',
+                'idempotency_key' => 'cg-router-pay-success-1',
+                'password' => '123456',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.service_type', 'CG');
+
+        $this->assertEquals(500, $wallet->fresh()->balance);
+        $this->assertSame('CG', BillPayment::query()->value('service_type'));
+        $this->assertSame(
+            [['service_type' => 'CG', 'account' => $user->broadband_account_number]],
+            array_slice($this->accountLookups, 0, 1),
+        );
+    }
+
     public function test_user_can_pay_cg_bill_with_pbcg_transaction_id(): void
     {
         Http::fake();

@@ -127,6 +127,11 @@ class AccountInfoService
 
     public function providerServiceType(string $serviceType): string
     {
+        return self::toProviderServiceType($serviceType);
+    }
+
+    public static function toProviderServiceType(string $serviceType): string
+    {
         return $serviceType === 'CG Router' ? 'CG' : $serviceType;
     }
 }
