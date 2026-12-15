@@ -609,7 +609,8 @@
         "view": "查看",
         "view_all_transactions": "查看所有交易",
         "yes": "是",
-        "address": "地址"
+        "address": "地址",
+        "due_date": "到期日期"
     },
     "csv": {
         "import_errors": {
@@ -817,7 +818,7 @@
         "region": "区域",
         "request_levels": "服务工单",
         "request_levels_description": "按类型从高到低",
-        "request_levels_duration": "时长 · 近 30 天",
+        "request_levels_duration": "近30天",
         "revenue": "收入",
         "search_requests": "搜索服务请求...",
         "show_legend": "显示图例",
@@ -875,18 +876,18 @@
     },
     "failure_report": {
         "current_package": "当前套餐",
-        "equipment": "设备",
+        "equipment": "设备故障",
         "expiry_date": "到期日期",
         "failure_type": "故障类型",
         "month": "个月",
-        "no_internet": "无法上网",
+        "no_internet": "无网络",
         "no_note": "未提供备注",
         "note": "备注",
         "other": "其他",
-        "password": "密码",
+        "password": "密码问题",
         "request_info": "请求信息",
         "search_placeholder": "搜索记录...",
-        "slow": "网络速度慢",
+        "slow": "网速极慢",
         "unstable": "网络不稳定"
     },
     "language": {
@@ -1252,6 +1253,9 @@
                 "ftth_bill_payment_completed": "可用占位符：{amount}、{account_number}、{transaction_no}。",
                 "ftth_bill_payment_processing": "可用占位符：{amount}、{account_number}、{transaction_no}。",
                 "ftth_bill_payment_refunded": "可用占位符：{amount}、{account_number}、{transaction_no}、{refund_transaction_no}。",
+                "installation_application_approved": "可用占位符：{ticket_number}。",
+                "installation_application_cancelled": "可用占位符：{ticket_number}。",
+                "installation_application_under_review": "可用占位符：{ticket_number}。",
                 "package_order_completed": "可用占位符：{amount}、{order_no}、{product_name}、{transaction_no}。",
                 "package_order_processing": "可用占位符：{amount}、{order_no}、{product_name}、{transaction_no}。",
                 "package_order_refunded": "可用占位符：{amount}、{order_no}、{product_name}、{transaction_no}、{refund_transaction_no}。"
@@ -1261,6 +1265,9 @@
                 "ftth_bill_payment_completed": "账单支付成功时发送。",
                 "ftth_bill_payment_processing": "账单支付处理中发送。",
                 "ftth_bill_payment_refunded": "账单支付失败并退款时发送。",
+                "installation_application_approved": "宽带安装申请获得批准时发送。",
+                "installation_application_cancelled": "宽带安装申请被取消时发送。",
+                "installation_application_under_review": "宽带安装申请正在审核时发送。",
                 "package_order_completed": "套餐购买成功时发送。",
                 "package_order_processing": "套餐购买处理中发送。",
                 "package_order_refunded": "套餐购买失败并退款时发送。"
@@ -1273,6 +1280,9 @@
                 "ftth_bill_payment_completed": "(FTTH, CG) 账单支付成功",
                 "ftth_bill_payment_processing": "(FTTH, CG) 账单支付处理中",
                 "ftth_bill_payment_refunded": "(FTTH, CG) 账单支付已退款",
+                "installation_application_approved": "宽带安装申请已批准",
+                "installation_application_cancelled": "宽带安装申请已取消",
+                "installation_application_under_review": "宽带安装申请审核中",
                 "package_order_completed": "CG-NET 套餐购买成功",
                 "package_order_processing": "CG-NET 套餐购买处理中",
                 "package_order_refunded": "CG-NET 套餐购买已退款"
@@ -1650,6 +1660,7 @@
         "broadband_account": "宽带账户",
         "cancelled_requests": "已取消",
         "contact_information": "联系信息",
+        "copy_broadband_account": "复制宽带账户",
         "copy_address": "复制地址",
         "copy_phone": "复制电话号码",
         "copy_latitude": "复制纬度",

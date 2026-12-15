@@ -319,7 +319,7 @@ export function BroadbandApplicationDetailDialog({
                                 label: t('requests.broadband_account'),
                                 value: accountNumber,
                                 copy: accountNumber,
-                                copyLabel: t('requests.broadband_account'),
+                                copyLabel: t('requests.copy_broadband_account'),
                             },
                         ]}
                     />
