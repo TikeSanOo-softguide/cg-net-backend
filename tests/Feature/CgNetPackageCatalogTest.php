@@ -123,7 +123,9 @@ class CgNetPackageCatalogTest extends TestCase
         ]);
 
         $this->actingAs($admin, 'web')
-            ->get('/packages/cg-net-products?search=236&type=CG_NET&line=CG-NET')
+            ->get(
+                '/packages/cg-net-products?search=236&type=CG_NET&line=CG-NET&visibility=hidden&special=special',
+            )
             ->assertOk()
             ->assertInertia(
                 fn($page) => $page
@@ -132,7 +134,9 @@ class CgNetPackageCatalogTest extends TestCase
                     ->where('products.2.product_id', '236')
                     ->where('filters.search', '236')
                     ->where('filters.type', 'CG_NET')
-                    ->where('filters.line', 'CG-NET'),
+                    ->where('filters.line', 'CG-NET')
+                    ->where('filters.visibility', 'hidden')
+                    ->where('filters.special', 'special'),
             );
 
         $this->actingAs($admin, 'web')

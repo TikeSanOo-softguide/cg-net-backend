@@ -6,24 +6,29 @@ use App\Models\CustomerPackage;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
-/** @property CustomerPackage $resource */
+/**
+ * @property array{package: CustomerPackage, customizedNames: array<string, mixed>|null} $resource
+ */
 class CustomerPackageResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
-        $package = $this->package;
-        $snapshot = $this->packageOrder?->snapshot ?? [];
+        $customerPackage = $this->resource['package'];
+        $customizedNames = $this->resource['customizedNames'] ?? null;
+        $package = $customerPackage->package;
+        $snapshot = $customerPackage->packageOrder?->snapshot ?? [];
 
         return [
-            'id' => $this->id,
-            'package_id' => $this->package_id,
+            'id' => $customerPackage->id,
+            'package_id' => $customerPackage->package_id,
             'details' => [
                 'price' => $package?->price ?? $snapshot['product_price'] ?? null,
-                'network_name' => [
+                'network_name' => $customizedNames['network_name'] ?? [
                     'en' => $package?->network?->name_en ?? $snapshot['product_line'] ?? null,
                     'zh' => $package?->network?->name_zh,
                     'my' => $package?->network?->name_my,
                 ],
+                ...($customizedNames !== null ? ['package_name' => $customizedNames['package_name']] : []),
                 'speed' => [
                     'mbps' => $package?->speed?->mbps ?? $snapshot['product_speed'] ?? null,
                 ],
@@ -33,11 +38,11 @@ class CustomerPackageResource extends JsonResource
                     'cycle_unit' => $snapshot['term_cycle_unit'] ?? $snapshot['month_cycle_unit'] ?? '月',
                 ],
             ],
-            'starts_at' => $this->starts_at,
-            'expires_at' => $this->expires_at,
-            'status' => $this->status->value,
-            'created_at' => $this->created_at,
-            'updated_at' => $this->updated_at,
+            'starts_at' => $customerPackage->starts_at,
+            'expires_at' => $customerPackage->expires_at,
+            'status' => $customerPackage->status->value,
+            'created_at' => $customerPackage->created_at,
+            'updated_at' => $customerPackage->updated_at,
         ];
     }
 }

@@ -5,6 +5,7 @@ import { CalendarIcon, CheckCircle2Icon, EyeIcon, ReceiptIcon, RotateCcwIcon } f
 import { DataTable, type DataTableColumn } from '@/components/DataTable';
 import { BackButton } from '@/components/BackButton';
 import { FormDialog } from '@/components/FormDialog';
+import { SearchableSelect } from '@/components/SearchableSelect';
 import { SearchInput } from '@/components/SearchInput';
 import type { Paginated } from '@/components/Pagination';
 import { PageContent } from '@/components/PageContent';
@@ -56,15 +57,34 @@ type Filters = {
     search: string;
     status: string;
     service_type: string;
+    product_id: string;
     payment_id: number;
     from: string;
     to: string;
+};
+
+type ProductFilterOption = {
+    id: number;
+    type: string;
+    product_id: string;
+    sort_order: number;
+    product_name: string;
+    product_name_en: string | null;
+    product_name_my: string | null;
+    product_name_zh: string | null;
+};
+
+const productTypeOrder: Record<string, number> = {
+    FTTH: 0,
+    CG: 1,
+    'CG Router': 1,
 };
 
 type Props = {
     payments: Paginated<BillPaymentRow>;
     filters: Filters;
     statuses: string[];
+    products: ProductFilterOption[];
     return_to?: string | null;
 };
 
@@ -78,10 +98,33 @@ function transactionHref(transactionNo: string): string {
     return `/billing/transactions?${query.toString()}`;
 }
 
-export default function BillPaymentIndex({ payments, filters, statuses }: Props) {
-    const { t } = useTranslation();
+function localizedProductName(product: ProductFilterOption, locale: string): string {
+    const originalName = product.product_name.trim();
+    const localizedName =
+        locale === 'my' ? product.product_name_my : locale === 'zh' ? product.product_name_zh : product.product_name_en;
+    const trimmedLocalizedName = localizedName?.trim();
+
+    return trimmedLocalizedName && trimmedLocalizedName !== originalName
+        ? `${originalName} (${trimmedLocalizedName})`
+        : originalName || product.product_id;
+}
+
+export default function BillPaymentIndex({ payments, filters, statuses, products }: Props) {
+    const { t, locale } = useTranslation();
     const can = useCan();
     const returnTo = useReturnTo('');
+    const sortedProducts = [...products].sort((left, right) =>
+        (productTypeOrder[left.type] ?? 2) - (productTypeOrder[right.type] ?? 2) ||
+        left.sort_order - right.sort_order ||
+        left.id - right.id,
+    );
+    const productOptions = [
+        { value: 'all', label: t('common.all') },
+        ...sortedProducts.map((product) => ({
+            value: product.product_id,
+            label: localizedProductName(product, locale),
+        })),
+    ];
     const [search, setSearch] = useState(filters.search);
     const [selectedPayment, setSelectedPayment] = useState<BillPaymentRow | null>(null);
     const debounce = useRef<number>(0);
@@ -138,6 +181,7 @@ export default function BillPaymentIndex({ payments, filters, statuses }: Props)
                 search: (next.search ?? search) || undefined,
                 status: (next.status ?? filters.status) || undefined,
                 service_type: (next.service_type ?? filters.service_type) || undefined,
+                product_id: (next.product_id ?? filters.product_id) || undefined,
                 payment_id: next.payment_id || undefined,
                 from: (next.from ?? filters.from) || undefined,
                 to: (next.to ?? filters.to) || undefined,
@@ -287,6 +331,48 @@ export default function BillPaymentIndex({ payments, filters, statuses }: Props)
                                 />
                             </FormField>
                             <FormField
+                                label={t('bill_payments.service_type')}
+                                htmlFor="bill-payment-service-type"
+                                className="w-full shrink-0 sm:w-40 mr-3"
+                                labelClassName="text-[13px]"
+                            >
+                                <Select
+                                    value={filters.service_type || 'all'}
+                                    onValueChange={(value) =>
+                                        visit({
+                                            service_type: value === 'all' ? '' : value,
+                                            product_id: '',
+                                        })
+                                    }
+                                >
+                                    <SelectTrigger id="bill-payment-service-type">
+                                        <SelectValue placeholder={t('bill_payments.service_type')} />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">{t('common.all')}</SelectItem>
+                                        <SelectItem value="FTTH">FTTH</SelectItem>
+                                        <SelectItem value="CG">CG Router</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </FormField>
+                            <FormField
+                                label={t('customers.package')}
+                                htmlFor="bill-payment-package"
+                                className="w-full shrink-0 sm:w-64 mr-3"
+                                labelClassName="text-[13px]"
+                            >
+                                <SearchableSelect
+                                    id="bill-payment-package"
+                                    value={filters.product_id || 'all'}
+                                    onValueChange={(value) => visit({ product_id: value === 'all' ? '' : value })}
+                                    options={productOptions}
+                                    placeholder={t('customers.package')}
+                                    searchPlaceholder={t('common.search')}
+                                    noResultsMessage={t('common.no_results')}
+                                    triggerClassName="h-8 font-medium"
+                                />
+                            </FormField>
+                            <FormField
                                 label={t('common.status')}
                                 htmlFor="bill-payment-status"
                                 className="w-full shrink-0 sm:w-40 mr-3"
@@ -306,26 +392,6 @@ export default function BillPaymentIndex({ payments, filters, statuses }: Props)
                                                 {t(`status.${status}`)}
                                             </SelectItem>
                                         ))}
-                                    </SelectContent>
-                                </Select>
-                            </FormField>
-                            <FormField
-                                label={t('bill_payments.service_type')}
-                                htmlFor="bill-payment-service-type"
-                                className="w-full shrink-0 sm:w-40 mr-3"
-                                labelClassName="text-[13px]"
-                            >
-                                <Select
-                                    value={filters.service_type || 'all'}
-                                    onValueChange={(value) => visit({ service_type: value === 'all' ? '' : value })}
-                                >
-                                    <SelectTrigger id="bill-payment-service-type">
-                                        <SelectValue placeholder={t('bill_payments.service_type')} />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="all">{t('common.all')}</SelectItem>
-                                        <SelectItem value="FTTH">FTTH</SelectItem>
-                                        <SelectItem value="CG">CG Router</SelectItem>
                                     </SelectContent>
                                 </Select>
                             </FormField>

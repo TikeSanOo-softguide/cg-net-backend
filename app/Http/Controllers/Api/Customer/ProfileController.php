@@ -11,8 +11,10 @@ use App\Http\Requests\Api\Customer\UpdateLanguageRequest;
 use App\Http\Requests\Api\Customer\UpdateNotificationPreferencesRequest;
 use App\Http\Requests\Api\Customer\UpdateProfileRequest;
 use App\Http\Resources\Customer\ProfileResource;
+use App\Models\CgNetProduct;
 use App\Models\CustomerPackage;
 use App\Models\User;
+use App\Services\Package\CustomizedCgNetProductList;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,16 +23,19 @@ use App\Support\CustomerPassword;
 
 class ProfileController extends Controller
 {
+    public function __construct(private CustomizedCgNetProductList $customizedProducts) {}
+
     public function show(Request $request): JsonResponse
     {
         /** @var User $user */
         $user = $request->user()->loadMissing('wallet');
         $customerPackages = $this->activePackages($user);
+        $profilePackages = $this->profilePackagesWithCustomNames($customerPackages);
 
         return (new ProfileResource([
             'user' => $user,
             'wallet' => $user->wallet,
-            'packages' => $customerPackages,
+            'packages' => $profilePackages,
         ]))
             ->response()
             ->header('Cache-Control', 'private, no-store')
@@ -113,6 +118,70 @@ class ProfileController extends Controller
             ->get();
     }
 
+    /**
+     * @param  Collection<int, CustomerPackage>  $customerPackages
+     * @return list<array{package: CustomerPackage, customizedNames: array<string, mixed>|null}>
+     */
+    private function profilePackagesWithCustomNames(Collection $customerPackages): array
+    {
+        $productIds = [];
+        foreach ($customerPackages as $customerPackage) {
+            $productId = $this->profilePackageProductId($customerPackage);
+            if ($productId !== null) {
+                $productIds[] = $productId;
+            }
+        }
+
+        $customizations = CgNetProduct::query()
+            ->where('type', 'CG_NET')
+            ->whereIn('product_id', array_values(array_unique($productIds)))
+            ->get()
+            ->keyBy('product_id');
+
+        return array_map(function (CustomerPackage $customerPackage) use ($customizations): array {
+            $productId = $this->profilePackageProductId($customerPackage);
+            $customization = $productId === null ? null : $customizations->get($productId);
+            $snapshot = $customerPackage->packageOrder?->snapshot;
+            $snapshot = is_array($snapshot) ? $snapshot : [];
+            $package = $customerPackage->package;
+            $packageName = $snapshot['product_name'] ?? $customization?->product_name;
+            $networkNameEn = $customization?->product_line ?? $snapshot['product_line'] ?? $package?->network?->name_en;
+            $networkNameZh = $customization?->product_line ?? $snapshot['product_line'] ?? $package?->network?->name_zh;
+            $networkNameMy = $customization?->product_line ?? $snapshot['product_line'] ?? $package?->network?->name_my;
+
+            return [
+                'package' => $customerPackage,
+                'customizedNames' => $productId === null
+                    ? null
+                    : [
+                        'package_name' => [
+                            'en' => $customization?->product_name_en ?? $packageName,
+                            'zh' => $customization?->product_name_zh ?? $packageName,
+                            'my' => $customization?->product_name_my ?? $packageName,
+                        ],
+                        'network_name' => [
+                            'en' => $customization?->product_line_en ?? $networkNameEn,
+                            'zh' => $customization?->product_line_zh ?? $networkNameZh,
+                            'my' => $customization?->product_line_my ?? $networkNameMy,
+                        ],
+                    ],
+            ];
+        }, $customerPackages->all());
+    }
+
+    private function profilePackageProductId(CustomerPackage $customerPackage): ?string
+    {
+        $snapshot = $customerPackage->packageOrder?->snapshot;
+        $productId = is_array($snapshot) ? ($snapshot['product_id'] ?? null) : null;
+        $productId ??= $customerPackage->packageOrder?->product_id;
+
+        if (is_int($productId)) {
+            $productId = (string) $productId;
+        }
+
+        return is_string($productId) && trim($productId) !== '' ? $productId : null;
+    }
+
     public function packageIds(Request $request): JsonResponse
     {
         /** @var User $user */
@@ -137,6 +206,23 @@ class ProfileController extends Controller
         $package = $customerPackage->package;
         $monthCycle = $snapshot['term_cycle'] ?? $snapshot['term_months'] ?? $package?->term?->months;
         $monthCycleUnit = $snapshot['term_cycle_unit'] ?? $snapshot['month_cycle_unit'] ?? '月';
+        $packageDetails = [
+            'product_id' => $snapshot['product_id'] ?? $customerPackage->packageOrder?->product_id,
+            'product_name' => $snapshot['product_name'] ?? null,
+            'product_price' => $snapshot['product_price'] ?? $customerPackage->packageOrder?->product_price ?? $package?->price,
+            'product_line' => $snapshot['product_line'] ?? $package?->network?->name_en,
+            'product_speed' => $snapshot['product_speed'] ?? ($package?->speed?->mbps !== null ? (string) $package->speed->mbps : null),
+            'month_cycle' => is_numeric($monthCycle) ? (int) $monthCycle : $monthCycle,
+            'month_cycle_unit' => $monthCycleUnit,
+            'total_data' => $snapshot['total_data'] ?? null,
+        ];
+        $customizedPackage = $this->customizedProducts->format(
+            [$packageDetails],
+            'CG_NET',
+            hideInactive: false,
+            camelCase: false,
+            includeDisplayMetadata: false,
+        )[0];
 
         return response()
             ->json([
@@ -144,15 +230,7 @@ class ProfileController extends Controller
                     'customer_package_id' => $customerPackage->id,
                     'starts_at' => $customerPackage->starts_at?->toISOString(),
                     'expires_at' => $customerPackage->expires_at?->toISOString(),
-                    'package' => [
-                        'product_id' => $snapshot['product_id'] ?? $customerPackage->packageOrder?->product_id,
-                        'product_name' => $snapshot['product_name'] ?? null,
-                        'product_price' => $snapshot['product_price'] ?? $customerPackage->packageOrder?->product_price ?? $package?->price,
-                        'product_line' => $snapshot['product_line'] ?? $package?->network?->name_en,
-                        'product_speed' => $snapshot['product_speed'] ?? ($package?->speed?->mbps !== null ? (string) $package->speed->mbps : null),
-                        'month_cycle' => is_numeric($monthCycle) ? (int) $monthCycle : $monthCycle,
-                        'month_cycle_unit' => $monthCycleUnit,
-                    ],
+                    'package' => $customizedPackage,
                     'credentials' => [
                         'account' => $customerPackage->username,
                         'password' => $customerPackage->password,

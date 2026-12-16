@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\CgNetProduct;
 use App\Models\User;
 use App\Services\BroarbandAccount\AccountInfoService;
 use App\Services\BroarbandAccount\BroadbandApiException;
@@ -14,6 +15,26 @@ class InternetBillCheckTest extends TestCase
 
     public function test_check_returns_account_product_and_outstanding_bill(): void
     {
+        CgNetProduct::query()->create([
+            'type' => 'FTTH',
+            'product_id' => '218',
+            'product_name' => '10M_1个月',
+            'product_name_en' => 'Customized 10M',
+            'product_name_my' => 'စိတ်ကြိုက် 10M',
+            'product_name_zh' => '自定义 10M',
+            'product_price' => 128,
+            'month_cycle' => 1,
+            'month_cycle_unit' => '月',
+            'product_line' => 'FTTH Home',
+            'product_line_en' => 'Customized FTTH',
+            'product_line_my' => 'စိတ်ကြိုက် FTTH',
+            'product_line_zh' => '自定义 FTTH',
+            'product_speed' => '10M',
+            'display_color' => '#123456',
+            'is_active' => false,
+            'is_available' => true,
+        ]);
+
         $this->mock(AccountInfoService::class)
             ->shouldReceive('find')
             ->once()
@@ -45,6 +66,16 @@ class InternetBillCheckTest extends TestCase
             ->assertJsonPath('data.product_id', '218')
             ->assertJsonPath('data.product_line', 'FTTH Home')
             ->assertJsonPath('data.product_speed', '10M')
+            ->assertJsonPath('data.product_name_en', 'Customized 10M')
+            ->assertJsonPath('data.product_name_my', 'စိတ်ကြိုက် 10M')
+            ->assertJsonPath('data.product_name_zh', '自定义 10M')
+            ->assertJsonPath('data.product_line_en', 'Customized FTTH')
+            ->assertJsonPath('data.product_line_my', 'စိတ်ကြိုက် FTTH')
+            ->assertJsonPath('data.product_line_zh', '自定义 FTTH')
+            ->assertJsonMissingPath('data.display_color')
+            ->assertJsonMissingPath('data.is_special')
+            ->assertJsonMissingPath('data.sort_order')
+            ->assertJsonMissingPath('data.productNameEn')
             ->assertJsonPath('data.duration', '1个月')
             ->assertJsonPath('data.end_time', '2026-12-31 23:59:59')
             ->assertJsonPath('data.product_price', 128)

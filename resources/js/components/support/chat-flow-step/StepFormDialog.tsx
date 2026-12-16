@@ -211,7 +211,7 @@ function StepFormDialogBody({
             </div>
             <FormActionBar
                 onCancel={onClose}
-                submitLabel={isEdit ? t('support.chatbot_flows.edit_step') : t('support.chatbot_flows.create_step')}
+                submitLabel={isEdit ? t('support.chatbot_flows.update_step') : t('support.chatbot_flows.create_step')}
                 mode={isEdit ? 'edit' : 'create'}
             />
         </form>

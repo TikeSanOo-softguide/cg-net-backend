@@ -5,6 +5,7 @@ namespace App\Http\Resources;
 use App\Enums\LedgerTransactionType;
 use App\Models\BillPayment;
 use App\Models\PackageOrder;
+use App\Services\Package\CustomizedCgNetProductList;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -66,7 +67,7 @@ class TransactionHistoryDetailResource extends JsonResource
 
         $snapshot ??= [];
 
-        return [
+        $package = [
             'product_id' => $bill?->product_id ?? $order?->product_id ?? ($snapshot['product_id'] ?? null),
             'product_name' => $snapshot['product_name'] ?? null,
             'product_price' => $bill?->product_price ?? $order?->product_price ?? ($snapshot['product_price'] ?? null),
@@ -76,6 +77,14 @@ class TransactionHistoryDetailResource extends JsonResource
             'month_cycle_unit' => $snapshot['month_cycle_unit'] ?? ($snapshot['term_cycle_unit'] ?? null),
             'total_data' => $snapshot['total_data'] ?? null,
         ];
+
+        return app(CustomizedCgNetProductList::class)->format(
+            [$package],
+            $bill?->service_type ?? 'CG_NET',
+            hideInactive: false,
+            camelCase: false,
+            includeDisplayMetadata: false,
+        )[0];
     }
 
     private function billAccountName(?BillPayment $bill): ?string

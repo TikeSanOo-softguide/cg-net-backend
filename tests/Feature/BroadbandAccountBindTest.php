@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\CgNetProduct;
 use App\Models\User;
 use App\Services\BroarbandAccount\AccountInfoService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -18,7 +19,38 @@ class BroadbandAccountBindTest extends TestCase
             'service_type' => null,
             'broadband_account_number' => null,
         ]);
-        $account = ['account' => '12345678', 'status' => 'active', 'customer_name' => 'Test Customer'];
+        $account = [
+            'account' => '12345678',
+            'status' => 'active',
+            'customer_name' => 'Test Customer',
+            'productID' => 'cg-product-1',
+            'productName' => 'Provider package',
+            'productLine' => 'CG',
+            'productPrice' => 1000,
+            'productSpeed' => '20Mbps',
+            'monthCycle' => 1,
+        ];
+        CgNetProduct::query()->create([
+            'type' => 'CG',
+            'product_id' => 'cg-product-1',
+            'product_name' => 'Provider package',
+            'product_name_en' => 'Customized package',
+            'product_name_my' => 'Customized package MY',
+            'product_name_zh' => '自定义套餐',
+            'product_price' => 1000,
+            'month_cycle' => 1,
+            'month_cycle_unit' => 'month',
+            'product_line' => 'CG',
+            'product_line_en' => 'Customized line',
+            'product_line_my' => 'Customized line MY',
+            'product_line_zh' => '自定义线路',
+            'product_speed' => '20Mbps',
+            'display_color' => '#123456',
+            'is_special' => true,
+            'sort_order' => 1,
+            'is_active' => false,
+            'is_available' => true,
+        ]);
 
         $accountInfoService = $this->mock(AccountInfoService::class);
         $accountInfoService
@@ -39,7 +71,14 @@ class BroadbandAccountBindTest extends TestCase
             ])
             ->assertOk()
             ->assertJsonPath('success', true)
-            ->assertJsonPath('data', $account);
+            ->assertJsonPath('data.account', $account['account'])
+            ->assertJsonPath('data.productName', $account['productName'])
+            ->assertJsonPath('data.productNameEn', 'Customized package')
+            ->assertJsonPath('data.productLineEn', 'Customized line')
+            ->assertJsonMissingPath('data.product_name_en')
+            ->assertJsonMissingPath('data.displayColor')
+            ->assertJsonMissingPath('data.isSpecial')
+            ->assertJsonMissingPath('data.sortOrder');
     }
 
     public function test_check_account_rejects_an_account_not_found_by_the_provider(): void

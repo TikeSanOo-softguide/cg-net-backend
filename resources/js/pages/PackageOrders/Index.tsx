@@ -16,6 +16,7 @@ import { BackButton } from '@/components/BackButton';
 import { CopyValueButton } from '@/components/CopyValueButton';
 import { DataTable, type DataTableColumn } from '@/components/DataTable';
 import { FormDialog } from '@/components/FormDialog';
+import { SearchableSelect } from '@/components/SearchableSelect';
 import type { Paginated } from '@/components/Pagination';
 import { PageContent } from '@/components/PageContent';
 import { PageHeader } from '@/components/PageHeader';
@@ -60,16 +61,38 @@ type PackageOrder = {
     customer_package: { status: string; starts_at: string | null; expires_at: string | null } | null;
 };
 
+type PackageFilterOption = {
+    id: number;
+    type: string;
+    product_id: string;
+    sort_order: number;
+    product_name: string;
+    product_name_en: string | null;
+    product_name_my: string | null;
+    product_name_zh: string | null;
+};
+
 type Props = {
     orders: Paginated<PackageOrder>;
     search: string;
-    filters: { package_id: number | null; status: string; from: string; to: string };
+    filters: { product_id: string; status: string; from: string; to: string };
     filter_options: {
-        packages: { id: number; label: string }[];
+        packages: PackageFilterOption[];
         statuses: string[];
     };
     open_order_id: number | null;
 };
+
+function localizedProductName(product: PackageFilterOption, locale: string): string {
+    const originalName = product.product_name.trim();
+    const localizedName =
+        locale === 'my' ? product.product_name_my : locale === 'zh' ? product.product_name_zh : product.product_name_en;
+    const trimmedLocalizedName = localizedName?.trim();
+
+    return trimmedLocalizedName && trimmedLocalizedName !== originalName
+        ? `${originalName} (${trimmedLocalizedName})`
+        : originalName || product.product_id;
+}
 
 function JsonDetails({ title, value }: { title: string; value: Record<string, unknown> | null }) {
     return (
@@ -93,12 +116,22 @@ export default function PackageOrdersIndex({
     filter_options,
     open_order_id,
 }: Props) {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const can = useCan();
     const canResolveReview = can('billing.update');
     const returnTo = useReturnTo('');
+    const sortedPackages = [...filter_options.packages].sort(
+        (left, right) => left.sort_order - right.sort_order || left.id - right.id,
+    );
+    const packageOptions = [
+        { value: 'all', label: t('common.all') },
+        ...sortedPackages.map((product) => ({
+            value: product.product_id,
+            label: localizedProductName(product, locale),
+        })),
+    ];
     const [search, setSearch] = useState(initialSearch);
-    const [packageId, setPackageId] = useState(filters.package_id ? String(filters.package_id) : '');
+    const [productId, setProductId] = useState(filters.product_id);
     const [status, setStatus] = useState(filters.status);
     const [selected, setSelected] = useState<PackageOrder | null>(null);
     const [showActivationPassword, setShowActivationPassword] = useState(false);
@@ -107,7 +140,7 @@ export default function PackageOrdersIndex({
     const markingReadOrderIds = useRef(new Set<number>());
 
     useEffect(() => setSearch(initialSearch), [initialSearch]);
-    useEffect(() => setPackageId(filters.package_id ? String(filters.package_id) : ''), [filters.package_id]);
+    useEffect(() => setProductId(filters.product_id), [filters.product_id]);
     useEffect(() => setStatus(filters.status), [filters.status]);
     useEffect(() => setShowActivationPassword(false), [selected?.id]);
     useEffect(() => {
@@ -136,7 +169,7 @@ export default function PackageOrdersIndex({
 
     const visitOrders = (
         nextSearch: string,
-        nextPackageId: string,
+        nextProductId: string,
         nextStatus: string,
         nextFrom = filters.from,
         nextTo = filters.to,
@@ -145,7 +178,7 @@ export default function PackageOrdersIndex({
             '/billing/package-orders',
             {
                 search: nextSearch || undefined,
-                package_id: nextPackageId || undefined,
+                product_id: nextProductId || undefined,
                 status: nextStatus || undefined,
                 from: nextFrom || undefined,
                 to: nextTo || undefined,
@@ -171,20 +204,20 @@ export default function PackageOrdersIndex({
         });
     };
 
-    const updateFilter = (field: 'package_id' | 'status', value: string) => {
-        const nextPackageId = field === 'package_id' ? (value === 'all' ? '' : value) : packageId;
+    const updateFilter = (field: 'product_id' | 'status', value: string) => {
+        const nextProductId = field === 'product_id' ? (value === 'all' ? '' : value) : productId;
         const nextStatus = field === 'status' ? (value === 'all' ? '' : value) : status;
 
-        field === 'package_id' ? setPackageId(nextPackageId) : setStatus(nextStatus);
+        field === 'product_id' ? setProductId(nextProductId) : setStatus(nextStatus);
         window.clearTimeout(debounce.current);
-        visitOrders(search, nextPackageId, nextStatus);
+        visitOrders(search, nextProductId, nextStatus);
     };
 
     const updateSearch = (value: string) => {
         setSearch(value);
         window.clearTimeout(debounce.current);
         debounce.current = window.setTimeout(() => {
-            visitOrders(value, packageId, status);
+            visitOrders(value, productId, status);
         }, 300);
     };
 
@@ -192,7 +225,7 @@ export default function PackageOrdersIndex({
         const query = new URLSearchParams();
         const exportFilters = {
             search,
-            package_id: packageId,
+            product_id: productId,
             status,
             from: filters.from,
             to: filters.to,
@@ -350,31 +383,23 @@ export default function PackageOrdersIndex({
                                     className={toolbarInputClass}
                                 />
                             </FormField>
-                            {/*
                             <FormField
                                 label={t('menu.packages')}
                                 htmlFor="package-order-package"
-                                className="w-full shrink-0 sm:mr-3 sm:w-48"
+                                className="w-full shrink-0 sm:w-64 mr-3"
                                 labelClassName="text-[13px]"
                             >
-                                <Select
-                                    value={packageId || 'all'}
-                                    onValueChange={(value) => updateFilter('package_id', value)}
-                                >
-                                    <SelectTrigger id="package-order-package">
-                                        <SelectValue placeholder={t('menu.packages')} />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="all">{t('common.all')}</SelectItem>
-                                        {filter_options.packages.map((option) => (
-                                            <SelectItem key={option.id} value={String(option.id)}>
-                                                {option.label}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                                <SearchableSelect
+                                    id="package-order-package"
+                                    value={productId || 'all'}
+                                    onValueChange={(value) => updateFilter('product_id', value)}
+                                    options={packageOptions}
+                                    placeholder={t('menu.packages')}
+                                    searchPlaceholder={t('common.search')}
+                                    noResultsMessage={t('common.no_results')}
+                                    triggerClassName="h-8 font-medium"
+                                />
                             </FormField>
-                            */}
                             <FormField
                                 label={t('common.status')}
                                 htmlFor="package-order-status"
@@ -409,7 +434,7 @@ export default function PackageOrdersIndex({
                                     id="package-order-from"
                                     value={filters.from}
                                     max={filters.to || undefined}
-                                    onChange={(value) => visitOrders(search, packageId, status, value, filters.to)}
+                                    onChange={(value) => visitOrders(search, productId, status, value, filters.to)}
                                 />
                             </FormField>
                             <FormField
@@ -423,7 +448,7 @@ export default function PackageOrdersIndex({
                                     id="package-order-to"
                                     value={filters.to}
                                     min={filters.from || undefined}
-                                    onChange={(value) => visitOrders(search, packageId, status, filters.from, value)}
+                                    onChange={(value) => visitOrders(search, productId, status, filters.from, value)}
                                 />
                             </FormField>
                         </div>

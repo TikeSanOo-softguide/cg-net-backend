@@ -919,7 +919,7 @@ class InternetBillPaymentService
             'sent_at' => now(),
         ]);
 
-        $this->adminNotificationDelivery->deliver($notification, 'reports.view');
+        $this->adminNotificationDelivery->deliver($notification, 'billing.view');
     }
 
     /**
@@ -1263,10 +1263,8 @@ class InternetBillPaymentService
      * After a confirmed recharge, re-read AccountInfo for the new due date.
      * Payment success is never rolled back if this lookup fails.
      */
-    protected function refreshCompletedAccountSnapshot(
-        LedgerTransaction $transaction,
-        string $accountNumber,
-    ): void {
+    protected function refreshCompletedAccountSnapshot(LedgerTransaction $transaction, string $accountNumber): void
+    {
         $payment = $transaction->billPayment ?? $transaction->billPayment()->first();
         $serviceType = is_string($payment?->service_type) ? $payment->service_type : '';
 

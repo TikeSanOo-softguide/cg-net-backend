@@ -4,8 +4,8 @@ namespace App\Http\Controllers\Api\Package;
 
 use App\Enums\MessageCode;
 use App\Http\Controllers\Controller;
-use App\Models\CgNetProduct;
 use App\Services\Package\CgNetProductCatalog;
+use App\Services\Package\CustomizedCgNetProductList;
 use App\Support\ApiMessage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Log;
@@ -13,7 +13,10 @@ use RuntimeException;
 
 class CgNetProductController extends Controller
 {
-    public function __construct(private CgNetProductCatalog $catalog) {}
+    public function __construct(
+        private CgNetProductCatalog $catalog,
+        private CustomizedCgNetProductList $customizedProducts,
+    ) {}
 
     /**
      * GET /web-app/cg-net-products
@@ -31,6 +34,8 @@ class CgNetProductController extends Controller
 
             return response()->json(ApiMessage::attach(MessageCode::PkgCatalogUnavailable), 503);
         }
+
+        $products = $this->customizedProducts->format($products, 'CG_NET');
 
         return response()->json([
             'ErrCode' => 0,
@@ -67,44 +72,7 @@ class CgNetProductController extends Controller
             return response()->json(ApiMessage::attach(MessageCode::PkgCatalogUnavailable), 503);
         }
 
-        $customizationTypes = $type === 'CG' ? ['CG', 'CG Router'] : [$type];
-        $customizations = CgNetProduct::query()
-            ->whereIn('type', $customizationTypes)
-            ->whereIn('product_id', array_column($products, 'productID'))
-            ->get()
-            ->keyBy('product_id');
-
-        $products = collect($products)
-            ->values()
-            ->map(function (array $product, int $index) use ($customizations): ?array {
-                $customization = $customizations->get($product['productID']);
-
-                if ($customization !== null && !$customization->is_active) {
-                    return null;
-                }
-
-                return [
-                    ...$product,
-                    'productNameEn' => $customization?->product_name_en ?? $product['productName'],
-                    'productNameMy' => $customization?->product_name_my ?? $product['productName'],
-                    'productNameZh' => $customization?->product_name_zh ?? $product['productName'],
-                    'productLineEn' => $customization?->product_line_en ?? $product['productLine'],
-                    'productLineMy' => $customization?->product_line_my ?? $product['productLine'],
-                    'productLineZh' => $customization?->product_line_zh ?? $product['productLine'],
-                    'displayColor' => $customization?->display_color,
-                    'isSpecial' => $customization?->is_special ?? false,
-                    'sortOrder' => $customization?->sort_order ?? $index,
-                ];
-            })
-            ->filter()
-            ->sort(function (array $left, array $right): int {
-                return $left['sortOrder'] <=> $right['sortOrder'] ?:
-                    (int) $right['isSpecial'] <=> (int) $left['isSpecial'] ?:
-                    strcasecmp($left['productName'], $right['productName']) ?:
-                    strcmp($left['productID'], $right['productID']);
-            })
-            ->values()
-            ->all();
+        $products = $this->customizedProducts->format($products, $type);
 
         return response()->json([
             'ErrCode' => 0,

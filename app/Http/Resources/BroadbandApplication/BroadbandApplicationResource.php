@@ -18,7 +18,7 @@ class BroadbandApplicationResource extends JsonResource
             'contact_name' => $this->contact_name,
             'service_type' => $this->service_type,
             'ticket_number' => $this->ticket_number,
-            'package_detail' => $this->package_detail,
+            'package_detail' => $this->resource->getAttribute('response_package_detail') ?? $this->package_detail,
             'quantity' => $this->quantity,
             'longitude' => $this->longitude,
             'latitude' => $this->latitude,

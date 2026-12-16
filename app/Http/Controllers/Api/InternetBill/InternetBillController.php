@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\BroarbandAccount\AccountInfoService;
 use App\Services\BroarbandAccount\BroadbandApiException;
 use App\Services\InternetBill\InternetBillPaymentService;
+use App\Services\Package\CustomizedCgNetProductList;
 use App\Support\ApiMessage;
 use App\Support\CustomerPassword;
 use Illuminate\Database\Eloquent\Builder;
@@ -26,6 +27,7 @@ class InternetBillController extends Controller
     public function __construct(
         protected InternetBillPaymentService $payments,
         protected AccountInfoService $accountInfo,
+        protected CustomizedCgNetProductList $customizedProducts,
     ) {}
 
     public function check(Request $request): JsonResponse
@@ -91,20 +93,31 @@ class InternetBillController extends Controller
         $monthCycle = $this->accountMonthCycle($account);
         $monthCycleUnit = $this->accountText($account, ['monthCycleUnit'])
             ?? $this->durationUnit($this->accountDuration($account));
+        $packageDetails = [
+            'product_id' => $currentId,
+            'product_name' => $this->accountText($account, ['productName']),
+            'product_line' => $this->accountText($account, ['productLine', 'product_line']),
+            'product_price' => $price,
+            'product_speed' => $this->accountText($account, ['productSpeed']),
+            'month_cycle' => $monthCycle,
+            'month_cycle_unit' => $monthCycleUnit,
+            'total_data' => $this->accountText($account, ['totalData', 'total_data']),
+        ];
+        $customizedPackage = $this->customizedProducts->format(
+            [$packageDetails],
+            $serviceType,
+            hideInactive: false,
+            camelCase: false,
+            includeDisplayMetadata: false,
+        )[0];
 
         return response()->json(ApiMessage::attach(MessageCode::FtthAccountChecked, [
             'success' => true,
             'data' => [
                 'account' => $accountNumber,
                 'service_type' => $serviceType,
-                'product_id' => $currentId,
-                'product_name' => $this->accountText($account, ['productName']),
-                'product_line' => $this->accountText($account, ['productLine', 'product_line']),
-                'product_price' => $price,
-                'product_speed' => $this->accountText($account, ['productSpeed']),
+                ...$customizedPackage,
                 'duration' => $this->accountDuration($account),
-                'month_cycle' => $monthCycle,
-                'month_cycle_unit' => $monthCycleUnit,
                 'end_time' => $this->accountText($account, ['endtime', 'endTime', 'end_time']),
                 'customer_name' => $this->accountText($account, ['name']),
                 'phone' => $this->accountText($account, ['mobile', 'phone']),
@@ -132,6 +145,20 @@ class InternetBillController extends Controller
             userAgent: $request->userAgent(),
             productId: isset($validated['product_id']) ? (string) $validated['product_id'] : null,
         );
+
+        $data = $result['body']['data'] ?? null;
+        if (is_array($data) && is_array($data['package'] ?? null)) {
+            $customizedPackage = $this->customizedProducts->format(
+                [$data['package']],
+                is_string($data['service_type'] ?? null)
+                    ? $data['service_type']
+                    : (string) $validated['service_type'],
+                hideInactive: false,
+                camelCase: false,
+                includeDisplayMetadata: false,
+            )[0];
+            $result['body']['data']['package'] = $customizedPackage;
+        }
 
         return response()->json($result['body'], $result['http_status']);
     }

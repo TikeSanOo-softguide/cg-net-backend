@@ -3,18 +3,18 @@ import { useState } from 'react';
 import {
     BotIcon,
     ChevronRightIcon,
+    CircleXIcon,
     ExternalLinkIcon,
     EyeIcon,
     PlusIcon,
     SearchIcon,
     SquarePenIcon,
     Trash2Icon,
-    XIcon,
 } from 'lucide-react';
 
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { FormDialog } from '@/components/FormDialog';
-import { formActionBarClass, formActionButtonClass, formActionSubmitClass } from '@/components/FormActionBar';
+import { formActionBarClass, formActionCancelClass, formActionSubmitClass } from '@/components/FormActionBar';
 import { PageContent } from '@/components/PageContent';
 import { PageHeader } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -72,7 +72,7 @@ export default function ChatFlowsIndex() {
     return (
         <>
             <Head title={t('menu.chatbot_flows')} />
-            <PageContent className="min-h-0 flex-1 overflow-hidden">
+            <PageContent className="min-h-0 flex-1">
                 <PageHeader
                     title={t('menu.chatbot_flows')}
                     description={t('menu.chatbot_flows_description')}
@@ -112,9 +112,9 @@ export default function ChatFlowsIndex() {
                         </CardContent>
                     </Card>
                 ) : (
-                    <div className="grid h-[calc(100vh-14rem)] min-h-0 gap-4 lg:grid-cols-[225px_minmax(0,1fr)]">
+                    <div className="grid min-h-0 gap-4 lg:h-[calc(100vh-14rem)] lg:grid-cols-[225px_minmax(0,1fr)]">
                         {/* Step list */}
-                        <Card className="flex h-full min-h-0 flex-col gap-3 overflow-hidden">
+                        <Card className="flex h-[420px] min-h-0 flex-col gap-3 lg:h-full">
                             <CardHeader className="border-b border-border/70 pb-3">
                                 <CardTitle>{t('support.chatbot_flows.step_list')}</CardTitle>
 
@@ -151,17 +151,17 @@ export default function ChatFlowsIndex() {
                                                 </span>
 
                                                 <span className="min-w-0 flex-1">
-                                                    <span className="flex items-center gap-1 text-xs font-semibold">
+                                                    <span className="flex items-center gap-1 text-xs leading-[1.75] font-semibold">
                                                         <span className="truncate">{step.name}</span>
 
                                                         {step.is_start ? (
-                                                            <span className="rounded bg-emerald-100 px-1 py-0.5 text-[8px] font-bold text-emerald-700">
+                                                            <span className="rounded bg-emerald-100 px-1 py-0.5 text-[8px] leading-[1.75] font-bold text-emerald-700">
                                                                 {t('support.chatbot_flows.start')}
                                                             </span>
                                                         ) : null}
                                                     </span>
 
-                                                    <span className="mt-1 block text-[10px] text-muted-foreground">
+                                                    <span className="mt-1 block text-[10px] leading-[1.75] text-muted-foreground">
                                                         {step.options.length}{' '}
                                                         {step.options.length <= 1 ? 'option' : 'options'}
                                                     </span>
@@ -180,7 +180,7 @@ export default function ChatFlowsIndex() {
                         </Card>
 
                         {selectedStep ? (
-                            <Card className="flex h-full min-h-0 flex-col gap-4 overflow-hidden">
+                            <Card className="flex h-[620px] min-h-0 flex-col gap-4 lg:h-full">
                                 <CardHeader className="flex flex-row items-center justify-between border-b border-border/70 pb-3">
                                     <div>
                                         <CardTitle>{t('support.chatbot_flows.step_overview')}</CardTitle>
@@ -585,11 +585,11 @@ function OptionDetailDialog({
                 <Button
                     type="button"
                     size="sm"
-                    variant="ghost"
-                    className={formActionButtonClass}
+                    variant="destructive"
+                    className={formActionCancelClass}
                     onClick={() => onOpenChange(false)}
                 >
-                    <XIcon className="size-3.5" strokeWidth={1.85} />
+                    <CircleXIcon className="size-3.5" strokeWidth={1.9} />
                     {t('common.close')}
                 </Button>
                 {can('support.update') && onEdit ? (
