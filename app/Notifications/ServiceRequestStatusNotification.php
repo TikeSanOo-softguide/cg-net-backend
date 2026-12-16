@@ -145,17 +145,17 @@ class ServiceRequestStatusNotification extends Notification implements ShouldQue
                 $approved => match ($lang) {
                     'my' => 'ပက်ကေ့ချ်ပြောင်းရန် အတည်ပြုပြီး',
                     'zh' => '套餐变更已批准',
-                    default => 'Package change approved',
+                    default => 'Change package request approved',
                 },
                 $cancelled => match ($lang) {
                     'my' => 'ပက်ကေ့ချ်ပြောင်းရန် ပယ်ဖျက်ပြီး',
                     'zh' => '套餐变更已取消',
-                    default => 'Package change cancelled',
+                    default => 'Change package request cancelled',
                 },
                 default => match ($lang) {
                     'my' => 'ပက်ကေ့ချ်ပြောင်းရန် စိစစ်နေသည်',
                     'zh' => '套餐变更审核中',
-                    default => 'Package change under review',
+                    default => 'Change package request under review',
                 },
             },
             default => match (true) {

@@ -116,10 +116,10 @@ class NotificationTemplateSeeder extends Seeder
                 ],
                 [
                     'type' => NotificationTemplateType::ChangePasswordApproved,
-                    'title_en' => 'WiFi password change request approved',
+                    'title_en' => 'Change WiFi password request approved',
                     'title_my' => 'ဝိုင်ဖိုင်လျှို့ဝှက်နံပါတ် ပြောင်းရန် အတည်ပြုပြီး',
                     'title_zh' => 'WiFi 密码申请已批准',
-                    'description_en' => 'WiFi password change request {ticket_number} has been approved.',
+                    'description_en' => 'Change WiFi password request {ticket_number} has been approved.',
                     'description_my' =>
                         'ဝိုင်ဖိုင်လျှို့ဝှက်နံပါတ် ပြောင်းရန် တောင်းဆိုမှု {ticket_number} ကို အတည်ပြုပြီးပါပြီ။',
                     'description_zh' => 'WiFi 密码申请 {ticket_number} 已获批准。',
@@ -129,7 +129,7 @@ class NotificationTemplateSeeder extends Seeder
                     'title_en' => 'Package change request approved',
                     'title_my' => 'ပက်ကေ့ချ်ပြောင်းရန် အတည်ပြုပြီး',
                     'title_zh' => '套餐变更已批准',
-                    'description_en' => 'Package change request {ticket_number} has been approved.',
+                    'description_en' => 'Change package request {ticket_number} has been approved.',
                     'description_my' => 'ပက်ကေ့ချ်ပြောင်းရန် တောင်းဆိုမှု {ticket_number} ကို အတည်ပြုပြီးပါပြီ။',
                     'description_zh' => '套餐变更申请 {ticket_number} 已获批准。',
                 ],
