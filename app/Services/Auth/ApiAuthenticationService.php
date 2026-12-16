@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Models\UserLog;
 use App\Models\Wallet;
 use App\Services\Ledger\LedgerPoster;
+use App\Support\PhoneNumber;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -44,6 +45,30 @@ final class ApiAuthenticationService
     public function requestOtp(string $phone, string $ip): array
     {
         return $this->otp->request($phone, $ip);
+    }
+
+    public function isReviewerPhone(string $phone): bool
+    {
+        $reviewerPhone = (string) config('auth_api.reviewer_login.phone', '');
+
+        return config('auth_api.reviewer_login.enabled', false) &&
+            $reviewerPhone !== '' &&
+            PhoneNumber::isSupported($reviewerPhone) &&
+            hash_equals($reviewerPhone, $phone);
+    }
+
+    public function requestReviewerVerificationToken(string $phone): ?string
+    {
+        if (!$this->isReviewerPhone($phone)) {
+            return null;
+        }
+
+        $user = $this->findUserByPhone($phone);
+        if ($user === null || $user->status !== UserStatus::Active) {
+            throw new ApiMessageException(MessageCode::AuthVerificationTokenInvalid);
+        }
+
+        return $this->otp->issueTrustedPhoneVerificationToken($phone);
     }
 
     /**
@@ -146,17 +171,24 @@ final class ApiAuthenticationService
         $ipMaxAttempts = (int) config('otp.rate_limits.login_ip.max_attempts', $accountMaxAttempts);
         $decaySeconds = (int) config('otp.rate_limits.login.decay_seconds');
         $ipDecaySeconds = (int) config('otp.rate_limits.login_ip.decay_seconds', $decaySeconds);
+        $isReviewer = $this->isReviewerPhone($phone);
 
         if (
-            RateLimiter::tooManyAttempts($accountKey, $accountMaxAttempts) ||
+            (!$isReviewer && RateLimiter::tooManyAttempts($accountKey, $accountMaxAttempts)) ||
             RateLimiter::tooManyAttempts($ipKey, $ipMaxAttempts)
         ) {
             throw new ApiMessageException(MessageCode::AuthLoginTooManyAttempts, 429, [
-                'retry_after' => max(1, RateLimiter::availableIn($accountKey), RateLimiter::availableIn($ipKey)),
+                'retry_after' => max(
+                    1,
+                    $isReviewer ? 0 : RateLimiter::availableIn($accountKey),
+                    RateLimiter::availableIn($ipKey),
+                ),
             ]);
         }
 
-        RateLimiter::hit($accountKey, $decaySeconds);
+        if (!$isReviewer) {
+            RateLimiter::hit($accountKey, $decaySeconds);
+        }
         RateLimiter::hit($ipKey, $ipDecaySeconds);
 
         $session = DB::transaction(function () use ($phone, $password, $deviceId): array {
@@ -183,7 +215,9 @@ final class ApiAuthenticationService
             return $this->openSession($user);
         });
 
-        RateLimiter::clear($accountKey);
+        if (!$isReviewer) {
+            RateLimiter::clear($accountKey);
+        }
         RateLimiter::clear($ipKey);
 
         return $session;
@@ -191,6 +225,10 @@ final class ApiAuthenticationService
 
     private function assertDeviceAllowed(User $user, string $deviceId): void
     {
+        if ($this->isReviewerPhone($user->phone)) {
+            return;
+        }
+
         $hasActiveToken = $user
             ->tokens()
             ->where(fn($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))

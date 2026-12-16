@@ -40,4 +40,11 @@ return [
     // Wrong passwords allowed on one OTP verification before it is burned and
     // the user has to request a new OTP.
     'max_password_attempts' => (int) env('AUTH_MAX_PASSWORD_ATTEMPTS', 5),
+
+    // The reviewer account must already exist and remain active; the phone uses
+    // the same canonical digits-only format stored in users.phone.
+    'reviewer_login' => [
+        'enabled' => (bool) env('AUTH_REVIEWER_LOGIN_ENABLED', false),
+        'phone' => (string) env('AUTH_REVIEWER_PHONE', ''),
+    ],
 ];
