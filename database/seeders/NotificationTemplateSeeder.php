@@ -92,7 +92,7 @@ class NotificationTemplateSeeder extends Seeder
                     'title_en' => 'Wifi installation request cancelled',
                     'title_my' => 'အင်တာနက်တပ်ဆင်ခွင့်လျှောက်လွှာ ပယ်ဖျက်ပြီးပါပြီ',
                     'title_zh' => '宽带安装申请已取消',
-                    'description_en' => 'Wifi installation request{ticket_number} has been cancelled.',
+                    'description_en' => 'Wifi installation request {ticket_number} has been cancelled.',
                     'description_my' => 'အင်တာနက်တပ်ဆင်ခွင့်လျှောက်လွှာ {ticket_number} ကို ပယ်ဖျက်ပြီးပါပြီ။',
                     'description_zh' => '您的宽带安装申请 {ticket_number} 已取消。',
                 ],
