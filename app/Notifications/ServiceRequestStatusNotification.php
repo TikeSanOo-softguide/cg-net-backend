@@ -3,6 +3,8 @@
 namespace App\Notifications;
 
 use App\Enums\NotificationCategory;
+use App\Enums\NotificationTemplateType;
+use App\Models\NotificationTemplate;
 use App\Models\User;
 use App\Support\FcmPush;
 use Illuminate\Bus\Queueable;
@@ -38,9 +40,7 @@ class ServiceRequestStatusNotification extends Notification implements ShouldQue
 
     public function toFcm(User $notifiable): FcmMessage
     {
-        $lang = $notifiable->lang ?? 'en';
-        $title = $this->title($lang);
-        $body = $this->body($lang);
+        $content = $this->content($notifiable->lang ?? 'en');
         $unreadCount = $notifiable->unreadAppNotificationCount();
         $data = [
             'type' => $this->type,
@@ -52,10 +52,53 @@ class ServiceRequestStatusNotification extends Notification implements ShouldQue
             'unread_count' => (string) $unreadCount,
         ];
 
-        return (new FcmMessage(notification: new FcmNotification(title: $title, body: $body)))
+        return (new FcmMessage(
+            notification: new FcmNotification(title: $content['title'], body: $content['description']),
+        ))
             ->data($data)
             ->android(FcmPush::android())
             ->ios(FcmPush::ios($unreadCount));
+    }
+
+    /**
+     * @return array{title: string, description: string}
+     */
+    public function content(string $lang): array
+    {
+        $templateType = $this->templateType();
+        $template = $templateType ? NotificationTemplate::query()->where('type', $templateType->value)->first() : null;
+
+        if ($template) {
+            return $template->render($lang, ['ticket_number' => $this->ticketNumber]);
+        }
+
+        return [
+            'title' => $this->title($lang),
+            'description' => $this->body($lang),
+        ];
+    }
+
+    private function templateType(): ?NotificationTemplateType
+    {
+        return match ($this->type) {
+            'failure_report' => match ($this->status) {
+                'approved' => NotificationTemplateType::FailureReportApproved,
+                default => null,
+            },
+            'relocation' => match ($this->status) {
+                'approved' => NotificationTemplateType::RelocationApproved,
+                default => null,
+            },
+            'change_password' => match ($this->status) {
+                'approved' => NotificationTemplateType::ChangePasswordApproved,
+                default => null,
+            },
+            'change_plan' => match ($this->status) {
+                'approved' => NotificationTemplateType::ChangePlanApproved,
+                default => null,
+            },
+            default => null,
+        };
     }
 
     private function title(string $lang): string
@@ -83,36 +126,36 @@ class ServiceRequestStatusNotification extends Notification implements ShouldQue
             },
             'change_password' => match (true) {
                 $approved => match ($lang) {
-                    'my' => 'WiFi စကားဝှက်ပြောင်းရန် အတည်ပြုပြီး',
+                    'my' => 'ဝိုင်ဖိုင်လျှို့ဝှက်နံပါတ် ပြောင်းရန် အတည်ပြုပြီး',
                     'zh' => 'WiFi 密码申请已批准',
                     default => 'WiFi password request approved',
                 },
                 $cancelled => match ($lang) {
-                    'my' => 'WiFi စကားဝှက်ပြောင်းရန် ပယ်ဖျက်ပြီး',
+                    'my' => 'ဝိုင်ဖိုင်လျှို့ဝှက်နံပါတ် ပြောင်းရန် ပယ်ဖျက်ပြီး',
                     'zh' => 'WiFi 密码申请已取消',
                     default => 'WiFi password request cancelled',
                 },
                 default => match ($lang) {
-                    'my' => 'WiFi စကားဝှက်ပြောင်းရန် စိစစ်နေသည်',
+                    'my' => 'ဝိုင်ဖိုင်လျှို့ဝှက်နံပါတ်ပြောင်းရန် စိစစ်နေသည်',
                     'zh' => 'WiFi 密码申请审核中',
                     default => 'WiFi password request under review',
                 },
             },
             'change_plan' => match (true) {
                 $approved => match ($lang) {
-                    'my' => 'ပလန်ပြောင်းရန် အတည်ပြုပြီး',
+                    'my' => 'ပက်ကေ့ချ်ပြောင်းရန် အတည်ပြုပြီး',
                     'zh' => '套餐变更已批准',
-                    default => 'Plan change approved',
+                    default => 'Change package request approved',
                 },
                 $cancelled => match ($lang) {
-                    'my' => 'ပလန်ပြောင်းရန် ပယ်ဖျက်ပြီး',
+                    'my' => 'ပက်ကေ့ချ်ပြောင်းရန် ပယ်ဖျက်ပြီး',
                     'zh' => '套餐变更已取消',
-                    default => 'Plan change cancelled',
+                    default => 'Change package request cancelled',
                 },
                 default => match ($lang) {
-                    'my' => 'ပလန်ပြောင်းရန် စိစစ်နေသည်',
+                    'my' => 'ပက်ကေ့ချ်ပြောင်းရန် စိစစ်နေသည်',
                     'zh' => '套餐变更审核中',
-                    default => 'Plan change under review',
+                    default => 'Change package request under review',
                 },
             },
             default => match (true) {
@@ -138,11 +181,24 @@ class ServiceRequestStatusNotification extends Notification implements ShouldQue
     private function body(string $lang): string
     {
         $ticket = $this->ticketNumber;
+        $status = $this->status;
 
-        return match ($lang) {
-            'my' => "တောင်းဆိုမှု {$ticket} ၏ အခြေအနေ ပြောင်းသွားပါသည်။",
-            'zh' => "申请 {$ticket} 的状态已更新。",
-            default => "Request {$ticket} status has been updated.",
+        return match ($status) {
+            'approved' => match ($lang) {
+                'my' => "တောင်းဆိုမှု {$ticket} ကို အတည်ပြုပြီးပါပြီ။",
+                'zh' => "申请 {$ticket} 已获批准。",
+                default => "Request {$ticket} has been approved.",
+            },
+            'cancelled' => match ($lang) {
+                'my' => "တောင်းဆိုမှု {$ticket} ကို ပယ်ဖျက်ပြီးပါပြီ။",
+                'zh' => "申请 {$ticket} 已取消。",
+                default => "Request {$ticket} has been cancelled.",
+            },
+            default => match ($lang) {
+                'my' => "တောင်းဆိုမှု {$ticket} ၏ အခြေအနေ ပြောင်းသွားပါသည်။",
+                'zh' => "申请 {$ticket} 的状态已更新。",
+                default => "Request {$ticket} status has been updated.",
+            },
         };
     }
 }

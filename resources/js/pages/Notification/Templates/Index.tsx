@@ -21,7 +21,13 @@ type NotificationTemplateType =
     | 'ftth_bill_payment_refunded'
     | 'package_order_processing'
     | 'package_order_completed'
-    | 'package_order_refunded';
+    | 'package_order_refunded'
+    | 'installation_application_approved'
+    | 'installation_application_cancelled'
+    | 'failure_report_approved'
+    | 'relocation_approved'
+    | 'change_password_approved'
+    | 'change_plan_approved';
 
 type NotificationTemplate = {
     id: number;

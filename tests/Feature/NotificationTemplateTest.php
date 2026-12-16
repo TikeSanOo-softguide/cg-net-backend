@@ -11,6 +11,7 @@ use App\Models\NotificationTemplate;
 use App\Models\User;
 use App\Notifications\InternetBillPaymentStatusNotification;
 use App\Notifications\PackageOrderStatusNotification;
+use App\Notifications\ServiceRequestStatusNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Permission;
@@ -44,16 +45,46 @@ class NotificationTemplateTest extends TestCase
 
         $this->seed(\Database\Seeders\NotificationTemplateSeeder::class);
 
-        $this->assertSame(
-            'Custom payment title',
-            $template->fresh()->title_en,
-        );
+        $this->assertSame('Custom payment title', $template->fresh()->title_en);
         $this->assertDatabaseHas('notification_templates', [
             'type' => NotificationTemplateType::FtthBillPaymentProcessing->value,
         ]);
         $this->assertDatabaseHas('notification_templates', [
             'type' => NotificationTemplateType::FtthBillPaymentRefunded->value,
         ]);
+    }
+
+    public function test_service_request_status_templates_are_seeded_and_used_for_notifications(): void
+    {
+        $templateTypes = [
+            NotificationTemplateType::FailureReportApproved,
+            NotificationTemplateType::RelocationApproved,
+            NotificationTemplateType::ChangePasswordApproved,
+            NotificationTemplateType::ChangePlanApproved,
+        ];
+
+        foreach ($templateTypes as $type) {
+            $this->assertDatabaseHas('notification_templates', ['type' => $type->value]);
+        }
+
+        $template = NotificationTemplate::query()
+            ->where('type', NotificationTemplateType::RelocationApproved->value)
+            ->firstOrFail();
+        $template->update([
+            'title_zh' => '移机审核通过',
+            'description_zh' => '申请 {ticket_number} 审核通过。',
+        ]);
+        $notification = new ServiceRequestStatusNotification(
+            type: 'relocation',
+            requestId: 7,
+            ticketNumber: 'REL-007',
+            status: 'approved',
+        );
+
+        $this->assertSame(
+            ['title' => '移机审核通过', 'description' => '申请 REL-007 审核通过。'],
+            $notification->content('zh'),
+        );
     }
 
     public function test_bill_alert_template_uses_endtime_in_all_supported_languages(): void
@@ -266,11 +297,14 @@ class NotificationTemplateTest extends TestCase
     {
         $user = User::factory()->create(['lang' => 'en']);
 
-        foreach ([
-            [BillPaymentNotificationEvent::Processing, NotificationTemplateType::FtthBillPaymentProcessing],
-            [BillPaymentNotificationEvent::Completed, NotificationTemplateType::FtthBillPaymentCompleted],
-            [BillPaymentNotificationEvent::Refunded, NotificationTemplateType::FtthBillPaymentRefunded],
-        ] as [$event, $templateType]) {
+        foreach (
+            [
+                [BillPaymentNotificationEvent::Processing, NotificationTemplateType::FtthBillPaymentProcessing],
+                [BillPaymentNotificationEvent::Completed, NotificationTemplateType::FtthBillPaymentCompleted],
+                [BillPaymentNotificationEvent::Refunded, NotificationTemplateType::FtthBillPaymentRefunded],
+            ]
+            as [$event, $templateType]
+        ) {
             $notification = new InternetBillPaymentStatusNotification(
                 event: $event,
                 billPaymentId: 100,
@@ -332,9 +366,6 @@ class NotificationTemplateTest extends TestCase
             ->getJson('/api/notifications')
             ->assertOk()
             ->assertJsonPath('data.0.title', '互联网账户即将到期')
-            ->assertJsonPath(
-                'data.0.body',
-                '账户 1234 将于 October 15, 2026 4:37 PM 到期，请及时充值以保持连接。',
-            );
+            ->assertJsonPath('data.0.body', '账户 1234 将于 October 15, 2026 4:37 PM 到期，请及时充值以保持连接。');
     }
 }
