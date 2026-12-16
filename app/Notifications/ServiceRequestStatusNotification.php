@@ -126,36 +126,36 @@ class ServiceRequestStatusNotification extends Notification implements ShouldQue
             },
             'change_password' => match (true) {
                 $approved => match ($lang) {
-                    'my' => 'WiFi စကားဝှက်ပြောင်းရန် အတည်ပြုပြီး',
+                    'my' => 'ဝိုင်ဖိုင်လျှို့ဝှက်နံပါတ် ပြောင်းရန် အတည်ပြုပြီး',
                     'zh' => 'WiFi 密码申请已批准',
                     default => 'WiFi password request approved',
                 },
                 $cancelled => match ($lang) {
-                    'my' => 'WiFi စကားဝှက်ပြောင်းရန် ပယ်ဖျက်ပြီး',
+                    'my' => 'ဝိုင်ဖိုင်လျှို့ဝှက်နံပါတ် ပြောင်းရန် ပယ်ဖျက်ပြီး',
                     'zh' => 'WiFi 密码申请已取消',
                     default => 'WiFi password request cancelled',
                 },
                 default => match ($lang) {
-                    'my' => 'WiFi စကားဝှက်ပြောင်းရန် စိစစ်နေသည်',
+                    'my' => 'ဝိုင်ဖိုင်လျှို့ဝှက်နံပါတ်ပြောင်းရန် စိစစ်နေသည်',
                     'zh' => 'WiFi 密码申请审核中',
                     default => 'WiFi password request under review',
                 },
             },
             'change_plan' => match (true) {
                 $approved => match ($lang) {
-                    'my' => 'ပလန်ပြောင်းရန် အတည်ပြုပြီး',
+                    'my' => 'ပက်ကေ့ချ်ပြောင်းရန် အတည်ပြုပြီး',
                     'zh' => '套餐变更已批准',
-                    default => 'Plan change approved',
+                    default => 'Package change approved',
                 },
                 $cancelled => match ($lang) {
-                    'my' => 'ပလန်ပြောင်းရန် ပယ်ဖျက်ပြီး',
+                    'my' => 'ပက်ကေ့ချ်ပြောင်းရန် ပယ်ဖျက်ပြီး',
                     'zh' => '套餐变更已取消',
-                    default => 'Plan change cancelled',
+                    default => 'Package change cancelled',
                 },
                 default => match ($lang) {
-                    'my' => 'ပလန်ပြောင်းရန် စိစစ်နေသည်',
+                    'my' => 'ပက်ကေ့ချ်ပြောင်းရန် စိစစ်နေသည်',
                     'zh' => '套餐变更审核中',
-                    default => 'Plan change under review',
+                    default => 'Package change under review',
                 },
             },
             default => match (true) {
