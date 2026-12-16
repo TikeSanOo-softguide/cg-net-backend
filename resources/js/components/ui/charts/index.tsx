@@ -224,7 +224,7 @@ export function TrendChart<T extends { date: string }>({
                                 key={JSON.stringify(data)}
                                 accessibilityLayer={false}
                                 data={data}
-                                margin={{ top: 4, right: 18, left: -8, bottom: 0 }}
+                                margin={{ top: 4, right: 18, left: 0, bottom: 0 }}
                                 style={{ outline: 'none' }}
                             >
                                 <CartesianGrid stroke="var(--border)" strokeOpacity={0.7} vertical={false} />
@@ -242,7 +242,7 @@ export function TrendChart<T extends { date: string }>({
                                     axisLine={false}
                                     tickLine={false}
                                     tick={{ fill: 'var(--muted-foreground)', fontSize: 10 }}
-                                    width={36}
+                                    width={48}
                                 />
                                 <Tooltip
                                     isAnimationActive={tooltipMotion.mode === 'moving'}

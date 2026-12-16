@@ -230,7 +230,7 @@ export default function CustomerReportsIndex({
                                             />
                                         </FormField>
                                         <FormField
-                                            label={t('common.end_date')}
+                                            label={t('common.due_date')}
                                             htmlFor="customer-report-to"
                                             icon={CalendarDays}
                                             error={dateError}

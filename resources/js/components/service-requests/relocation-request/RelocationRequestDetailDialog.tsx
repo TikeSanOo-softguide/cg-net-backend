@@ -174,7 +174,7 @@ export function RelocationRequestDetailDialog({
                                     label: t('requests.broadband_account'),
                                     value: request.broadband_account_number,
                                     copy: request.broadband_account_number,
-                                    copyLabel: t('requests.broadband_account'),
+                                    copyLabel: t('requests.copy_broadband_account'),
                                 },
                             ]}
                         />

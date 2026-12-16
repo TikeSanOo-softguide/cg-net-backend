@@ -471,7 +471,7 @@ export default function CustomersShow({
                                     },
                                     {
                                         id: 'endtime',
-                                        header: t('common.end_date'),
+                                        header: t('common.due_date'),
                                         mobile: 'meta',
                                         cell: (row) => <span>{row.endtime ? formatDate(row.endtime) : '-'}</span>,
                                     },
