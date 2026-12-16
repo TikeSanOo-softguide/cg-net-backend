@@ -1273,7 +1273,7 @@
                 "failure_report_approved": "Sent when a failure report is approved.",
                 "relocation_approved": "Sent when a relocation request is approved.",
                 "change_password_approved": "Sent when a WiFi password request is approved.",
-                "change_plan_approved": "Sent when a plan change request is approved.",
+                "change_plan_approved": "Sent when a package change request is approved.",
                 "package_order_completed": "Sent when a package purchase succeeds.",
                 "package_order_processing": "Sent while a package purchase is being processed.",
                 "package_order_refunded": "Sent when a package purchase fails and is refunded."
@@ -1291,7 +1291,7 @@
                 "failure_report_approved": "Failure report approved",
                 "relocation_approved": "Relocation request approved",
                 "change_password_approved": "WiFi password change request approved",
-                "change_plan_approved": "Package change approved",
+                "change_plan_approved": "Package change request approved",
                 "package_order_completed": "CG-NET package purchase successful",
                 "package_order_processing": "CG-NET package purchase processing",
                 "package_order_refunded": "CG-NET package purchase refunded"
