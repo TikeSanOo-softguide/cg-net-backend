@@ -229,6 +229,7 @@ class ApiAuthenticationTest extends TestCase
         $request = $this->postJson('/api/auth/otp/request', ['phone' => '+95922345678'])
             ->assertAccepted()
             ->assertJsonPath('next_step', 'password')
+            ->assertJsonPath('is_reviewer', true)
             ->assertJsonStructure(['verification_token']);
         $this->assertArrayNotHasKey('challenge_id', $request->json());
 

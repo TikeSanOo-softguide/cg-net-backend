@@ -31,6 +31,7 @@ class OtpController extends Controller
         if ($reviewerToken !== null) {
             return response()->json([
                 'next_step' => ApiAuthenticationService::STEP_PASSWORD,
+                'is_reviewer' => true,
                 'verification_token' => $reviewerToken,
             ], 202);
         }
