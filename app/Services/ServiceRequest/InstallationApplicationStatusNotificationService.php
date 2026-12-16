@@ -27,6 +27,10 @@ class InstallationApplicationStatusNotificationService
             sendPush: false,
         );
 
+        if ($application->status === RequestStatus::UnderReview) {
+            return;
+        }
+
         $user = $application->user;
         if (!$user) {
             return;
@@ -34,36 +38,26 @@ class InstallationApplicationStatusNotificationService
 
         $status = $application->status;
         $templateType = match ($status) {
-            RequestStatus::UnderReview => NotificationTemplateType::InstallationApplicationUnderReview,
             RequestStatus::Approved => NotificationTemplateType::InstallationApplicationApproved,
             RequestStatus::Cancelled => NotificationTemplateType::InstallationApplicationCancelled,
         };
 
         $templateData = match ($status) {
-            RequestStatus::UnderReview => [
-                'type' => NotificationTemplateType::InstallationApplicationUnderReview,
-                'title_en' => 'Installation application processing',
-                'title_my' => 'အင်တာနက်တပ်ဆင်ခွင့်လျှောက်လွှာကို လုပ်ဆောင်နေပါသည်',
-                'title_zh' => '宽带安装申请处理中',
-                'description_en' => 'Installation application request {ticket_number} is under review.',
-                'description_my' => 'အင်တာနက်တပ်ဆင်ခွင့်လျှောက်လွှာ {ticket_number} ကို စိစစ်နေပါသည်။',
-                'description_zh' => '您的宽带安装申请 {ticket_number} 正在审核中。',
-            ],
             RequestStatus::Approved => [
                 'type' => NotificationTemplateType::InstallationApplicationApproved,
-                'title_en' => 'Installation application approved',
+                'title_en' => 'Wifi installation request approved',
                 'title_my' => 'အင်တာနက်တပ်ဆင်ခွင့်လျှောက်လွှာ အတည်ပြုပြီးပါပြီ',
                 'title_zh' => '宽带安装申请已批准',
-                'description_en' => 'Installation application request {ticket_number} has been approved.',
+                'description_en' => 'Wifi installation request {ticket_number} has been approved.',
                 'description_my' => 'အင်တာနက်တပ်ဆင်ခွင့်လျှောက်လွှာ {ticket_number} ကို အတည်ပြုပြီးပါပြီ။',
                 'description_zh' => '您的宽带安装申请 {ticket_number} 已批准。',
             ],
             RequestStatus::Cancelled => [
                 'type' => NotificationTemplateType::InstallationApplicationCancelled,
-                'title_en' => 'Installation application cancelled',
+                'title_en' => 'Wifi installation request cancelled',
                 'title_my' => 'အင်တာနက်တပ်ဆင်ခွင့်လျှောက်လွှာ ပယ်ဖျက်ပြီးပါပြီ',
                 'title_zh' => '宽带安装申请已取消',
-                'description_en' => 'Installation application request {ticket_number} has been cancelled.',
+                'description_en' => 'Wifi installation request {ticket_number} has been cancelled.',
                 'description_my' => 'အင်တာနက်တပ်ဆင်ခွင့်လျှောက်လွှာ {ticket_number} ကို ပယ်ဖျက်ပြီးပါပြီ။',
                 'description_zh' => '您的宽带安装申请 {ticket_number} 已取消。',
             ],

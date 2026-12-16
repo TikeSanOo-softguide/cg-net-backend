@@ -13,9 +13,11 @@ use App\Models\InstallationApplication;
 use App\Models\Notification;
 use App\Models\RelocationRequest;
 use App\Models\User;
+use App\Notifications\ServiceRequestStatusNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Notification as NotificationFacade;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -25,10 +27,7 @@ class ServiceRequestIndexTest extends TestCase
 
     public function test_admin_can_approve_or_cancel_broadband_application_and_customer_is_notified(): void
     {
-        Event::fake([
-            InstallationApplicationStatusChanged::class,
-            ServiceRequestStatusChanged::class,
-        ]);
+        Event::fake([InstallationApplicationStatusChanged::class, ServiceRequestStatusChanged::class]);
 
         $admin = Admin::factory()->create();
         $user = User::factory()->create();
@@ -39,7 +38,7 @@ class ServiceRequestIndexTest extends TestCase
         ]);
 
         $this->actingAs($admin, 'web')
-            ->patch('/service-requests/installations/'.$application->id.'/status', [
+            ->patch('/service-requests/installations/' . $application->id . '/status', [
                 'status' => RequestStatus::Approved->value,
             ])
             ->assertRedirect();
@@ -58,9 +57,9 @@ class ServiceRequestIndexTest extends TestCase
         Event::assertDispatched(InstallationApplicationStatusChanged::class);
         Event::assertDispatched(
             ServiceRequestStatusChanged::class,
-            fn (ServiceRequestStatusChanged $event) => $event->type === 'installation_application'
-                && $event->requestId === $application->id
-                && $event->status === RequestStatus::Approved,
+            fn(ServiceRequestStatusChanged $event) => $event->type === 'installation_application' &&
+                $event->requestId === $application->id &&
+                $event->status === RequestStatus::Approved,
         );
         Notification::query()
             ->where('user_id', $user->id)
@@ -70,7 +69,7 @@ class ServiceRequestIndexTest extends TestCase
             ->update(['is_read' => true]);
 
         $this->actingAs($admin, 'web')
-            ->patch('/service-requests/installations/'.$application->id.'/status', [
+            ->patch('/service-requests/installations/' . $application->id . '/status', [
                 'status' => RequestStatus::Cancelled->value,
             ])
             ->assertRedirect();
@@ -306,17 +305,100 @@ class ServiceRequestIndexTest extends TestCase
         ]);
 
         $this->actingAs($admin, 'web')
-            ->patch('/service-requests/relocations/'.$relocation->id.'/status', [
+            ->patch('/service-requests/relocations/' . $relocation->id . '/status', [
                 'status' => RequestStatus::Approved->value,
             ])
             ->assertRedirect();
 
         Event::assertDispatched(
             ServiceRequestStatusChanged::class,
-            fn (ServiceRequestStatusChanged $event) => $event->userId === $user->id
-                && $event->type === 'relocation'
-                && $event->requestId === $relocation->id
-                && $event->status === RequestStatus::Approved,
+            fn(ServiceRequestStatusChanged $event) => $event->userId === $user->id &&
+                $event->type === 'relocation' &&
+                $event->requestId === $relocation->id &&
+                $event->status === RequestStatus::Approved,
         );
+    }
+
+    public function test_admin_status_changes_notify_app_for_terminal_service_request_statuses_only(): void
+    {
+        Event::fake([ServiceRequestStatusChanged::class]);
+        NotificationFacade::fake();
+
+        $admin = Admin::factory()->create();
+        $requestCases = [
+            [
+                'type' => 'failure_report',
+                'path' => '/service-requests/failures',
+                'factory' => FailureReport::factory(),
+            ],
+            [
+                'type' => 'relocation',
+                'path' => '/service-requests/relocations',
+                'factory' => RelocationRequest::factory(),
+            ],
+            [
+                'type' => 'change_password',
+                'path' => '/service-requests/change-password',
+                'factory' => ChangePasswordRequest::factory(),
+            ],
+            [
+                'type' => 'change_plan',
+                'path' => '/service-requests/change-plan',
+                'factory' => ChangePlanRequest::factory(),
+            ],
+        ];
+
+        foreach ($requestCases as $case) {
+            $user = User::factory()->create();
+            $user->deviceTokens()->create(['token' => 'service-request-' . $case['type']]);
+            $serviceRequest = $case['factory']->create([
+                'user_id' => $user->id,
+                'status' => RequestStatus::UnderReview,
+                'ticket_number' => strtoupper($case['type']) . '-001',
+            ]);
+            $url = $case['path'] . '/' . $serviceRequest->id . '/status';
+
+            $this->actingAs($admin, 'web')
+                ->patch($url, ['status' => RequestStatus::Approved->value])
+                ->assertRedirect();
+
+            NotificationFacade::assertSentTo(
+                $user,
+                ServiceRequestStatusNotification::class,
+                fn(ServiceRequestStatusNotification $notification): bool => $notification->type === $case['type'] &&
+                    $notification->status === RequestStatus::Approved->value,
+            );
+
+            $this->actingAs($admin, 'web')
+                ->patch($url, ['status' => RequestStatus::Cancelled->value])
+                ->assertRedirect();
+
+            $storedNotification = Notification::query()
+                ->where('user_id', $user->id)
+                ->where('action_type', $case['type'])
+                ->where('action_id', (string) $serviceRequest->id)
+                ->firstOrFail();
+            $this->assertSame(RequestStatus::Approved->value, $storedNotification->template_data['status']);
+            $this->assertSame(
+                "Request {$serviceRequest->ticket_number} has been approved.",
+                $storedNotification->renderedContent('en')['description'],
+            );
+            $this->assertFalse($storedNotification->is_read);
+
+            $this->actingAs($admin, 'web')
+                ->patch($url, ['status' => RequestStatus::UnderReview->value])
+                ->assertRedirect();
+
+            $this->assertSame(
+                1,
+                Notification::query()
+                    ->where('user_id', $user->id)
+                    ->where('action_type', $case['type'])
+                    ->where('action_id', (string) $serviceRequest->id)
+                    ->count(),
+            );
+            $this->assertSame(RequestStatus::Approved->value, $storedNotification->fresh()->template_data['status']);
+            NotificationFacade::assertSentToTimes($user, ServiceRequestStatusNotification::class, 1);
+        }
     }
 }
