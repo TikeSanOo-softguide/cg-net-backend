@@ -125,19 +125,31 @@
         "check_queued": "Financial summary check queued.",
         "checking": "Checking...",
         "completed": "Summary ready",
-        "description": "Review all-time card and system account totals.",
+        "description": "Review full totals or totals for a selected date and time range.",
         "failed": "The financial summary could not be generated.",
         "expired_cards": "Expired card value",
+        "full_scan": "Full scan",
         "ftth_service_revenue": "FTTH service revenue",
         "cg_service_revenue": "CG service revenue",
         "internet_service_revenue": "Internet service revenue",
         "last_checked": "Last checked",
+        "no_scan_type_matches": "No matching scan types found.",
         "no_snapshots": "No saved summaries found.",
         "package_revenue": "Chen Guang revenue",
         "pending_cards": "Pending card value",
+        "current_wallet_balance": "Current wallet balance",
+        "range_scan": "Range scan",
+        "scan_types": {
+            "full": "Full",
+            "range": "Range"
+        },
+        "scan_window": "Scan window",
         "status_queued": "Summary queued",
         "status_running": "Generating summary...",
         "requested": "Requested",
+        "select_end_date_time": "Select end date & time",
+        "select_scan_type": "Select scan type",
+        "select_start_date_time": "Select start date & time",
         "select_snapshot": "Select a saved summary",
         "system_money": "Financial breakdown",
         "title": "Financial Summary",
@@ -145,7 +157,15 @@
         "used_cards": "Used card value",
         "wallet_amount_added": "Added to wallets",
         "wallet_amount_deducted": "Deducted from wallets",
-        "wallet_balance": "Wallet balance"
+        "wallet_balance": "Wallet balance",
+        "validation": {
+            "from_required": "Select a start date and time.",
+            "range_too_long": "Scan range cannot exceed 31 days.",
+            "to_after_from": "The end date and time must be after the start.",
+            "to_required": "Select an end date and time.",
+            "type_invalid": "Select a valid scan type.",
+            "type_required": "Select a scan type."
+        }
     },
     "brand": {
         "name": "Chen Guang"
