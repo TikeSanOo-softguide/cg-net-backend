@@ -61,7 +61,7 @@ class RealPackageActivationServiceTest extends TestCase
         });
     }
 
-    public function test_only_documented_definitive_rejections_are_classified_as_failures(): void
+    public function test_code_one_is_failed_initially_and_successful_on_retry(): void
     {
         $this->configureCgNet();
         Http::fake([
@@ -73,6 +73,7 @@ class RealPackageActivationServiceTest extends TestCase
             'provider.test/WalletApp/ServerCommand/ActivateCGNETAccountAPI' => Http::sequence()
                 ->push(['ErrCode' => 100, 'Message' => 'bad product'])
                 ->push(['ErrCode' => 500, 'Message' => 'bad request'])
+                ->push(['ErrCode' => 1, 'Message' => 'already opened'])
                 ->push(['ErrCode' => 1, 'Message' => 'already opened'])
                 ->push(['ErrCode' => 2, 'Message' => 'account exists'])
                 ->push(['ErrCode' => 99, 'Message' => 'unknown']),
@@ -89,8 +90,16 @@ class RealPackageActivationServiceTest extends TestCase
         }
 
         $result = $service->activate(new User, new Package, $order);
+        $this->assertFalse($result->success);
+        $this->assertTrue($result->definitiveFailure);
+        $this->assertSame('initial', $result->externalResponse['attempt']);
+        $this->assertSame('rejected', $result->externalResponse['outcome']);
+        $this->assertSame(1, $result->errorCode);
+
+        $result = $service->activate(new User, new Package, $order, isRetry: true);
         $this->assertTrue($result->success);
         $this->assertFalse($result->definitiveFailure);
+        $this->assertSame('reconciliation_retry', $result->externalResponse['attempt']);
         $this->assertSame(1, $result->errorCode);
 
         foreach ([2, 99] as $errorCode) {

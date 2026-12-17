@@ -13,7 +13,12 @@ class RealPackageActivationService implements PackageActivationServiceInterface
 {
     public function __construct(private CgNetApiClient $api) {}
 
-    public function activate(User $user, Package $package, PackageOrder $packageOrder): PackageActivationResult
+    public function activate(
+        User $user,
+        Package $package,
+        PackageOrder $packageOrder,
+        bool $isRetry = false,
+    ): PackageActivationResult
     {
         // TEMP: force processing so the app can be tested. Remove after the test.
         // return PackageActivationResult::pending('The provider did not confirm the activation.');
@@ -103,8 +108,10 @@ class RealPackageActivationService implements PackageActivationServiceInterface
         }
 
         $externalResponse = [
+            'attempt' => $isRetry ? 'reconciliation_retry' : 'initial',
             'outcome' => match ($payload['ErrCode']) {
-                0, 1 => 'success',
+                0 => 'success',
+                1 => $isRetry ? 'success' : 'rejected',
                 100, 500 => 'rejected',
                 default => 'unknown',
             },
@@ -120,7 +127,13 @@ class RealPackageActivationService implements PackageActivationServiceInterface
                 500,
                 $externalResponse,
             ),
-            1 => PackageActivationResult::success($account, $password, 1, $externalResponse),
+            1 => $isRetry
+                ? PackageActivationResult::success($account, $password, 1, $externalResponse)
+                : PackageActivationResult::failed(
+                    $payload['Message'],
+                    1,
+                    $externalResponse,
+                ),
             2 => PackageActivationResult::pending(
                 'The provider reports that this account already exists.',
                 2,
