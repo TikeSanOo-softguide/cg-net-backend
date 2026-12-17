@@ -35,10 +35,14 @@ class CustomerProfileApiTest extends TestCase
             'product_name_en' => 'Customized package',
             'product_name_my' => 'Customized package MY',
             'product_name_zh' => '自定义套餐',
+            'product_price' => 1000,
+            'month_cycle' => 1,
+            'month_cycle_unit' => 'month',
             'product_line' => 'CG',
             'product_line_en' => 'Customized line',
             'product_line_my' => 'Customized line MY',
             'product_line_zh' => '自定义线路',
+            'product_speed' => '20Mbps',
         ]);
 
         config([
