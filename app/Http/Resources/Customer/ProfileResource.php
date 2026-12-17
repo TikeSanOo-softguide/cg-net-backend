@@ -45,7 +45,9 @@ class ProfileResource extends JsonResource
 
         return [
             'user' => UserResource::make($user),
-            'account' => $account !== null ? BroadbandAccountResource::make($account) : null,
+            'account' => $account !== null
+                ? new BroadbandAccountResource($account, $serviceType)
+                : null,
             'broadbandAccount' =>
                 $accountNumber !== null
                     ? [
