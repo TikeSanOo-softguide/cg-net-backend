@@ -136,6 +136,13 @@ export function TopUpCardOfficeTable({ offices, onCreate, onView, onEdit, onDele
                     cell: (row) => row.top_up_cards_count.toLocaleString(),
                     searchValue: (row) => String(row.top_up_cards_count),
                 },
+                {
+                    id: 'assigned-value',
+                    header: t('top_up_cards.total_assigned_card_value'),
+                    className: 'min-w-[150px]',
+                    cell: (row) => `${Number(row.top_up_cards_sum_amount ?? 0).toLocaleString()} Points`,
+                    searchValue: (row) => String(row.top_up_cards_sum_amount ?? 0),
+                },
             ]}
             actions={(row) => (
                 <>

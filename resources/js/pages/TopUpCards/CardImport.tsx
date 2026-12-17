@@ -63,12 +63,18 @@ type Props = {
     cardAmounts: number[];
     cardOffices: { id: number; name: string; code: string }[];
     cardStats: {
-        total: number;
-        pending: number;
-        active: number;
-        used: number;
-        expired: number;
-        blocked: number;
+        total_cards: number;
+        pending_cards: number;
+        active_cards: number;
+        used_cards: number;
+        expired_cards: number;
+        blocked_cards: number;
+        total_value: number;
+        pending_value: number;
+        active_value: number;
+        used_value: number;
+        expired_value: number;
+        blocked_value: number;
     };
     selectedBatch: BatchDetails | null;
     canViewPins: boolean;
@@ -155,38 +161,37 @@ export default function CardImportPage({
     const cardStatItems = [
         {
             key: 'cards.total',
-            title: t('top_up_cards.total'),
-            value: cardStats.total.toLocaleString(),
-            icon: CreditCard,
-        },
-        {
-            key: 'cards.pending',
-            title: t('top_up_cards.statuses.pending'),
-            value: cardStats.pending.toLocaleString(),
+            title: t('top_up_cards.total_assigned'),
+            value: `${cardStats.total_value.toLocaleString()} Points`,
+            detail: t('top_up_cards.card_count_detail').replace(':count', cardStats.total_cards.toLocaleString()),
             icon: CreditCard,
         },
         {
             key: 'cards.active',
             title: t('top_up_cards.statuses.active'),
-            value: cardStats.active.toLocaleString(),
+            value: `${cardStats.active_value.toLocaleString()} Points`,
+            detail: t('top_up_cards.card_count_detail').replace(':count', cardStats.active_cards.toLocaleString()),
             icon: ClipboardCheck,
         },
         {
             key: 'cards.used',
             title: t('top_up_cards.statuses.used'),
-            value: cardStats.used.toLocaleString(),
+            value: `${cardStats.used_value.toLocaleString()} Points`,
+            detail: t('top_up_cards.card_count_detail').replace(':count', cardStats.used_cards.toLocaleString()),
             icon: TicketIcon,
         },
         {
             key: 'cards.expired',
             title: t('top_up_cards.statuses.expired'),
-            value: cardStats.expired.toLocaleString(),
+            value: `${cardStats.expired_value.toLocaleString()} Points`,
+            detail: t('top_up_cards.card_count_detail').replace(':count', cardStats.expired_cards.toLocaleString()),
             icon: CalendarX,
         },
         {
             key: 'cards.blocked',
             title: t('top_up_cards.statuses.blocked'),
-            value: cardStats.blocked.toLocaleString(),
+            value: `${cardStats.blocked_value.toLocaleString()} Points`,
+            detail: t('top_up_cards.card_count_detail').replace(':count', cardStats.blocked_cards.toLocaleString()),
             icon: Ban,
         },
     ];
@@ -352,7 +357,7 @@ export default function CardImportPage({
                             />
                             <BackButton href={batchListUrl} />
                         </div>
-                        <StatCard items={cardStatItems} className="mb-3 xl:grid-cols-6" />
+                        <StatCard items={cardStatItems} className="mb-3 xl:grid-cols-5" />
                         <TopUpCardBatchCardsTable
                             cards={cardPage}
                             batchId={selectedBatch.id}

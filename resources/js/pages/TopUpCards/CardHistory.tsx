@@ -32,6 +32,12 @@ type Props = {
         used: number;
         expired: number;
         blocked: number;
+        total_value: number;
+        pending_value: number;
+        active_value: number;
+        used_value: number;
+        expired_value: number;
+        blocked_value: number;
     };
 };
 
@@ -75,38 +81,37 @@ export default function CardHistory({ cards, batches, canViewPins, amounts, offi
     const cardList = [
         {
             key: 'cards.total',
-            title: t('top_up_cards.total'),
-            value: stats.total.toLocaleString(),
-            icon: CreditCard,
-        },
-        {
-            key: 'cards.pending',
-            title: t('top_up_cards.statuses.pending'),
-            value: stats.pending.toLocaleString(),
+            title: t('top_up_cards.total_assigned'),
+            value: `${stats.total_value.toLocaleString()} Points`,
+            detail: t('top_up_cards.card_count_detail').replace(':count', stats.total.toLocaleString()),
             icon: CreditCard,
         },
         {
             key: 'cards.active',
             title: t('top_up_cards.statuses.active'),
-            value: stats.active.toLocaleString(),
+            value: `${stats.active_value.toLocaleString()} Points`,
+            detail: t('top_up_cards.card_count_detail').replace(':count', stats.active.toLocaleString()),
             icon: ClipboardCheck,
         },
         {
             key: 'cards.used',
             title: t('top_up_cards.statuses.used'),
-            value: stats.used.toLocaleString(),
+            value: `${stats.used_value.toLocaleString()} Points`,
+            detail: t('top_up_cards.card_count_detail').replace(':count', stats.used.toLocaleString()),
             icon: TicketIcon,
         },
         {
             key: 'cards.expired',
             title: t('top_up_cards.statuses.expired'),
-            value: stats.expired.toLocaleString(),
+            value: `${stats.expired_value.toLocaleString()} Points`,
+            detail: t('top_up_cards.card_count_detail').replace(':count', stats.expired.toLocaleString()),
             icon: CalendarX,
         },
         {
             key: 'cards.blocked',
             title: t('top_up_cards.statuses.blocked'),
-            value: stats.blocked.toLocaleString(),
+            value: `${stats.blocked_value.toLocaleString()} Points`,
+            detail: t('top_up_cards.card_count_detail').replace(':count', stats.blocked.toLocaleString()),
             icon: Ban,
         },
     ];
@@ -124,7 +129,7 @@ export default function CardHistory({ cards, batches, canViewPins, amounts, offi
             <Head title={t('menu.card_history')} />
             <PageContent>
                 <PageHeader />
-                <StatCard items={cardList} className="xl:grid-cols-6" />
+                <StatCard items={cardList} className="xl:grid-cols-5" />
                 {exportStatus ? (
                     <div
                         role="status"

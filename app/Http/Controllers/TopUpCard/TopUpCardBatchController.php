@@ -46,20 +46,24 @@ class TopUpCardBatchController extends Controller
         $cardAmounts = [];
         $cardOffices = [];
         $cardStats = [
-            'total' => 0,
-            'pending' => 0,
-            'active' => 0,
-            'used' => 0,
-            'expired' => 0,
-            'blocked' => 0,
+            'total_cards' => 0,
+            'pending_cards' => 0,
+            'active_cards' => 0,
+            'used_cards' => 0,
+            'expired_cards' => 0,
+            'blocked_cards' => 0,
+            'total_value' => 0,
+            'pending_value' => 0,
+            'active_value' => 0,
+            'used_value' => 0,
+            'expired_value' => 0,
+            'blocked_value' => 0,
         ];
-
         if ($request->string('cards')->toString() === 'all') {
             abort_unless(ctype_digit($batch), 404);
             $selectedBatch = Batch::query()->findOrFail((int) $batch);
-            $cardQuery = $selectedBatch
+            $statsQuery = $selectedBatch
                 ->topUpCards()
-                ->with(['redeemedBy:id,name', 'office:id,name_en,name_mm,name_zh,cd'])
                 ->when($cardFilters['search'] !== '', function ($query) use ($cardFilters): void {
                     $query->whereLike('serial_no', '%' . $cardFilters['search'] . '%');
                 })
@@ -79,7 +83,23 @@ class TopUpCardBatchController extends Controller
                 })
                 ->when($cardFilters['to'] !== '', function ($query) use ($cardFilters): void {
                     $query->whereDate('created_at', '<=', $cardFilters['to']);
-                })
+                });
+
+            $cardQuery = (clone $statsQuery)
+                ->select([
+                    'id',
+                    'serial_no',
+                    'pin_encrypted',
+                    'amount',
+                    'status',
+                    'activated_at',
+                    'expires_at',
+                    'redeemed_at',
+                    'redeemed_by',
+                    'office_id',
+                    'created_at',
+                ])
+                ->with(['redeemedBy:id,name', 'office:id,name_en,name_mm,name_zh,cd'])
                 ->orderBy($cardFilters['sort'], $cardFilters['direction']);
 
             $cardPage = $cardQuery
@@ -95,7 +115,6 @@ class TopUpCardBatchController extends Controller
                                 : null,
                         'amount' => $card->amount,
                         'status' => $card->status->value,
-                        'generate_date' => $card->generate_date?->toDateString(),
                         'activated_at' => $card->activated_at?->toDateString(),
                         'expires_at' => $card->expires_at?->toDateString(),
                         'redeemed_at' => $card->redeemed_at?->toIso8601String(),
@@ -132,27 +151,19 @@ class TopUpCardBatchController extends Controller
                 )
                 ->all();
 
-            $statsQuery = $selectedBatch
-                ->topUpCards()
-                ->when($cardFilters['status'] !== '', function ($query) use ($cardFilters): void {
-                    $query->where('status', $cardFilters['status']);
-                })
-                ->when($cardFilters['amount'] !== '' && is_numeric($cardFilters['amount']), function ($query) use (
-                    $cardFilters,
-                ): void {
-                    $query->where('amount', $cardFilters['amount']);
-                })
-                ->when(ctype_digit($cardFilters['office']), function ($query) use ($cardFilters): void {
-                    $query->where('office_id', (int) $cardFilters['office']);
-                });
-
             $cardStats = [
-                'total' => (clone $statsQuery)->count(),
-                'pending' => (clone $statsQuery)->where('status', TopUpCardStatus::Pending)->count(),
-                'active' => (clone $statsQuery)->where('status', TopUpCardStatus::Active)->count(),
-                'used' => (clone $statsQuery)->where('status', TopUpCardStatus::Used)->count(),
-                'expired' => (clone $statsQuery)->where('status', TopUpCardStatus::Expired)->count(),
-                'blocked' => (clone $statsQuery)->where('status', TopUpCardStatus::Blocked)->count(),
+                'total_cards' => (clone $statsQuery)->count(),
+                'total_value' => (int) (clone $statsQuery)->sum('amount'),
+                'pending_cards' => (clone $statsQuery)->where('status', TopUpCardStatus::Pending)->count(),
+                'active_cards' => (clone $statsQuery)->where('status', TopUpCardStatus::Active)->count(),
+                'used_cards' => (clone $statsQuery)->where('status', TopUpCardStatus::Used)->count(),
+                'expired_cards' => (clone $statsQuery)->where('status', TopUpCardStatus::Expired)->count(),
+                'blocked_cards' => (clone $statsQuery)->where('status', TopUpCardStatus::Blocked)->count(),
+                'pending_value' => (int) (clone $statsQuery)->where('status', TopUpCardStatus::Pending)->sum('amount'),
+                'active_value' => (int) (clone $statsQuery)->where('status', TopUpCardStatus::Active)->sum('amount'),
+                'used_value' => (int) (clone $statsQuery)->where('status', TopUpCardStatus::Used)->sum('amount'),
+                'expired_value' => (int) (clone $statsQuery)->where('status', TopUpCardStatus::Expired)->sum('amount'),
+                'blocked_value' => (int) (clone $statsQuery)->where('status', TopUpCardStatus::Blocked)->sum('amount'),
             ];
         }
 
@@ -261,20 +272,22 @@ class TopUpCardBatchController extends Controller
     {
         $blockedBatch = DB::transaction(function () use ($batch): ?Batch {
             $lockedBatch = Batch::query()->lockForUpdate()->findOrFail($batch->id);
+            $batchWasAlreadyBlocked = $lockedBatch->status === BatchStatus::Blocked;
 
-            if ($lockedBatch->status === BatchStatus::Blocked) {
-                return null;
-            }
+            abort_unless($batchWasAlreadyBlocked || $lockedBatch->status === BatchStatus::Active, 409);
 
-            abort_unless($lockedBatch->status === BatchStatus::Active, 409);
-
-            $lockedBatch
+            $updatedCards = $lockedBatch
                 ->topUpCards()
                 ->whereIn('status', [TopUpCardStatus::Pending->value, TopUpCardStatus::Active->value])
                 ->whereNull('redeemed_at')
                 ->whereNull('redeemed_by')
                 ->whereNull('ledger_transaction_id')
-                ->update(['status' => TopUpCardStatus::Blocked]);
+                ->update(['status' => TopUpCardStatus::Blocked->value]);
+
+            if ($batchWasAlreadyBlocked) {
+                return $updatedCards > 0 ? $lockedBatch : null;
+            }
+
             $lockedBatch->update(['status' => BatchStatus::Blocked]);
 
             return $lockedBatch;

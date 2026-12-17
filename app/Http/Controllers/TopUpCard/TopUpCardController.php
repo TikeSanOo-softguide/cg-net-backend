@@ -53,20 +53,17 @@ class TopUpCardController extends Controller
             ->orderByDesc('id')
             ->get();
 
-        if ($filters['batch'] === '' && ! $request->query->has('batch')) {
-            $filters['batch'] = (string) (
-                Batch::query()
-                    ->where('metadata->import_status', 'completed')
-                    ->orderByDesc('id')
-                    ->value('id') ?? ''
-            );
+        if ($filters['batch'] === '' && !$request->query->has('batch')) {
+            $filters['batch'] =
+                $this->latestCompletedImportBatchId();
         }
 
-        $cards = app(TopUpCardHistoryQuery::class)->build($filters)
+        $cards = app(TopUpCardHistoryQuery::class)
+            ->build($filters)
             ->paginate(15)
             ->withQueryString()
             ->appends(['batch' => $filters['batch'] === '' ? 'all' : $filters['batch']])
-            ->through(fn (TopUpCard $card) => $this->payload($card, $canViewPins));
+            ->through(fn(TopUpCard $card) => $this->payload($card, $canViewPins));
 
         return Inertia::render('TopUpCards/CardHistory', [
             'cards' => $cards,
@@ -83,17 +80,13 @@ class TopUpCardController extends Controller
     {
         $filters = $this->historyFilters($request);
 
-        if ($filters['batch'] === '' && ! $request->has('batch')) {
-            $filters['batch'] = (string) (
-                Batch::query()
-                    ->where('metadata->import_status', 'completed')
-                    ->orderByDesc('id')
-                    ->value('id') ?? ''
-            );
+        if ($filters['batch'] === '' && !$request->has('batch')) {
+            $filters['batch'] =
+                $this->latestCompletedImportBatchId();
         }
 
         $exportId = (string) Str::uuid();
-        $filename = 'top_up_card_history_'.now()->format('Ymd_His').'.csv';
+        $filename = 'top_up_card_history_' . now()->format('Ymd_His') . '.csv';
         Cache::put(
             ExportTopUpCardHistoryJob::cacheKey($exportId),
             [
@@ -114,12 +107,15 @@ class TopUpCardController extends Controller
             $filename,
         );
 
-        return response()->json([
-            'id' => $exportId,
-            'status' => 'queued',
-            'processed' => 0,
-            'total' => null,
-        ], 202);
+        return response()->json(
+            [
+                'id' => $exportId,
+                'status' => 'queued',
+                'processed' => 0,
+                'total' => null,
+            ],
+            202,
+        );
     }
 
     public function cardHistoryExportStatus(Request $request, string $exportId): JsonResponse
@@ -141,9 +137,7 @@ class TopUpCardController extends Controller
         $path = $state['path'] ?? null;
 
         abort_unless(
-            ($state['status'] ?? null) === 'completed' &&
-                is_string($path) &&
-                Storage::disk('local')->exists($path),
+            ($state['status'] ?? null) === 'completed' && is_string($path) && Storage::disk('local')->exists($path),
             404,
         );
 
@@ -163,8 +157,7 @@ class TopUpCardController extends Controller
         $state = Cache::get(ExportTopUpCardHistoryJob::cacheKey($exportId));
 
         abort_unless(
-            is_array($state) &&
-                (int) ($state['user_id'] ?? 0) === (int) $request->user()->getAuthIdentifier(),
+            is_array($state) && (int) ($state['user_id'] ?? 0) === (int) $request->user()->getAuthIdentifier(),
             404,
         );
 
@@ -176,6 +169,14 @@ class TopUpCardController extends Controller
         $admin = $request->user();
 
         return $admin instanceof Admin && $admin->hasRole(AppPermissions::SuperAdmin);
+    }
+
+    private function latestCompletedImportBatchId(): string
+    {
+        return (string) (Batch::query()
+            ->where('metadata->import_status', 'completed')
+            ->orderByDesc('id')
+            ->value('id') ?? '');
     }
 
     /**
@@ -251,7 +252,7 @@ class TopUpCardController extends Controller
             ->orderBy('name_en')
             ->get()
             ->map(
-                fn (Office $office): array => [
+                fn(Office $office): array => [
                     'id' => (int) $office->id,
                     'name' => $office->localizedName(),
                     'code' => (string) $office->cd,
@@ -292,11 +293,17 @@ class TopUpCardController extends Controller
 
         return [
             'total' => (clone $cards)->count(),
+            'total_value' => (int) (clone $cards)->sum('amount'),
             'pending' => (clone $cards)->where('status', TopUpCardStatus::Pending)->count(),
             'active' => (clone $cards)->where('status', TopUpCardStatus::Active)->count(),
             'used' => (clone $cards)->where('status', TopUpCardStatus::Used)->count(),
             'expired' => (clone $cards)->where('status', TopUpCardStatus::Expired)->count(),
             'blocked' => (clone $cards)->where('status', TopUpCardStatus::Blocked)->count(),
+            'pending_value' => (int) (clone $cards)->where('status', TopUpCardStatus::Pending)->sum('amount'),
+            'active_value' => (int) (clone $cards)->where('status', TopUpCardStatus::Active)->sum('amount'),
+            'used_value' => (int) (clone $cards)->where('status', TopUpCardStatus::Used)->sum('amount'),
+            'expired_value' => (int) (clone $cards)->where('status', TopUpCardStatus::Expired)->sum('amount'),
+            'blocked_value' => (int) (clone $cards)->where('status', TopUpCardStatus::Blocked)->sum('amount'),
         ];
     }
 }
