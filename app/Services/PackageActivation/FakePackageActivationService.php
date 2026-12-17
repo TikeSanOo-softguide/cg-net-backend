@@ -26,7 +26,12 @@ class FakePackageActivationService implements PackageActivationServiceInterface
         $this->returnEmptyCredentials = false;
     }
 
-    public function activate(User $user, Package $package, PackageOrder $packageOrder): PackageActivationResult
+    public function activate(
+        User $user,
+        Package $package,
+        PackageOrder $packageOrder,
+        bool $isRetry = false,
+    ): PackageActivationResult
     {
         $this->calls++;
 

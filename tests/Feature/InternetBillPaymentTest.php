@@ -1083,7 +1083,7 @@ class InternetBillPaymentTest extends TestCase
         ];
     }
 
-    public function test_duplicate_recharge_order_is_treated_as_success_and_sends_all_required_fields(): void
+    public function test_code_one_on_initial_recharge_is_failed_and_refunded(): void
     {
         Notification::fake();
         $this->rechargeResponse = [
@@ -1100,15 +1100,18 @@ class InternetBillPaymentTest extends TestCase
                 'idempotency_key' => 'ftth-recharge-duplicate-1',
                 'password' => '123456',
             ])
-            ->assertOk()
-            ->assertJsonPath('data.billing_status', 'completed');
+            ->assertStatus(502)
+            ->assertJsonPath('success', false);
 
         $wallet->refresh();
-        $this->assertEquals(500, $wallet->balance);
+        $this->assertEquals(1500, $wallet->balance);
+        $billPayment = BillPayment::query()->firstOrFail();
+        $this->assertSame('initial', $billPayment->external_response['attempt']);
+        $this->assertSame('rejected', $billPayment->external_response['outcome']);
         $this->assertSame('RechargeAPI', $this->rechargeRequests[0]['command']);
         $this->assertArrayHasKey('Remark', $this->rechargeRequests[0]['payload']);
         $this->assertSame('', $this->rechargeRequests[0]['payload']['Remark']);
-        $this->assertDatabaseMissing('ledger_transactions', [
+        $this->assertDatabaseHas('ledger_transactions', [
             'wallet_id' => $wallet->id,
             'type' => LedgerTransactionType::Refund->value,
         ]);
@@ -1397,6 +1400,7 @@ class InternetBillPaymentTest extends TestCase
 
         $billPayment = BillPayment::query()->where('ledger_transaction_id', $transaction->id)->firstOrFail();
         $this->assertIsArray($billPayment->external_response);
+        $this->assertSame('reconciliation_retry', $billPayment->external_response['attempt'] ?? null);
         $this->assertSame('success', $billPayment->external_response['outcome'] ?? null);
         $this->assertNotNull($billPayment->confirmed_at);
 
@@ -1412,15 +1416,11 @@ class InternetBillPaymentTest extends TestCase
         Notification::assertSentToTimes($user, InternetBillPaymentStatusNotification::class, 1);
     }
 
-    public function test_reconcile_retries_a_term_product_when_live_account_sku_still_matches_line_and_speed(): void
+    public function test_reconcile_treats_code_one_as_success_when_live_account_sku_still_matches(): void
     {
         Notification::fake();
         Http::fake();
-        $this->rechargeResponse = [
-            'ErrCode' => 0,
-            'Message' => 'success',
-            'billing_ref' => 'BILL-RECON-TERM',
-        ];
+        $this->rechargeResponse = ['ErrCode' => 1, 'Message' => 'The order has already been renewed.'];
 
         [$user, $wallet] = $this->makePayer(balance: 500);
 

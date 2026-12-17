@@ -806,7 +806,7 @@ class PackagePurchaseTest extends TestCase
         $this->assertSame(2, PackageOrder::query()->where('status', PackageOrderStatus::Failed)->count());
     }
 
-    public function test_code_1_completes_activation_while_code_2_and_http_uncertainty_stay_pending(): void
+    public function test_code_1_fails_initial_activation_while_code_2_and_http_uncertainty_stay_pending(): void
     {
         Queue::fake();
         $this->app->instance(PackageActivationServiceInterface::class, app(RealPackageActivationService::class));
@@ -826,8 +826,12 @@ class PackagePurchaseTest extends TestCase
 
         $firstPackage = $this->makePackage(price: 10000, months: 1);
         $this->buy($user, $firstPackage, 'provider-pending-1')
-            ->assertOk()
-            ->assertJsonPath('data.status', PackageOrderStatus::Completed->value);
+            ->assertStatus(502)
+            ->assertJsonPath('data.status', PackageOrderStatus::Failed->value);
+        $initialFailure = PackageOrder::query()->firstOrFail();
+        $this->assertSame(1, $initialFailure->activation_result_code);
+        $this->assertSame('initial', $initialFailure->external_response['attempt']);
+        $this->assertSame('rejected', $initialFailure->external_response['outcome']);
 
         foreach ([2, 3, 4, 5] as $index) {
             $package = $this->makePackage(price: 10000, months: $index);
@@ -845,15 +849,15 @@ class PackagePurchaseTest extends TestCase
             ],
             'provider-pending-1',
         )
-            ->assertOk()
-            ->assertJsonPath('data.status', PackageOrderStatus::Completed->value);
+            ->assertStatus(502)
+            ->assertJsonPath('data.status', PackageOrderStatus::Failed->value);
 
         $wallet->refresh();
-        $this->assertEquals(50000, $wallet->balance);
-        $this->assertDatabaseCount('customer_packages', 1);
-        $this->assertDatabaseCount('ledger_transactions', 5);
+        $this->assertEquals(60000, $wallet->balance);
+        $this->assertDatabaseCount('customer_packages', 0);
+        $this->assertDatabaseCount('ledger_transactions', 6);
         $this->assertSame(4, PackageOrder::query()->where('status', PackageOrderStatus::Processing)->count());
-        $this->assertSame(1, PackageOrder::query()->where('status', PackageOrderStatus::Completed)->count());
+        $this->assertSame(1, PackageOrder::query()->where('status', PackageOrderStatus::Failed)->count());
         Queue::assertPushed(ReconcileStuckPackageOrdersJob::class);
         Http::assertSentCount(6);
     }
@@ -931,8 +935,11 @@ class PackagePurchaseTest extends TestCase
         $this->assertSame(PackageOrderStatus::Completed, $order->status);
         $this->assertSame($orderNo, $order->order_no);
         $this->assertSame(1, $order->activation_result_code);
+        $this->assertSame('reconciliation_retry', $order->external_response['attempt']);
+        $this->assertSame('success', $order->external_response['outcome']);
         $this->assertSame(
             [
+                'attempt' => 'reconciliation_retry',
                 'outcome' => 'success',
                 'http_status' => 200,
                 'payload' => ['ErrCode' => 1, 'Message' => 'This order has been opened.'],
