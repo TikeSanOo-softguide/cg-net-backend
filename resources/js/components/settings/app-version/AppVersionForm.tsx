@@ -77,7 +77,7 @@ export function AppVersionForm({ initialData, onSuccess, onCancel }: Props) {
     };
 
     const setField = <K extends keyof AppVersionFormData>(field: K, value: AppVersionFormData[K]) => {
-        setData(field, value);
+        setData((current) => ({ ...current, [field]: value }));
         clearErrors(field as keyof AppVersionFormData);
     };
 
@@ -162,7 +162,12 @@ export function AppVersionForm({ initialData, onSuccess, onCancel }: Props) {
             </FormField>
 
             {/* Force Update (Enable / Disable Toggle Switch) */}
-            <FormField label={t('settings.app_version.force_update')} htmlFor="force_update" error={fieldError('force_update')} required>
+            <FormField
+                label={t('settings.app_version.force_update')}
+                htmlFor="force_update"
+                error={fieldError('force_update')}
+                required
+            >
                 <div
                     className={`flex h-10 items-center justify-between rounded-md border bg-background px-3 transition-colors duration-200 ${
                         fieldState('force_update') === 'error' ? 'border-danger' : 'border-border'
@@ -198,11 +203,16 @@ export function AppVersionForm({ initialData, onSuccess, onCancel }: Props) {
             </FormField>
 
             {/* Version */}
-            <FormField label={t('settings.app_version.version')} htmlFor="version" error={fieldError('version')} required>
+            <FormField
+                label={t('settings.app_version.version')}
+                htmlFor="version"
+                error={fieldError('version')}
+                required
+            >
                 <Input
                     id="version"
                     value={data.version}
-                   
+
                     aria-invalid={fieldState('version') === 'error'}
                     className={formControlStateClass(fieldState('version'))}
                     onBlur={() => markTouched('version')}
@@ -219,12 +229,11 @@ export function AppVersionForm({ initialData, onSuccess, onCancel }: Props) {
                 label={t('settings.app_version.minimum_version')}
                 htmlFor="minimum_version"
                 error={fieldError('minimum_version')}
-                
             >
                 <Input
                     id="minimum_version"
                     value={data.minimum_version}
-                    
+
                     aria-invalid={fieldState('minimum_version') === 'error'}
                     className={formControlStateClass(fieldState('minimum_version'))}
                     onBlur={() => markTouched('minimum_version')}
@@ -237,7 +246,13 @@ export function AppVersionForm({ initialData, onSuccess, onCancel }: Props) {
             </FormField>
 
             {/* Status (Version အောက်တွင် Active / Inactive Switch ဖြင့် ထည့်သွင်းထားခြင်း) */}
-            <FormField label={t('common.status')} htmlFor="status" error={fieldError('status')} className="sm:col-span-2" required>
+            <FormField
+                label={t('common.status')}
+                htmlFor="status"
+                error={fieldError('status')}
+                className="sm:col-span-2"
+                required
+            >
                 <StaffStatusSwitch
                     id="status"
                     value={data.status}
@@ -255,13 +270,12 @@ export function AppVersionForm({ initialData, onSuccess, onCancel }: Props) {
                 error={fieldError('download_url')}
                 className="sm:col-span-2"
                 required
-             
             >
                 <Input
                     id="download_url"
                     type="url"
                     value={data.download_url}
-                    
+
                     aria-invalid={fieldState('download_url') === 'error'}
                     className={formControlStateClass(fieldState('download_url'))}
                     onBlur={() => markTouched('download_url')}
@@ -280,13 +294,12 @@ export function AppVersionForm({ initialData, onSuccess, onCancel }: Props) {
                 error={fieldError('release_notes_en')}
                 className="sm:col-span-2"
                 required
-               
             >
                 <Textarea
                     id="release_notes_en"
                     rows={2}
                     value={data.release_notes_en}
-                    
+
                     aria-invalid={fieldState('release_notes_en') === 'error'}
                     className={formControlStateClass(fieldState('release_notes_en'))}
                     onBlur={() => markTouched('release_notes_en')}
@@ -305,13 +318,12 @@ export function AppVersionForm({ initialData, onSuccess, onCancel }: Props) {
                 error={fieldError('release_notes_zh')}
                 className="sm:col-span-2"
                 required
-                
             >
                 <Textarea
                     id="release_notes_zh"
                     rows={2}
                     value={data.release_notes_zh}
-                    
+
                     aria-invalid={fieldState('release_notes_zh') === 'error'}
                     className={formControlStateClass(fieldState('release_notes_zh'))}
                     onBlur={() => markTouched('release_notes_zh')}
@@ -330,13 +342,12 @@ export function AppVersionForm({ initialData, onSuccess, onCancel }: Props) {
                 error={fieldError('release_notes_my')}
                 className="sm:col-span-2"
                 required
-               
             >
                 <Textarea
                     id="release_notes_my"
                     rows={2}
                     value={data.release_notes_my}
-                    
+
                     aria-invalid={fieldState('release_notes_my') === 'error'}
                     className={formControlStateClass(fieldState('release_notes_my'))}
                     onBlur={() => markTouched('release_notes_my')}

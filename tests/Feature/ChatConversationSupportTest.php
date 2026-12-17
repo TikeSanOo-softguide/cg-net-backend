@@ -8,6 +8,7 @@ use App\Enums\ChatFlowOptionAction;
 use App\Events\ChatConversationStarted;
 use App\Events\ChatConversationStatusChanged;
 use App\Events\ChatMessageCreated;
+use App\Events\ChatMessageReceiptsUpdated;
 use App\Models\Admin;
 use App\Models\AdminNotification;
 use App\Models\ChatConversation;
@@ -55,11 +56,13 @@ class ChatConversationSupportTest extends TestCase
         ]);
 
         $this->actingAs($admin, 'web')
-            ->get('/support/conversations?status=bot&conversation='.$conversation->id)
+            ->get('/support/conversations?status=bot&conversation=' . $conversation->id)
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('Support/chatConversations/Index')
-                ->where('selectedConversation.current_step.options.0.option_en', 'Internet'));
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->component('Support/chatConversations/Index')
+                    ->where('selectedConversation.current_step.options.0.option_en', 'Internet'),
+            );
     }
 
     public function test_opening_chat_directly_marks_its_notification_read_for_current_admin_only(): void
@@ -88,11 +91,13 @@ class ChatConversationSupportTest extends TestCase
         ]);
 
         $this->actingAs($admin, 'web')
-            ->get('/support/conversations?conversation='.$conversation->id)
+            ->get('/support/conversations?conversation=' . $conversation->id)
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->where('selectedConversation.notification_unread', true)
-                ->where('selectedConversation.notification_reference_id', $conversation->id));
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('selectedConversation.notification_unread', true)
+                    ->where('selectedConversation.notification_reference_id', $conversation->id),
+            );
 
         $this->assertDatabaseHas('admin_notification_recipients', [
             'admin_notification_id' => $notification->id,
@@ -147,18 +152,20 @@ class ChatConversationSupportTest extends TestCase
         $this->actingAs($admin, 'web')
             ->get('/support/conversations')
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('Support/chatConversations/Index')
-                ->has('conversations', 1)
-                ->where('conversations.0.id', $currentConversation->id)
-                ->where('conversations.0.status', ChatConversationStatus::Open->value)
-                ->where('conversations.0.unread_count', 0)
-                ->where('totalConversationCount', 1)
-                ->where('selectedConversation.id', $currentConversation->id)
-                ->has('selectedConversation.messages', 2)
-                ->where('selectedConversation.messages.0.id', $closedMessage->id)
-                ->where('selectedConversation.messages.0.message', 'Message from the closed conversation')
-                ->where('selectedConversation.messages.1.message', 'Current conversation reply'));
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->component('Support/chatConversations/Index')
+                    ->has('conversations', 1)
+                    ->where('conversations.0.id', $currentConversation->id)
+                    ->where('conversations.0.status', ChatConversationStatus::Open->value)
+                    ->where('conversations.0.unread_count', 0)
+                    ->where('totalConversationCount', 1)
+                    ->where('selectedConversation.id', $currentConversation->id)
+                    ->has('selectedConversation.messages', 2)
+                    ->where('selectedConversation.messages.0.id', $closedMessage->id)
+                    ->where('selectedConversation.messages.0.message', 'Message from the closed conversation')
+                    ->where('selectedConversation.messages.1.message', 'Current conversation reply'),
+            );
 
         $this->assertDatabaseHas('chat_messages', [
             'id' => $closedMessage->id,
@@ -167,9 +174,7 @@ class ChatConversationSupportTest extends TestCase
 
         $this->actingAs($admin, 'web')
             ->get('/support/conversations?status=closed')
-            ->assertInertia(fn (Assert $page) => $page
-                ->has('conversations', 0)
-                ->where('totalConversationCount', 1));
+            ->assertInertia(fn(Assert $page) => $page->has('conversations', 0)->where('totalConversationCount', 1));
     }
 
     public function test_support_keeps_bot_and_staff_conversations_in_separate_filters_and_histories(): void
@@ -201,14 +206,16 @@ class ChatConversationSupportTest extends TestCase
         $this->actingAs($admin, 'web')
             ->get('/support/conversations')
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->has('conversations', 1)
-                ->where('conversations.0.id', $staffConversation->id)
-                ->where('conversations.0.channel', ChatConversationChannel::Staff->value)
-                ->where('selectedConversation.id', $staffConversation->id)
-                ->has('selectedConversation.messages', 1)
-                ->where('selectedConversation.messages.0.message', 'Staff-only history')
-                ->where('totalConversationCount', 1));
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->has('conversations', 1)
+                    ->where('conversations.0.id', $staffConversation->id)
+                    ->where('conversations.0.channel', ChatConversationChannel::Staff->value)
+                    ->where('selectedConversation.id', $staffConversation->id)
+                    ->has('selectedConversation.messages', 1)
+                    ->where('selectedConversation.messages.0.message', 'Staff-only history')
+                    ->where('totalConversationCount', 1),
+            );
 
         $this->assertDatabaseHas('chat_messages', [
             'id' => $botMessage->id,
@@ -218,14 +225,16 @@ class ChatConversationSupportTest extends TestCase
         $this->actingAs($admin, 'web')
             ->get('/support/conversations?status=bot')
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->has('conversations', 1)
-                ->where('conversations.0.id', $botConversation->id)
-                ->where('conversations.0.channel', ChatConversationChannel::Bot->value)
-                ->where('selectedConversation.id', $botConversation->id)
-                ->has('selectedConversation.messages', 1)
-                ->where('selectedConversation.messages.0.message', 'Bot-only history')
-                ->where('totalConversationCount', 1));
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->has('conversations', 1)
+                    ->where('conversations.0.id', $botConversation->id)
+                    ->where('conversations.0.channel', ChatConversationChannel::Bot->value)
+                    ->where('selectedConversation.id', $botConversation->id)
+                    ->has('selectedConversation.messages', 1)
+                    ->where('selectedConversation.messages.0.message', 'Bot-only history')
+                    ->where('totalConversationCount', 1),
+            );
     }
 
     public function test_unread_filter_includes_latest_conversation_with_unread_customer_history(): void
@@ -260,13 +269,21 @@ class ChatConversationSupportTest extends TestCase
             'message' => 'A read message',
             'is_read' => true,
         ]);
+        $readConversation->messages()->create([
+            'sender_type' => 'customer',
+            'message' => 'Already has a receipt timestamp',
+            'is_read' => false,
+            'read_at' => now(),
+        ]);
 
         $this->actingAs($admin, 'web')
             ->get('/support/conversations?status=unread')
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->has('conversations', 1)
-                ->where('conversations.0.id', $latestConversation->id));
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->has('conversations', 1)
+                    ->where('conversations.0.id', $latestConversation->id),
+            );
     }
 
     public function test_support_can_search_for_customers_to_start_a_chat(): void
@@ -326,8 +343,8 @@ class ChatConversationSupportTest extends TestCase
         $this->assertDatabaseCount('chat_messages', 0);
         Event::assertDispatched(
             ChatConversationStatusChanged::class,
-            fn (ChatConversationStatusChanged $event) => $event->conversation->is($conversation)
-                && $event->previousStatus === null,
+            fn(ChatConversationStatusChanged $event) => $event->conversation->is($conversation) &&
+                $event->previousStatus === null,
         );
     }
 
@@ -357,7 +374,7 @@ class ChatConversationSupportTest extends TestCase
         $this->assertSame($admin->id, $conversation->fresh()->agent_id);
         Event::assertDispatched(
             ChatConversationStatusChanged::class,
-            fn (ChatConversationStatusChanged $event) => $event->previousStatus === ChatConversationStatus::WaitingAgent,
+            fn(ChatConversationStatusChanged $event) => $event->previousStatus === ChatConversationStatus::WaitingAgent,
         );
         $this->assertDatabaseCount('chat_messages', 0);
     }
@@ -423,21 +440,21 @@ class ChatConversationSupportTest extends TestCase
 
         Event::assertDispatched(
             ChatConversationStarted::class,
-            fn (ChatConversationStarted $event) => $event->conversation->is($newConversation)
-                && $event->broadcastWith() === [
+            fn(ChatConversationStarted $event) => $event->conversation->is($newConversation) &&
+                $event->broadcastWith() === [
                     'channel' => 'staff',
                     'conversation_id' => $newConversation->id,
                     'status' => 'with_agent',
-                ]
-                && $event->broadcastOn()[0]->name === 'private-App.Models.User.'.$customer->id,
+                ] &&
+                $event->broadcastOn()[0]->name === 'private-App.Models.User.' . $customer->id,
         );
         Event::assertDispatched(
             ChatMessageCreated::class,
-            fn (ChatMessageCreated $event) => $event->broadcastWith()['channel'] === 'staff'
-                && $event->broadcastWith()['conversation_id'] === $newConversation->id
-                && $event->broadcastWith()['status'] === 'with_agent'
-                && collect($event->broadcastOn())->contains(
-                    fn ($channel) => $channel->name === 'private-App.Models.User.'.$customer->id,
+            fn(ChatMessageCreated $event) => $event->broadcastWith()['channel'] === 'staff' &&
+                $event->broadcastWith()['conversation_id'] === $newConversation->id &&
+                $event->broadcastWith()['status'] === 'with_agent' &&
+                collect($event->broadcastOn())->contains(
+                    fn($channel) => $channel->name === 'private-App.Models.User.' . $customer->id,
                 ),
         );
         Notification::assertSentTo($customer, ChatMessageNotification::class);
@@ -462,6 +479,55 @@ class ChatConversationSupportTest extends TestCase
             ->assertJsonPath('data.conversation_id', $botConversation->id)
             ->assertJsonPath('data.channel', 'bot')
             ->assertJsonPath('data.status', 'bot');
+    }
+
+    public function test_admin_can_reply_and_opening_a_conversation_updates_receipts(): void
+    {
+        $admin = $this->supportAdmin();
+        $customer = User::factory()->create();
+        $conversation = ChatConversation::query()->create([
+            'user_id' => $customer->id,
+            'channel' => ChatConversationChannel::Staff,
+            'status' => ChatConversationStatus::WithAgent,
+            'agent_id' => $admin->id,
+        ]);
+        $customerMessage = $conversation->messages()->create([
+            'sender_type' => 'customer',
+            'message' => 'I need help.',
+            'is_read' => false,
+        ]);
+        $replyTarget = $conversation->messages()->create([
+            'sender_type' => 'agent',
+            'message' => 'How can I help?',
+            'is_read' => false,
+        ]);
+        Event::fake([ChatMessageCreated::class, ChatMessageReceiptsUpdated::class]);
+        Notification::fake();
+
+        $this->actingAs($admin, 'web')
+            ->get("/support/conversations?conversation={$conversation->id}")
+            ->assertOk();
+
+        $this->assertDatabaseHas('chat_messages', [
+            'id' => $customerMessage->id,
+            'is_read' => true,
+        ]);
+        $this->assertNotNull($customerMessage->fresh()->read_at);
+
+        $this->actingAs($admin, 'web')
+            ->post("/support/conversations/{$conversation->id}/messages", [
+                'message' => 'Please restart your router.',
+                'reply_to_message_id' => $replyTarget->id,
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('chat_messages', [
+            'conversation_id' => $conversation->id,
+            'sender_type' => 'agent',
+            'message' => 'Please restart your router.',
+            'reply_to_message_id' => $replyTarget->id,
+        ]);
+        Event::assertDispatched(ChatMessageReceiptsUpdated::class);
     }
 
     private function supportAdmin(): Admin
