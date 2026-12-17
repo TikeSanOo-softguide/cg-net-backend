@@ -630,7 +630,8 @@
         "view_all_transactions": "View all transactions",
         "yes": "Yes",
         "address": "Address",
-        "due_date": "Due Date"
+        "due_date": "Due Date",
+        "more_selected": "more selected"
     },
     "csv": {
         "import_errors": {
@@ -1802,6 +1803,35 @@
             "load": "Unable to load service request reports.",
             "network": "A network error prevented the report from loading."
         },
+        "failure_types": {
+            "description": "Failure reports grouped by failure type",
+            "empty": "No failure types are configured.",
+            "title": "Failure Types"
+        },
+        "installation_packages": {
+            "description": "Installation requests grouped by selected package",
+            "title": "Requested Installation Packages",
+            "tooltip": {
+                "count": "Count",
+                "package_name": "Package Name",
+                "total": "Total",
+                "total_quantity": "Total quantity",
+                "total_requests": "Total requests"
+            }
+        },
+        "change_plan_packages": {
+            "current_package": "Current Package",
+            "current_package_filter_placeholder": "Select current packages",
+            "current_service_type": "Current Service Type",
+            "description": "Change package requests grouped by service type and package combination",
+            "empty": "No change package requests for the selected filters.",
+            "new_package": "New Package",
+            "new_package_filter_placeholder": "Select new packages",
+            "no": "No.",
+            "request_count": "Request Count",
+            "request_package_service_type": "Request Package Service Type",
+            "title": "Change Package Requests"
+        },
         "filters": {
             "all_request_types": "All request types",
             "all_statuses": "All statuses",
@@ -1837,7 +1867,13 @@
             "pending_note": "Currently under review",
             "pending_requests": "Pending Requests",
             "total_note": "Requests in this period",
-            "total_requests": "Total Requests"
+            "total_requests": "Total Requests",
+            "cancelled_requests": "Cancelled Requests",
+            "cancelled_note": "Requests that have been cancelled"
+        },
+        "service_types": {
+            "description": "Requests grouped by service type recorded on each request",
+            "title": "Service Types"
         },
         "types": {
             "change_password": "Change Password",

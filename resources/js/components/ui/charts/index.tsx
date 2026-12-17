@@ -302,7 +302,87 @@ type PieSlice = {
     name: string;
     value: number;
     color: string;
+    quantity?: number;
+    breakdown?: { name: string; count: number }[];
 };
+
+type PackageDistributionTooltipEntry = {
+    name?: string;
+    value?: number | string;
+    payload?: PieSlice;
+};
+
+type PackageDistributionTooltipLabels = {
+    packageName: string;
+    count: string;
+    totalQuantity: string;
+    totalRequests: string;
+};
+
+type PackageDistributionTooltipProps = {
+    active?: boolean;
+    payload?: PackageDistributionTooltipEntry[];
+    labels: PackageDistributionTooltipLabels;
+};
+
+const defaultPackageDistributionTooltipLabels: PackageDistributionTooltipLabels = {
+    packageName: 'Package Name',
+    count: 'Count',
+    totalQuantity: 'Total quantity',
+    totalRequests: 'Total requests',
+};
+
+function PackageDistributionTooltip({ active, payload, labels }: PackageDistributionTooltipProps) {
+    const entry = payload?.[0];
+    const slice = entry?.payload;
+
+    if (!active || !slice?.breakdown) {
+        return null;
+    }
+
+    const totalQuantity = Number(slice.quantity ?? 0);
+    const totalApplications = Number(entry?.value ?? slice.value);
+
+    return (
+        <div className="max-h-64 min-w-[15rem] max-w-[22rem] overflow-y-auto rounded-[10px] border border-border/70 bg-card p-3 shadow-md">
+            <div className="mb-2 flex items-center justify-between gap-3">
+                <p className="flex min-w-0 items-center gap-1.5 text-[12px] font-medium text-foreground">
+                    <span className="size-2 shrink-0 rounded-[2px]" style={{ background: slice.color }} />
+                    <span className="truncate">{slice.name}</span>
+                </p>
+                <span className="shrink-0 text-[11px] font-semibold tabular-nums text-foreground">
+                    {labels.totalQuantity}: {totalQuantity.toLocaleString()}
+                </span>
+            </div>
+            <table className="w-full text-[11px]">
+                <thead>
+                    <tr className="border-b border-border/70 text-left text-muted-foreground">
+                        <th className="pb-1 pr-3 font-medium">{labels.packageName}</th>
+                        <th className="pb-1 text-right font-medium">{labels.count}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {slice.breakdown.map((item) => (
+                        <tr key={item.name}>
+                            <td className="max-w-[15rem] break-words whitespace-normal py-0.5 pr-3 text-foreground">
+                                {item.name}
+                            </td>
+                            <td className="py-0.5 text-right tabular-nums text-foreground">
+                                {item.count.toLocaleString()}
+                            </td>
+                        </tr>
+                    ))}
+                    <tr className="border-t border-border/70 font-semibold">
+                        <td className="pt-1.5 pr-3 text-foreground">{labels.totalRequests}</td>
+                        <td className="pt-1.5 text-right tabular-nums text-foreground">
+                            {totalApplications.toLocaleString()}
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    );
+}
 
 type DonutTooltipEntry = {
     name?: string;
@@ -506,6 +586,9 @@ type DistributionChartProps = {
     total?: number;
     totalLabel?: string;
     className?: string;
+    large?: boolean;
+    tooltipLabels?: PackageDistributionTooltipLabels;
+    centerLabel?: string;
 };
 
 export function DistributionChart({
@@ -516,6 +599,9 @@ export function DistributionChart({
     total,
     totalLabel,
     className,
+    large = false,
+    tooltipLabels = defaultPackageDistributionTooltipLabels,
+    centerLabel = 'Total',
 }: DistributionChartProps) {
     const hasData = data.some((item) => item.value > 0);
     const denominator = data.reduce((sum, item) => sum + item.value, 0);
@@ -539,10 +625,16 @@ export function DistributionChart({
                 }
                 className="flex flex-row items-start justify-between gap-3 space-y-0 px-4 pb-2 pt-3.5 sm:px-5"
             />
-            <CardContent className="grid min-h-44 grid-cols-2 items-center gap-3 px-4 pb-4 pt-1 sm:px-5">
+            <CardContent
+                className={
+                    large
+                        ? 'grid min-h-[24rem] grid-cols-1 items-center gap-3 px-4 pb-4 pt-1 sm:px-5 lg:grid-cols-2'
+                        : 'grid min-h-44 grid-cols-2 items-center gap-3 px-4 pb-4 pt-1 sm:px-5'
+                }
+            >
                 {hasData ? (
                     <>
-                        <div className="relative h-40 min-w-0">
+                        <div className={`relative ${large ? 'h-[22rem] sm:h-[28rem]' : 'h-40'} min-w-0`}>
                             <ResponsiveContainer width="100%" height="100%">
                                 <PieChart accessibilityLayer={false} style={{ outline: 'none' }}>
                                     <Pie
@@ -553,7 +645,7 @@ export function DistributionChart({
                                         cx="50%"
                                         cy="50%"
                                         innerRadius="58%"
-                                        outerRadius="82%"
+                                        outerRadius={large ? '92%' : '82%'}
                                         startAngle={90}
                                         endAngle={-270}
                                         paddingAngle={1.5}
@@ -572,10 +664,16 @@ export function DistributionChart({
                                             />
                                         ))}
                                     </Pie>
+                                    {data.some((slice) => slice.breakdown) ? (
+                                        <Tooltip
+                                            cursor={false}
+                                            content={<PackageDistributionTooltip labels={tooltipLabels} />}
+                                        />
+                                    ) : null}
                                 </PieChart>
                             </ResponsiveContainer>
                             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                                <span className="text-[10px] text-muted-foreground">Total</span>
+                                <span className="text-[10px] text-muted-foreground">{centerLabel}</span>
                                 <span className="font-heading text-lg font-semibold tabular-nums">
                                     {total?.toLocaleString() ?? denominator.toLocaleString()}
                                 </span>
