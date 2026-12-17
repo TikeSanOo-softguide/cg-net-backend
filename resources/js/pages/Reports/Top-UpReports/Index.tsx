@@ -36,7 +36,17 @@ type Filters = {
     amount: string;
 };
 
+type CardHistoryDrilldown = {
+    status?: string;
+    office?: string;
+    amount?: string;
+    from?: string;
+    to?: string;
+    remaining?: boolean;
+};
+
 type Props = {
+    canViewCardHistory: boolean;
     filters: Filters;
     years: { value: string; label: string }[];
     summary: {
@@ -56,9 +66,16 @@ type Props = {
             remaining_value: number;
         };
     };
-    trend: { label: string; generated: number; redeemed: number }[];
+    trend: {
+        label: string;
+        period_start: string;
+        period_end: string;
+        generated: number;
+        redeemed: number;
+    }[];
     hasCards: boolean;
     officeDistribution: {
+        id: number;
         name_en: string | null;
         name_mm: string | null;
         name_zh: string | null;
@@ -127,6 +144,7 @@ function OfficeValueTooltip({ active, label, payload, salesLabel, remainingLabel
 }
 
 export default function TopUpReportsIndex({
+    canViewCardHistory,
     filters: reportFilters,
     years,
     summary,
@@ -145,6 +163,32 @@ export default function TopUpReportsIndex({
         setFilters(reportFilters);
         setDateError(undefined);
     }, [reportFilters]);
+
+    const openCardHistory = (overrides: CardHistoryDrilldown = {}) => {
+        const query: Record<string, string> = {
+            batch: 'all',
+            from: overrides.from ?? reportFilters.from,
+            to: overrides.to ?? reportFilters.to,
+        };
+        const office = overrides.office ?? reportFilters.office;
+        const amount = overrides.amount ?? reportFilters.amount;
+
+        if (office !== 'all') {
+            query.office = office;
+        }
+        if (amount !== 'all') {
+            query.amount = amount;
+        }
+        if (overrides.status) {
+            query.status = overrides.status;
+        }
+        if (overrides.remaining) {
+            query.remaining = '1';
+        }
+        query.return_to = `${window.location.pathname}${window.location.search}`;
+
+        router.get('/top-up-cards/card-history', query);
+    };
 
     const resetFilters = () => router.get('/reports/top-ups', {}, { preserveState: false, replace: true });
 
@@ -179,19 +223,24 @@ export default function TopUpReportsIndex({
 
     const inventoryStatusCards = [
         {
+            key: 'total_cards',
             label: t('top_up_report.total_cards'),
             value: `${formatTopUpNumber(summary.total_card_value)} ${TOP_UP_CARD_CURRENCY}`,
+            count: summary.total_cards,
             icon: TicketPlus,
             detail: t('top_up_cards.card_count_detail').replace(':count', numberFormat.format(summary.total_cards)),
+            drilldown: {},
             className: 'border-border/70',
             iconClassName: 'bg-primary/10 text-primary',
         },
         {
+            key: 'best_selling',
             label: t('top_up_report.best_selling_card_type'),
             value:
                 summary.best_selling_amount === null
                     ? '—'
                     : `${formatTopUpNumber(summary.best_selling_amount)} ${TOP_UP_CARD_CURRENCY}`,
+            count: summary.best_selling_cards,
             detail:
                 summary.best_selling_cards > 0
                     ? t('top_up_report.best_selling_detail').replace(
@@ -199,50 +248,66 @@ export default function TopUpReportsIndex({
                           numberFormat.format(summary.best_selling_cards),
                       )
                     : undefined,
+            drilldown:
+                summary.best_selling_amount === null
+                    ? null
+                    : { status: 'used', amount: String(summary.best_selling_amount) },
             icon: TicketPlus,
             className: 'border-border/70',
             iconClassName: 'bg-primary/10 text-primary',
         },
         {
+            key: 'used_cards',
             label: t('top_up_cards.total_used_card_value_summary'),
             value: `${formatTopUpNumber(summary.current_inventory_status.used_value)} ${TOP_UP_CARD_CURRENCY}`,
+            count: summary.current_inventory_status.used_cards,
             detail: t('top_up_cards.card_count_detail').replace(
                 ':count',
                 numberFormat.format(summary.current_inventory_status.used_cards),
             ),
+            drilldown: { status: 'used' },
             icon: CircleCheck,
             className: 'border-amber-500/25',
             iconClassName: 'bg-amber-500/10 text-amber-600 dark:text-amber-300',
         },
         {
+            key: 'blocked_cards',
             label: t('top_up_cards.total_blocked_card_value_summary'),
             value: `${formatTopUpNumber(summary.current_inventory_status.blocked_value)} ${TOP_UP_CARD_CURRENCY}`,
+            count: summary.current_inventory_status.blocked_cards,
             detail: t('top_up_cards.card_count_detail').replace(
                 ':count',
                 numberFormat.format(summary.current_inventory_status.blocked_cards),
             ),
+            drilldown: { status: 'blocked' },
             icon: Ban,
             className: 'border-red-500/25',
             iconClassName: 'bg-red-500/10 text-red-600 dark:text-red-300',
         },
         {
+            key: 'expired_cards',
             label: t('top_up_cards.total_expired_card_value_summary'),
             value: `${formatTopUpNumber(summary.current_inventory_status.expired_value)} ${TOP_UP_CARD_CURRENCY}`,
+            count: summary.current_inventory_status.expired_cards,
             detail: t('top_up_cards.card_count_detail').replace(
                 ':count',
                 numberFormat.format(summary.current_inventory_status.expired_cards),
             ),
+            drilldown: { status: 'expired' },
             icon: CalendarX,
             className: 'border-orange-500/25',
             iconClassName: 'bg-orange-500/10 text-orange-600 dark:text-orange-300',
         },
         {
+            key: 'remaining_cards',
             label: t('top_up_cards.total_remaining_card_value_summary'),
             value: `${formatTopUpNumber(summary.current_inventory_status.remaining_value)} ${TOP_UP_CARD_CURRENCY}`,
+            count: summary.current_inventory_status.remaining_cards,
             detail: t('top_up_cards.card_count_detail').replace(
                 ':count',
                 numberFormat.format(summary.current_inventory_status.remaining_cards),
             ),
+            drilldown: { status: 'active', remaining: true },
             icon: CreditCard,
             className: 'border-emerald-500/25',
             iconClassName: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-300',
@@ -446,30 +511,53 @@ export default function TopUpReportsIndex({
                     </Card>
                 </form>
 
+                {canViewCardHistory ? (
+                    <p className="text-xs text-muted-foreground">{t('top_up_report.drill_down_hint')}</p>
+                ) : null}
+
                 <section aria-label={t('top_up_report.current_inventory_status')}>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                        {inventoryStatusCards.map(({ label, value, detail, icon: Icon, className, iconClassName }) => (
-                            <Card key={label} className={`gap-2 py-4 ${className}`}>
-                                <CardContent className="flex items-start justify-between gap-3">
-                                    <div className="min-w-0">
-                                        <p className="text-xs text-muted-foreground">{label}</p>
-                                        <p className="mt-2 break-words font-heading text-xl font-semibold tabular-nums sm:text-2xl">
-                                            {isLoading ? '—' : value}
-                                        </p>
-                                        {detail ? (
-                                            <p className="mt-1 text-sm font-semibold text-muted-foreground">
-                                                {isLoading ? '' : detail}
-                                            </p>
-                                        ) : null}
-                                    </div>
-                                    <span
-                                        className={`inline-flex size-8 shrink-0 items-center justify-center rounded-lg ${iconClassName}`}
+                        {inventoryStatusCards.map(
+                            ({ key, label, value, detail, count, drilldown, icon: Icon, className, iconClassName }) => {
+                                const card = (
+                                    <Card className={`gap-2 py-4 ${className}`}>
+                                        <CardContent className="flex items-start justify-between gap-3">
+                                            <div className="min-w-0">
+                                                <p className="text-xs text-muted-foreground">{label}</p>
+                                                <p className="mt-2 break-words font-heading text-xl font-semibold tabular-nums sm:text-2xl">
+                                                    {isLoading ? '—' : value}
+                                                </p>
+                                                {detail ? (
+                                                    <p className="mt-1 text-sm font-semibold text-muted-foreground">
+                                                        {isLoading ? '' : detail}
+                                                    </p>
+                                                ) : null}
+                                            </div>
+                                            <span
+                                                className={`inline-flex size-8 shrink-0 items-center justify-center rounded-lg ${iconClassName}`}
+                                            >
+                                                <Icon className="size-4" aria-hidden="true" />
+                                            </span>
+                                        </CardContent>
+                                    </Card>
+                                );
+
+                                return canViewCardHistory && drilldown && count > 0 ? (
+                                    <button
+                                        key={key}
+                                        type="button"
+                                        className="w-full cursor-pointer rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                        aria-label={`${label}. ${t('top_up_cards.view_cards')}`}
+                                        disabled={isLoading}
+                                        onClick={() => openCardHistory(drilldown)}
                                     >
-                                        <Icon className="size-4" aria-hidden="true" />
-                                    </span>
-                                </CardContent>
-                            </Card>
-                        ))}
+                                        {card}
+                                    </button>
+                                ) : (
+                                    <div key={key}>{card}</div>
+                                );
+                            },
+                        )}
                     </div>
                 </section>
 
@@ -478,6 +566,8 @@ export default function TopUpReportsIndex({
                         <TrendChart
                             data={trend.map((point) => ({
                                 date: point.label,
+                                period_start: point.period_start,
+                                period_end: point.period_end,
                                 generated: point.generated,
                                 redeemed: point.redeemed,
                             }))}
@@ -497,6 +587,28 @@ export default function TopUpReportsIndex({
                                     color: '#14B8A6',
                                 },
                             ]}
+                            onPointClick={
+                                canViewCardHistory
+                                    ? (point, seriesKey) =>
+                                          openCardHistory({
+                                              from: point.period_start,
+                                              to: point.period_end,
+                                              status: seriesKey === 'redeemed' ? 'used' : undefined,
+                                          })
+                                    : undefined
+                            }
+                            onSeriesClick={
+                                canViewCardHistory
+                                    ? (seriesKey) =>
+                                          openCardHistory({
+                                              status: seriesKey === 'redeemed' ? 'used' : undefined,
+                                          })
+                                    : undefined
+                            }
+                            seriesAriaLabel={(_, label) => `${label}. ${t('top_up_cards.view_cards')}`}
+                            pointAriaLabel={(point, seriesKey) =>
+                                `${seriesKey === 'redeemed' ? t('top_up_report.redeemed') : t('top_up_report.generated')}, ${point.date}: ${numberFormat.format(seriesKey === 'redeemed' ? point.redeemed : point.generated)}. ${t('top_up_cards.view_cards')}`
+                            }
                         />
 
                         <DistributionChart
@@ -510,6 +622,16 @@ export default function TopUpReportsIndex({
                             icon={<PieChartIcon className="size-3.5" strokeWidth={1.85} />}
                             total={summary.total_sales_value}
                             totalLabel={TOP_UP_CARD_CURRENCY}
+                            onSliceClick={
+                                canViewCardHistory
+                                    ? (index) => {
+                                          const office = officeDistribution[index];
+                                          if (office) {
+                                              openCardHistory({ office: String(office.id), status: 'used' });
+                                          }
+                                      }
+                                    : undefined
+                            }
                         />
                     </div>
 
@@ -593,6 +715,20 @@ export default function TopUpReportsIndex({
                                                     fill="#4F46E5"
                                                     radius={[4, 4, 0, 0]}
                                                     maxBarSize={48}
+                                                    style={{ cursor: canViewCardHistory ? 'pointer' : 'default' }}
+                                                    onClick={
+                                                        canViewCardHistory
+                                                            ? (_, index) => {
+                                                                  const office = officeDistribution[index];
+                                                                  if (office) {
+                                                                      openCardHistory({
+                                                                          office: String(office.id),
+                                                                          status: 'used',
+                                                                      });
+                                                                  }
+                                                              }
+                                                            : undefined
+                                                    }
                                                 />
                                                 <Bar
                                                     dataKey="remaining"
@@ -600,6 +736,21 @@ export default function TopUpReportsIndex({
                                                     fill="#14B8A6"
                                                     radius={[4, 4, 0, 0]}
                                                     maxBarSize={48}
+                                                    style={{ cursor: canViewCardHistory ? 'pointer' : 'default' }}
+                                                    onClick={
+                                                        canViewCardHistory
+                                                            ? (_, index) => {
+                                                                  const office = officeDistribution[index];
+                                                                  if (office) {
+                                                                      openCardHistory({
+                                                                          office: String(office.id),
+                                                                          status: 'active',
+                                                                          remaining: true,
+                                                                      });
+                                                                  }
+                                                              }
+                                                            : undefined
+                                                    }
                                                 />
                                             </BarChart>
                                         </ResponsiveContainer>
@@ -631,17 +782,56 @@ export default function TopUpReportsIndex({
                                             </thead>
                                             <tbody>
                                                 {officeDistribution.map((office) => (
-                                                    <tr
-                                                        key={`${office.code ?? 'unassigned'}-${officeName(office)}`}
-                                                        className="border-b last:border-0"
-                                                    >
+                                                    <tr key={office.id} className="border-b last:border-0">
                                                         <th scope="row" className="px-3 py-2.5 font-medium">
-                                                            {office.code ? `${office.code} · ` : ''}
-                                                            {officeName(office) ?? t('top_up_report.unassigned')}
+                                                            {canViewCardHistory ? (
+                                                                <button
+                                                                    type="button"
+                                                                    className="cursor-pointer text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                                    onClick={() =>
+                                                                        openCardHistory({ office: String(office.id) })
+                                                                    }
+                                                                >
+                                                                    {office.code ? `${office.code} · ` : ''}
+                                                                    {officeName(office) ??
+                                                                        t('top_up_report.unassigned')}
+                                                                </button>
+                                                            ) : (
+                                                                <>
+                                                                    {office.code ? `${office.code} · ` : ''}
+                                                                    {officeName(office) ??
+                                                                        t('top_up_report.unassigned')}
+                                                                </>
+                                                            )}
                                                         </th>
                                                         <td className="px-3 py-2.5">
                                                             {office.best_selling_amount === null ? (
                                                                 '—'
+                                                            ) : canViewCardHistory ? (
+                                                                <button
+                                                                    type="button"
+                                                                    className="cursor-pointer text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                                    onClick={() =>
+                                                                        openCardHistory({
+                                                                            office: String(office.id),
+                                                                            amount: String(office.best_selling_amount),
+                                                                            status: 'used',
+                                                                        })
+                                                                    }
+                                                                >
+                                                                    <span className="font-medium">
+                                                                        {formatTopUpNumber(office.best_selling_amount)}{' '}
+                                                                        {TOP_UP_CARD_CURRENCY}
+                                                                    </span>
+                                                                    <span className="mt-0.5 block text-muted-foreground">
+                                                                        {t('top_up_report.best_selling_detail').replace(
+                                                                            ':count',
+                                                                            numberFormat.format(
+                                                                                office.best_selling_cards,
+                                                                            ),
+                                                                        )}
+                                                                    </span>
+                                                                </button>
                                                             ) : (
                                                                 <>
                                                                     <span className="font-medium">
@@ -660,18 +850,86 @@ export default function TopUpReportsIndex({
                                                             )}
                                                         </td>
                                                         <td className="px-3 py-2.5 text-right tabular-nums">
-                                                            {numberFormat.format(office.sold_cards)}
+                                                            {canViewCardHistory ? (
+                                                                <button
+                                                                    type="button"
+                                                                    className="cursor-pointer hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                                    onClick={() =>
+                                                                        openCardHistory({
+                                                                            office: String(office.id),
+                                                                            status: 'used',
+                                                                        })
+                                                                    }
+                                                                >
+                                                                    {numberFormat.format(office.sold_cards)}
+                                                                </button>
+                                                            ) : (
+                                                                numberFormat.format(office.sold_cards)
+                                                            )}
                                                         </td>
                                                         <td className="px-3 py-2.5 text-right font-medium tabular-nums">
-                                                            {formatTopUpNumber(office.sales_value)}{' '}
-                                                            {TOP_UP_CARD_CURRENCY}
+                                                            {canViewCardHistory ? (
+                                                                <button
+                                                                    type="button"
+                                                                    className="cursor-pointer hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                                    onClick={() =>
+                                                                        openCardHistory({
+                                                                            office: String(office.id),
+                                                                            status: 'used',
+                                                                        })
+                                                                    }
+                                                                >
+                                                                    {formatTopUpNumber(office.sales_value)}{' '}
+                                                                    {TOP_UP_CARD_CURRENCY}
+                                                                </button>
+                                                            ) : (
+                                                                <>
+                                                                    {formatTopUpNumber(office.sales_value)}{' '}
+                                                                    {TOP_UP_CARD_CURRENCY}
+                                                                </>
+                                                            )}
                                                         </td>
                                                         <td className="px-3 py-2.5 text-right tabular-nums">
-                                                            {numberFormat.format(office.remaining_cards)}
+                                                            {canViewCardHistory ? (
+                                                                <button
+                                                                    type="button"
+                                                                    className="cursor-pointer hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                                    onClick={() =>
+                                                                        openCardHistory({
+                                                                            office: String(office.id),
+                                                                            status: 'active',
+                                                                            remaining: true,
+                                                                        })
+                                                                    }
+                                                                >
+                                                                    {numberFormat.format(office.remaining_cards)}
+                                                                </button>
+                                                            ) : (
+                                                                numberFormat.format(office.remaining_cards)
+                                                            )}
                                                         </td>
                                                         <td className="px-3 py-2.5 text-right font-medium tabular-nums">
-                                                            {formatTopUpNumber(office.remaining_value)}{' '}
-                                                            {TOP_UP_CARD_CURRENCY}
+                                                            {canViewCardHistory ? (
+                                                                <button
+                                                                    type="button"
+                                                                    className="cursor-pointer hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                                    onClick={() =>
+                                                                        openCardHistory({
+                                                                            office: String(office.id),
+                                                                            status: 'active',
+                                                                            remaining: true,
+                                                                        })
+                                                                    }
+                                                                >
+                                                                    {formatTopUpNumber(office.remaining_value)}{' '}
+                                                                    {TOP_UP_CARD_CURRENCY}
+                                                                </button>
+                                                            ) : (
+                                                                <>
+                                                                    {formatTopUpNumber(office.remaining_value)}{' '}
+                                                                    {TOP_UP_CARD_CURRENCY}
+                                                                </>
+                                                            )}
                                                         </td>
                                                     </tr>
                                                 ))}

@@ -2525,6 +2525,7 @@
         "current_inventory_status": "当前卡片库存状态",
         "date_range": "日期范围",
         "denomination": "充值面值",
+        "drill_down_hint": "选择卡片、图表数据点或办公室数值，查看对应卡片。",
         "generated": "已生成",
         "invalid_date_range": "结束日期必须等于或晚于开始日期。",
         "left_cards": "未充值",

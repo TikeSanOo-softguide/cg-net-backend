@@ -2525,6 +2525,7 @@
         "current_inventory_status": "Current inventory status",
         "date_range": "Date range",
         "denomination": "Card value",
+        "drill_down_hint": "Select a card, chart point, or office value to view matching cards.",
         "generated": "Generated",
         "invalid_date_range": "End date must be on or after the start date.",
         "left_cards": "Available cards",

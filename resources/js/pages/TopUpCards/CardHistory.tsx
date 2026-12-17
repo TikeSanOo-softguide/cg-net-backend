@@ -3,9 +3,11 @@ import { Head, router } from '@inertiajs/react';
 
 import { PageContent } from '@/components/PageContent';
 import { PageHeader } from '@/components/PageHeader';
+import { BackButton } from '@/components/BackButton';
 import type { Paginated } from '@/components/Pagination';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/useTranslation';
+import { useReturnTo } from '@/hooks/useReturnTo';
 import { CardHistoryFilters, type TopUpCardRow } from '@/lib/top-up-cards';
 import { Ban, CalendarX, ClipboardCheck, CreditCard, TicketIcon } from 'lucide-react';
 import { StatCard } from '@/components/StatCard';
@@ -14,7 +16,7 @@ import { TopUpCardHistoryTable, type CardHistoryExportStatus } from '@/component
 type Props = {
     cards: Paginated<TopUpCardRow>;
     canViewPins: boolean;
-    amounts: number[];
+    amounts: string[];
     batches: {
         id: number;
         batch_no: string;
@@ -52,6 +54,8 @@ function visitIndex(filters: CardHistoryFilters, onStart?: () => void, onFinish?
             office: filters.office || undefined,
             from: filters.from || undefined,
             to: filters.to || undefined,
+            remaining: filters.remaining ? '1' : undefined,
+            return_to: filters.return_to,
             sort: filters.sort || 'created_at',
             direction: filters.direction || 'desc',
         },
@@ -67,6 +71,7 @@ function visitIndex(filters: CardHistoryFilters, onStart?: () => void, onFinish?
 
 export default function CardHistory({ cards, batches, canViewPins, amounts, offices, stats, filters }: Props) {
     const { t } = useTranslation();
+    const returnTo = useReturnTo('');
     const [search, setSearch] = useState(filters.search);
     const [tableLoading, setTableLoading] = useState(false);
     const [exportStatus, setExportStatus] = useState<CardHistoryExportStatus | null>(null);
@@ -128,7 +133,10 @@ export default function CardHistory({ cards, batches, canViewPins, amounts, offi
         <>
             <Head title={t('menu.card_history')} />
             <PageContent>
-                <PageHeader />
+                <div className="flex items-center justify-between gap-3">
+                    <PageHeader />
+                    {returnTo ? <BackButton href={returnTo} /> : null}
+                </div>
                 <StatCard items={cardList} className="xl:grid-cols-5" />
                 {exportStatus ? (
                     <div

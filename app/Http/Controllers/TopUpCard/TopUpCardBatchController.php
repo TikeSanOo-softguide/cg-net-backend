@@ -68,7 +68,7 @@ class TopUpCardBatchController extends Controller
                     $query->whereLike('serial_no', '%' . $cardFilters['search'] . '%');
                 })
                 ->when($cardFilters['status'] !== '', function ($query) use ($cardFilters): void {
-                    $query->where('status', $cardFilters['status']);
+                    $query->whereEffectiveStatus(TopUpCardStatus::from($cardFilters['status']));
                 })
                 ->when($cardFilters['amount'] !== '' && is_numeric($cardFilters['amount']), function ($query) use (
                     $cardFilters,
@@ -114,7 +114,7 @@ class TopUpCardBatchController extends Controller
                                 ? Crypt::decryptString($card->pin_encrypted)
                                 : null,
                         'amount' => $card->amount,
-                        'status' => $card->status->value,
+                        'status' => $card->effectiveStatus()->value,
                         'activated_at' => $card->activated_at?->toDateString(),
                         'expires_at' => $card->expires_at?->toDateString(),
                         'redeemed_at' => $card->redeemed_at?->toIso8601String(),
@@ -154,16 +154,16 @@ class TopUpCardBatchController extends Controller
             $cardStats = [
                 'total_cards' => (clone $statsQuery)->count(),
                 'total_value' => (int) (clone $statsQuery)->sum('amount'),
-                'pending_cards' => (clone $statsQuery)->where('status', TopUpCardStatus::Pending)->count(),
-                'active_cards' => (clone $statsQuery)->where('status', TopUpCardStatus::Active)->count(),
-                'used_cards' => (clone $statsQuery)->where('status', TopUpCardStatus::Used)->count(),
-                'expired_cards' => (clone $statsQuery)->where('status', TopUpCardStatus::Expired)->count(),
-                'blocked_cards' => (clone $statsQuery)->where('status', TopUpCardStatus::Blocked)->count(),
-                'pending_value' => (int) (clone $statsQuery)->where('status', TopUpCardStatus::Pending)->sum('amount'),
-                'active_value' => (int) (clone $statsQuery)->where('status', TopUpCardStatus::Active)->sum('amount'),
-                'used_value' => (int) (clone $statsQuery)->where('status', TopUpCardStatus::Used)->sum('amount'),
-                'expired_value' => (int) (clone $statsQuery)->where('status', TopUpCardStatus::Expired)->sum('amount'),
-                'blocked_value' => (int) (clone $statsQuery)->where('status', TopUpCardStatus::Blocked)->sum('amount'),
+                'pending_cards' => (clone $statsQuery)->whereEffectiveStatus(TopUpCardStatus::Pending)->count(),
+                'active_cards' => (clone $statsQuery)->whereEffectiveStatus(TopUpCardStatus::Active)->count(),
+                'used_cards' => (clone $statsQuery)->whereEffectiveStatus(TopUpCardStatus::Used)->count(),
+                'expired_cards' => (clone $statsQuery)->whereEffectiveStatus(TopUpCardStatus::Expired)->count(),
+                'blocked_cards' => (clone $statsQuery)->whereEffectiveStatus(TopUpCardStatus::Blocked)->count(),
+                'pending_value' => (int) (clone $statsQuery)->whereEffectiveStatus(TopUpCardStatus::Pending)->sum('amount'),
+                'active_value' => (int) (clone $statsQuery)->whereEffectiveStatus(TopUpCardStatus::Active)->sum('amount'),
+                'used_value' => (int) (clone $statsQuery)->whereEffectiveStatus(TopUpCardStatus::Used)->sum('amount'),
+                'expired_value' => (int) (clone $statsQuery)->whereEffectiveStatus(TopUpCardStatus::Expired)->sum('amount'),
+                'blocked_value' => (int) (clone $statsQuery)->whereEffectiveStatus(TopUpCardStatus::Blocked)->sum('amount'),
             ];
         }
 

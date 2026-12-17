@@ -127,6 +127,7 @@ class TopUpReportController extends Controller
                 $inventory = $officeInventory->get($office->id);
 
                 return [
+                    'id' => (int) $office->id,
                     'name_en' => $office->name_en,
                     'name_mm' => $office->name_mm,
                     'name_zh' => $office->name_zh,
@@ -173,6 +174,7 @@ class TopUpReportController extends Controller
             ],
             'trend' => $trend,
             'hasCards' => $totalCards > 0,
+            'canViewCardHistory' => $request->user()?->can('top-up-cards.menu') ?? false,
             'officeDistribution' => $officeDistribution,
             'offices' => Office::query()
                 ->orderBy('cd')
@@ -217,7 +219,7 @@ class TopUpReportController extends Controller
 
     /**
      * @param  Collection<int, TopUpCard>  $dailyActivity
-     * @return Collection<int, array{label: string, generated: int, redeemed: int}>
+     * @return Collection<int, array{label: string, period_start: string, period_end: string, generated: int, redeemed: int}>
      */
     private function activitySeries(Collection $dailyActivity, Carbon $start, Carbon $end): Collection
     {
@@ -248,8 +250,12 @@ class TopUpReportController extends Controller
             $last = $end->copy()->startOfMonth();
             while ($cursor->lte($last)) {
                 $key = $cursor->format('Y-m');
+                $periodStart = $cursor->copy()->max($start);
+                $periodEnd = $cursor->copy()->endOfMonth()->min($end);
                 $series->push([
                     'label' => $cursor->format('M Y'),
+                    'period_start' => $periodStart->toDateString(),
+                    'period_end' => $periodEnd->toDateString(),
                     'generated' => (int) ($grouped[$key]['generated'] ?? 0),
                     'redeemed' => (int) ($grouped[$key]['redeemed'] ?? 0),
                 ]);
@@ -278,6 +284,8 @@ class TopUpReportController extends Controller
                 $key = $cursor->toDateString();
                 $series->push([
                     'label' => $labelStart->format('M j').'-'.$labelEnd->format('M j'),
+                    'period_start' => $labelStart->toDateString(),
+                    'period_end' => $labelEnd->toDateString(),
                     'generated' => (int) ($grouped[$key]['generated'] ?? 0),
                     'redeemed' => (int) ($grouped[$key]['redeemed'] ?? 0),
                 ]);
@@ -294,6 +302,8 @@ class TopUpReportController extends Controller
 
                 return [
                     'label' => Carbon::parse($day)->format('M j'),
+                    'period_start' => $date,
+                    'period_end' => $date,
                     'generated' => (int) ($counts['generated'] ?? 0),
                     'redeemed' => (int) ($counts['redeemed'] ?? 0),
                 ];

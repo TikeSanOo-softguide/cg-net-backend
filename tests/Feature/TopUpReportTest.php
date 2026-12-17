@@ -70,7 +70,9 @@ class TopUpReportTest extends TestCase
                     ->where('summary.current_inventory_status.remaining_value', 850)
                     ->where('summary.best_selling_amount', 250)
                     ->where('summary.best_selling_cards', 3)
+                    ->where('canViewCardHistory', true)
                     ->has('officeDistribution', 2)
+                    ->where('officeDistribution.0.id', $officeTwo->id)
                     ->where('officeDistribution.0.code', '02')
                     ->where('officeDistribution.0.best_selling_amount', 250)
                     ->where('officeDistribution.0.best_selling_cards', 3)
@@ -82,7 +84,9 @@ class TopUpReportTest extends TestCase
                     ->where('officeDistribution.1.best_selling_amount', 100)
                     ->where('officeDistribution.1.best_selling_cards', 2)
                     ->where('officeDistribution.1.sales_value', 700)
-                    ->where('officeDistribution.1.remaining_value', 350),
+                    ->where('officeDistribution.1.remaining_value', 350)
+                    ->where('trend.0.period_start', '2026-01-01')
+                    ->where('trend.0.period_end', '2026-01-31'),
             );
 
         $this->actingAs($admin, 'web')
@@ -141,6 +145,10 @@ class TopUpReportTest extends TestCase
                     ->where('summary.current_inventory_status.expired_value', 250)
                     ->where('summary.current_inventory_status.remaining_cards', 1)
                     ->where('summary.current_inventory_status.remaining_value', 250)
+                    ->where('trend.0.period_start', '2026-06-01')
+                    ->where('trend.0.period_end', '2026-06-07')
+                    ->where('trend.4.period_start', '2026-06-29')
+                    ->where('trend.4.period_end', '2026-06-30')
                     ->where('officeDistribution.0.remaining_cards', 1)
                     ->where('officeDistribution.0.remaining_value', 250),
             );
