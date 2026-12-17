@@ -3,6 +3,7 @@ import {
     ArrowDownToLine,
     ArrowUpFromLine,
     Banknote,
+    CalendarClockIcon,
     CircleAlert,
     CircleCheck,
     CreditCard,
@@ -20,6 +21,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { SearchableSelect } from '@/components/SearchableSelect';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { DateTimePicker } from '@/components/ui/date-time-picker';
 import { toast } from '@/hooks/use-toast';
 import { useReturnTo } from '@/hooks/useReturnTo';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -40,6 +42,9 @@ type SystemMoneyAccount = {
 
 type Summary = {
     checked_at: string | null;
+    type: 'full' | 'range';
+    window_start: string | null;
+    window_end: string | null;
     top_up_cards: {
         activated: CountedAmount;
         active: CountedAmount;
@@ -69,16 +74,22 @@ type Summary = {
 
 type SnapshotOption = {
     id: number;
+    type: 'full' | 'range';
     checked_at: string | null;
+    window_start: string | null;
+    window_end: string | null;
     notification_unread: boolean;
 };
 
 type Props = {
+    scanType: 'full' | 'range';
+    defaultWindow: { start: string; end: string };
     snapshot: Summary | null;
     snapshotId: number | null;
     snapshots: SnapshotOption[];
     run: {
         id: number;
+        type: 'full' | 'range';
         status: 'queued' | 'running' | 'completed' | 'failed';
         requested_at: string | null;
     } | null;
@@ -149,7 +160,14 @@ function MetricSection({ title, children }: { title: string; children: ReactNode
     );
 }
 
-export default function FinancialSummaryIndex({ snapshot, snapshotId, snapshots, run }: Props) {
+export default function FinancialSummaryIndex({
+    scanType,
+    defaultWindow,
+    snapshot,
+    snapshotId,
+    snapshots,
+    run,
+}: Props) {
     const { t, locale, timezone } = useTranslation();
     const returnTo = useReturnTo('/reports');
     const pollInFlight = useRef(false);
@@ -157,8 +175,19 @@ export default function FinancialSummaryIndex({ snapshot, snapshotId, snapshots,
     const notifiedRunId = useRef<number | null>(null);
     const [readSnapshotIds, setReadSnapshotIds] = useState<Set<number>>(() => new Set());
     const [submitting, setSubmitting] = useState(false);
+    const [rangeFrom, setRangeFrom] = useState(defaultWindow.start);
+    const [rangeTo, setRangeTo] = useState(defaultWindow.end);
     const hasActiveRun = run?.status === 'queued' || run?.status === 'running';
     const isRunning = submitting || hasActiveRun;
+
+    useEffect(() => {
+        if (scanType !== 'range') {
+            return;
+        }
+
+        setRangeFrom(defaultWindow.start);
+        setRangeTo(defaultWindow.end);
+    }, [scanType, defaultWindow.start, defaultWindow.end]);
 
     useEffect(() => {
         if (snapshotId === null) {
@@ -218,7 +247,7 @@ export default function FinancialSummaryIndex({ snapshot, snapshotId, snapshots,
 
             pollInFlight.current = true;
             router.reload({
-                only: ['snapshot', 'snapshotId', 'snapshots', 'run'],
+                only: ['snapshot', 'snapshotId', 'snapshots', 'run', 'scanType', 'defaultWindow'],
                 onFinish: () => {
                     pollInFlight.current = false;
                 },
@@ -265,13 +294,18 @@ export default function FinancialSummaryIndex({ snapshot, snapshotId, snapshots,
         setSubmitting(true);
         router.post(
             '/reports/financial-summary/check',
-            {},
+            scanType === 'range' ? { type: 'range', from: rangeFrom, to: rangeTo } : { type: 'full' },
             {
                 preserveScroll: true,
                 onFinish: () => setSubmitting(false),
             },
         );
     };
+
+    const scanTypeOptions = [
+        { value: 'full', label: t('financial_summary_report.scan_types.full') },
+        { value: 'range', label: t('financial_summary_report.scan_types.range') },
+    ];
 
     return (
         <>
@@ -327,24 +361,97 @@ export default function FinancialSummaryIndex({ snapshot, snapshotId, snapshots,
                             onValueChange={(value) =>
                                 router.get(
                                     '/reports/financial-summary',
-                                    { snapshot: value },
+                                    { type: scanType, snapshot: value },
                                     { preserveScroll: true, preserveState: true, replace: true },
                                 )
                             }
                         />
+                        <SearchableSelect
+                            value={scanType}
+                            options={scanTypeOptions}
+                            placeholder={t('financial_summary_report.select_scan_type')}
+                            noResultsMessage={t('financial_summary_report.no_scan_type_matches')}
+                            className="w-full shrink-0 sm:w-[220px]"
+                            triggerClassName="h-10 text-xs"
+                            onValueChange={(value) =>
+                                router.get(
+                                    '/reports/financial-summary',
+                                    { type: value },
+                                    { preserveScroll: true, preserveState: true, replace: true },
+                                )
+                            }
+                        />
+                        {scanType === 'range' ? (
+                            <>
+                                <div className="relative w-full min-w-0 sm:w-[240px]">
+                                    <label htmlFor="financial-summary-from" className="sr-only">
+                                        {t('common.start_date_time')}
+                                    </label>
+                                    <CalendarClockIcon
+                                        aria-hidden="true"
+                                        className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-muted-foreground"
+                                    />
+                                    <DateTimePicker
+                                        id="financial-summary-from"
+                                        value={rangeFrom}
+                                        max={rangeTo || undefined}
+                                        onChange={setRangeFrom}
+                                        placeholder={t('financial_summary_report.select_start_date_time')}
+                                        className="w-full pl-9"
+                                        disabled={isRunning}
+                                        clearable
+                                    />
+                                </div>
+                                <div className="relative w-full min-w-0 sm:w-[240px]">
+                                    <label htmlFor="financial-summary-to" className="sr-only">
+                                        {t('common.end_date_time')}
+                                    </label>
+                                    <CalendarClockIcon
+                                        aria-hidden="true"
+                                        className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-muted-foreground"
+                                    />
+                                    <DateTimePicker
+                                        id="financial-summary-to"
+                                        value={rangeTo}
+                                        min={rangeFrom || undefined}
+                                        onChange={setRangeTo}
+                                        placeholder={t('financial_summary_report.select_end_date_time')}
+                                        className="w-full pl-9"
+                                        disabled={isRunning}
+                                        clearable
+                                    />
+                                </div>
+                            </>
+                        ) : null}
                         <Button
                             type="button"
                             size="sm"
                             aria-busy={isRunning}
-                            disabled={isRunning}
+                            disabled={
+                                isRunning || (scanType === 'range' && (!rangeFrom || !rangeTo || rangeFrom >= rangeTo))
+                            }
                             className="h-10 min-h-10 min-w-[148px] shrink-0"
                             onClick={handleCheck}
                         >
                             {isRunning ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}
-                            {t(isRunning ? 'financial_summary_report.checking' : 'financial_summary_report.check_now')}
+                            {t(
+                                isRunning
+                                    ? 'financial_summary_report.checking'
+                                    : scanType === 'range'
+                                      ? 'financial_summary_report.range_scan'
+                                      : 'financial_summary_report.full_scan',
+                            )}
                         </Button>
                     </CardContent>
                 </Card>
+
+                {scanType === 'range' && snapshot?.window_start && snapshot.window_end ? (
+                    <p className="text-xs text-muted-foreground">
+                        {t('financial_summary_report.scan_window')}:{' '}
+                        {formatDateTime(snapshot.window_start, false, timezone)} →{' '}
+                        {formatDateTime(snapshot.window_end, false, timezone)}
+                    </p>
+                ) : null}
 
                 <MetricSection title={t('financial_summary_report.system_money')}>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -419,7 +526,11 @@ export default function FinancialSummaryIndex({ snapshot, snapshotId, snapshots,
                             locale={locale}
                         />
                         <MetricCard
-                            label={t('financial_summary_report.wallet_balance')}
+                            label={t(
+                                scanType === 'range'
+                                    ? 'financial_summary_report.current_wallet_balance'
+                                    : 'financial_summary_report.wallet_balance',
+                            )}
                             value={snapshot?.system_money.wallet_balance}
                             icon={Wallet}
                             locale={locale}
