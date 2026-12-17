@@ -14,11 +14,7 @@ class DatabaseSeeder extends Seeder
     {
         echo "Database seeder started\n";
 
-        $this->call([
-            AdminSeeder::class,
-            AreaSeeder::class,
-            PackageSeeder::class,
-        ]);
+        $this->call([AdminSeeder::class, AreaSeeder::class, PackageSeeder::class, FailureTypeSeeder::class]);
 
         app(LedgerPoster::class)->ensureSystemAccounts();
 

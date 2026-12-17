@@ -164,6 +164,7 @@ Route::middleware(['auth:sanctum', 'throttle:60,1'])->group(function () {
     });
 
     Route::prefix('failure-reports')->group(function () {
+        Route::get('/types', [FailureReportController::class, 'types']);
         Route::get('/', [FailureReportController::class, 'index']);
         Route::post('/create', [FailureReportController::class, 'store']);
         Route::get('/{failureReport}', [FailureReportController::class, 'show']);

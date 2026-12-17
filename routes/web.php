@@ -41,6 +41,7 @@ use App\Http\Controllers\ServiceRequest\BroadbandApplicationRequestController;
 use App\Http\Controllers\ServiceRequest\ChangePasswordRequestController;
 use App\Http\Controllers\ServiceRequest\ChangePlanRequestController;
 use App\Http\Controllers\ServiceRequest\FailureReportController;
+use App\Http\Controllers\ServiceRequest\FailureTypeController;
 use App\Http\Controllers\ServiceRequest\RelocationRequestController;
 use App\Http\Controllers\ServiceRequest\ServiceRequestController;
 use App\Http\Controllers\Settings\AppVersionController;
@@ -555,6 +556,25 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
     Route::prefix('service-requests')
         ->name('service-requests.')
         ->group(function () {
+            Route::get('/failure-types', [FailureTypeController::class, 'index'])
+                ->middleware('can:service-requests.menu')
+                ->name('failure-types.index');
+            Route::post('/failure-types', [FailureTypeController::class, 'store'])
+                ->middleware('can:service-requests.update')
+                ->name('failure-types.store');
+            Route::post('/failure-types/reorder', [FailureTypeController::class, 'reorder'])
+                ->middleware('can:service-requests.update')
+                ->name('failure-types.reorder');
+            Route::delete('/failure-types/bulk-destroy', [FailureTypeController::class, 'bulkDestroy'])
+                ->middleware('can:service-requests.update')
+                ->name('failure-types.bulk-destroy');
+            Route::put('/failure-types/{failureType}', [FailureTypeController::class, 'update'])
+                ->middleware('can:service-requests.update')
+                ->name('failure-types.update');
+            Route::delete('/failure-types/{failureType}', [FailureTypeController::class, 'destroy'])
+                ->middleware('can:service-requests.update')
+                ->name('failure-types.destroy');
+
             Route::prefix('/installations')
                 ->name('installations.')
                 ->group(function () {

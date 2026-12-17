@@ -8,8 +8,10 @@ use App\Enums\ActivityLogName;
 use App\Enums\RequestStatus;
 use App\Http\Controllers\Controller;
 use App\Models\FailureReport;
+use App\Models\FailureType;
 use App\Services\AdminNotification\AdminNotificationReadStatus;
 use App\Services\ServiceRequest\ServiceRequestStatusPublisher;
+use App\Support\FailureTypeCode;
 use App\Support\StoresPublicImage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -68,8 +70,21 @@ class FailureReportController extends Controller
             'failure_report',
             $reports->getCollection()->pluck('id')->all(),
         );
-        $reports->through(
-            fn(FailureReport $report) => [
+        $failureTypes = FailureType::withTrashed()
+            ->whereIn(
+                'code',
+                $reports
+                    ->getCollection()
+                    ->pluck('failure_type')
+                    ->map(fn(string $code): string => FailureTypeCode::canonical($code))
+                    ->unique(),
+            )
+            ->get()
+            ->keyBy('code');
+        $reports->through(function (FailureReport $report) use ($failureTypes, $unreadReportIds): array {
+            $failureType = $failureTypes->get(FailureTypeCode::canonical($report->failure_type));
+
+            return [
                 'id' => $report->id,
                 'notification_unread' => in_array($report->id, $unreadReportIds, true),
                 'ticket_number' => $report->ticket_number,
@@ -78,7 +93,12 @@ class FailureReportController extends Controller
                 'service_type' => $report->service_type ?? '—',
                 'broadband_account_number' => $report->broadband_account_number ?? '—',
                 'account_customer' => $report->user?->name ?? '—',
-                'failure_type' => $report->failure_type->value,
+                'failure_type' => $report->failure_type,
+                'failure_type_names' => [
+                    'en' => $failureType?->name_en,
+                    'my' => $failureType?->name_my,
+                    'zh' => $failureType?->name_zh,
+                ],
                 'contact_name' => $report->contact_name,
                 'contact_phone' => $report->contact_phone,
                 'description' => $report->description,
@@ -96,8 +116,8 @@ class FailureReportController extends Controller
                         ],
                     )
                     ->all(),
-            ],
-        );
+            ];
+        });
 
         return Inertia::render('ServiceRequests/Failures/Index', [
             'reports' => $reports,
