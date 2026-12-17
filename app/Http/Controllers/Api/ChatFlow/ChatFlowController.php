@@ -9,6 +9,7 @@ use App\Enums\ChatFlowOptionAction;
 use App\Enums\ChatSenderType;
 use App\Events\ChatConversationStatusChanged;
 use App\Events\ChatMessageCreated;
+use App\Events\ChatMessageReceiptsUpdated;
 use App\Events\LiveChatRequested;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Chat\ChatMessageResource;
@@ -33,11 +34,14 @@ class ChatFlowController extends Controller
         $validated = $request->validate([
             'channel' => ['nullable', Rule::enum(ChatConversationChannel::class)],
         ]);
-        $channel = ChatConversationChannel::tryFrom($validated['channel'] ?? 'bot')
-            ?? ChatConversationChannel::Bot;
+        $channel = ChatConversationChannel::tryFrom($validated['channel'] ?? 'bot') ?? ChatConversationChannel::Bot;
         $user = $this->customer($request);
 
-        [$conversation, $createdMessage, $statusChanged] = DB::transaction(function () use ($user, $language, $channel) {
+        [$conversation, $createdMessage, $statusChanged] = DB::transaction(function () use (
+            $user,
+            $language,
+            $channel,
+        ) {
             // Serialise start requests per customer so concurrent calls cannot create two active conversations.
             User::query()->whereKey($user->id)->lockForUpdate()->first();
 
@@ -136,22 +140,20 @@ class ChatFlowController extends Controller
         $validated = $request->validate([
             'conversation_id' => ['nullable', 'integer'],
             'channel' => ['nullable', Rule::enum(ChatConversationChannel::class)],
+            'before_id' => ['nullable', 'integer', 'min:1'],
+            'limit' => ['nullable', 'integer', 'min:1', 'max:50'],
         ]);
-        $channel = ChatConversationChannel::tryFrom($validated['channel'] ?? 'bot')
-            ?? ChatConversationChannel::Bot;
+        $channel = ChatConversationChannel::tryFrom($validated['channel'] ?? 'bot') ?? ChatConversationChannel::Bot;
 
         $user = $this->customer($request);
         $conversation = $request->filled('conversation_id')
             ? $this->findCustomerConversation(
                 $user,
                 (int) $request->input('conversation_id'),
-                $channel,
+                $request->filled('channel') ? $channel : null,
             )
-            : $this->activeConversation($user, $channel)
-                ?? $user->chatConversations()
-                    ->where('channel', $channel->value)
-                    ->latest('id')
-                    ->first();
+            : $this->activeConversation($user, $channel) ??
+                $user->chatConversations()->where('channel', $channel->value)->latest('id')->first();
 
         $createdMessage = null;
         if ($conversation?->status->isChatFlow()) {
@@ -194,7 +196,12 @@ class ChatFlowController extends Controller
         return response()->json([
             'success' => true,
             'data' => $conversation
-                ? $this->conversationPayload($conversation, $language)
+                ? $this->conversationPayload(
+                    $conversation,
+                    $language,
+                    isset($validated['limit']) ? (int) $validated['limit'] : null,
+                    isset($validated['before_id']) ? (int) $validated['before_id'] : null,
+                )
                 : $this->emptyConversationPayload($channel),
         ]);
     }
@@ -427,6 +434,11 @@ class ChatFlowController extends Controller
         $validated = $request->validate([
             'conversation_id' => ['required', 'integer'],
             'message' => ['nullable', 'required_without:image', 'string', 'max:2000'],
+            'reply_to_message_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('chat_messages', 'id')->where('conversation_id', (int) $request->input('conversation_id')),
+            ],
             'image' => ['nullable', 'required_without:message', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
 
@@ -467,6 +479,7 @@ class ChatFlowController extends Controller
                 'sender_type' => ChatSenderType::Customer->value,
                 'message' => $validated['message'] ?? null,
                 'attachment_path' => $attachmentPath,
+                'reply_to_message_id' => $validated['reply_to_message_id'] ?? null,
                 'is_read' => false,
             ]);
 
@@ -487,6 +500,43 @@ class ChatFlowController extends Controller
             ],
             201,
         );
+    }
+
+    public function markRead(Request $request, ChatConversation $conversation): JsonResponse
+    {
+        $conversation = $this->findCustomerConversation($this->customer($request), $conversation->id);
+        $validated = $request->validate([
+            'last_read_message_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('chat_messages', 'id')->where('conversation_id', $conversation->id),
+            ],
+        ]);
+
+        $messageIds = $conversation
+            ->messages()
+            ->where('sender_type', ChatSenderType::Agent->value)
+            ->where('is_read', false)
+            ->whereNull('read_at')
+            ->when(
+                isset($validated['last_read_message_id']),
+                fn($query) => $query->where('id', '<=', $validated['last_read_message_id']),
+            )
+            ->pluck('id')
+            ->all();
+
+        if ($messageIds !== []) {
+            $conversation
+                ->messages()
+                ->whereIn('id', $messageIds)
+                ->update(['is_read' => true, 'read_at' => now()]);
+            rescue(fn() => ChatMessageReceiptsUpdated::dispatch($conversation, $messageIds));
+        }
+
+        return response()->json([
+            'success' => true,
+            'marked_read' => count($messageIds),
+        ]);
     }
 
     public function close(Request $request): JsonResponse
@@ -621,15 +671,19 @@ class ChatFlowController extends Controller
         ];
     }
 
-    private function conversationPayload(ChatConversation $conversation, string $language): array
-    {
+    private function conversationPayload(
+        ChatConversation $conversation,
+        string $language,
+        ?int $limit = null,
+        ?int $beforeId = null,
+    ): array {
+        if ($limit === null && request()->filled('limit')) {
+            $limit = max(1, min(request()->integer('limit'), 50));
+        }
         $startStep = $conversation->status->isChatFlow() ? $this->getStartStep($language) : null;
         $step = $conversation->status->isChatFlow() ? $conversation->currentStep ?? $startStep : null;
 
-        $messagesQuery = ChatMessage::query()
-            ->with(['option.step.options'])
-            ->orderBy('created_at')
-            ->orderBy('id');
+        $messagesQuery = ChatMessage::query()->with(['option.step.options', 'replyTo']);
 
         if ($conversation->channel === ChatConversationChannel::Staff) {
             $messagesQuery->where('conversation_id', $conversation->id);
@@ -643,11 +697,29 @@ class ChatFlowController extends Controller
             );
         }
 
+        if ($beforeId !== null) {
+            $messagesQuery->where('id', '<', $beforeId);
+        }
+
+        $messagesQuery->orderByDesc('id');
+
+        if ($limit !== null) {
+            $messagesQuery->limit($limit + 1);
+        }
+
         $messages = $messagesQuery->get();
+        $hasMore = $limit !== null && $messages->count() > $limit;
+
+        if ($hasMore) {
+            $messages = $messages->take($limit);
+        }
+
+        $messages = $messages->reverse()->values();
 
         return array_merge($this->statePayload($conversation), [
             'step' => $step ? $this->buildStepPayload($step, $language) : null,
             'messages' => ChatMessageResource::collection($messages)->resolve(),
+            'has_more' => $hasMore,
         ]);
     }
 
@@ -665,12 +737,16 @@ class ChatFlowController extends Controller
             'can_select_option' => $status->isChatFlow(),
             'is_closed' => $status === ChatConversationStatus::Closed,
             'can_start_new_conversation' => $status === ChatConversationStatus::Closed,
+            'unread_count' => $conversation
+                ->messages()
+                ->where('sender_type', ChatSenderType::Agent->value)
+                ->where('is_read', false)
+                ->whereNull('read_at')
+                ->count(),
         ];
     }
 
-    private function emptyConversationPayload(
-        ChatConversationChannel $channel = ChatConversationChannel::Bot,
-    ): array
+    private function emptyConversationPayload(ChatConversationChannel $channel = ChatConversationChannel::Bot): array
     {
         return [
             'conversation_id' => null,
@@ -681,8 +757,10 @@ class ChatFlowController extends Controller
             'can_select_option' => false,
             'is_closed' => false,
             'can_start_new_conversation' => true,
+            'unread_count' => 0,
             'step' => null,
             'messages' => [],
+            'has_more' => false,
         ];
     }
 
@@ -757,24 +835,16 @@ class ChatFlowController extends Controller
         return $user;
     }
 
-    private function activeConversation(
-        User $user,
-        ChatConversationChannel $channel,
-    ): ?ChatConversation
+    private function activeConversation(User $user, ChatConversationChannel $channel): ?ChatConversation
     {
-        return $user->chatConversations()
-            ->where('channel', $channel->value)
-            ->active()
-            ->latest('id')
-            ->first();
+        return $user->chatConversations()->where('channel', $channel->value)->active()->latest('id')->first();
     }
 
     private function findCustomerConversation(
         User $user,
         int $conversationId,
         ?ChatConversationChannel $channel = null,
-    ): ChatConversation
-    {
+    ): ChatConversation {
         $conversation = ChatConversation::query()->find($conversationId);
 
         if (!$conversation) {

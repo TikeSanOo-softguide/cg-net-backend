@@ -9,16 +9,20 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable([
-    'conversation_id',
-    'sender_type',
-    'message',
-    'language',
-    'attachment_path',
-    'option_id',
-    'step_id',
-    'is_read',
-])]
+#[
+    Fillable([
+        'conversation_id',
+        'sender_type',
+        'message',
+        'language',
+        'attachment_path',
+        'option_id',
+        'step_id',
+        'is_read',
+        'read_at',
+        'reply_to_message_id',
+    ]),
+]
 class ChatMessage extends Model
 {
     /** @use HasFactory<ChatMessageFactory> */
@@ -29,6 +33,7 @@ class ChatMessage extends Model
         return [
             'sender_type' => ChatSenderType::class,
             'is_read' => 'boolean',
+            'read_at' => 'immutable_datetime',
         ];
     }
 
@@ -45,5 +50,10 @@ class ChatMessage extends Model
     public function option(): BelongsTo
     {
         return $this->belongsTo(ChatFlowOption::class, 'option_id');
+    }
+
+    public function replyTo(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'reply_to_message_id');
     }
 }

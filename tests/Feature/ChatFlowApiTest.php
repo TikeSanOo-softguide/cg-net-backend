@@ -6,6 +6,7 @@ use App\Enums\ChatConversationChannel;
 use App\Enums\ChatConversationStatus;
 use App\Enums\ChatFlowOptionAction;
 use App\Events\ChatMessageCreated;
+use App\Events\ChatMessageReceiptsUpdated;
 use App\Models\Admin;
 use App\Models\ChatConversation;
 use App\Models\ChatFlowOption;
@@ -45,10 +46,7 @@ class ChatFlowApiTest extends TestCase
             ->assertJsonPath('data.status', 'waiting_agent')
             ->assertJsonPath('data.step', null);
 
-        $this->assertNotSame(
-            $botResponse->json('data.conversation_id'),
-            $staffResponse->json('data.conversation_id'),
-        );
+        $this->assertNotSame($botResponse->json('data.conversation_id'), $staffResponse->json('data.conversation_id'));
         $this->assertDatabaseHas('chat_conversations', [
             'id' => $botResponse->json('data.conversation_id'),
             'channel' => 'bot',
@@ -125,6 +123,64 @@ class ChatFlowApiTest extends TestCase
         $this->postJson('/api/chat/navigate')->assertUnauthorized();
         $this->postJson('/api/chat/messages')->assertUnauthorized();
         $this->postJson('/api/chat/close')->assertUnauthorized();
+    }
+
+    public function test_customer_can_send_replies_and_update_read_receipts(): void
+    {
+        $user = User::factory()->create();
+        $conversation = ChatConversation::factory()->create([
+            'user_id' => $user->id,
+            'channel' => ChatConversationChannel::Staff,
+            'status' => ChatConversationStatus::WithAgent,
+            'current_step_id' => null,
+        ]);
+        $agentMessage = $conversation->messages()->create([
+            'sender_type' => 'agent',
+            'message' => 'How can we help?',
+            'is_read' => false,
+        ]);
+        $agentMessageWithReceiptTimestamp = $conversation->messages()->create([
+            'sender_type' => 'agent',
+            'message' => 'Already has a receipt timestamp',
+            'is_read' => false,
+            'read_at' => now(),
+        ]);
+        $token = $user->createToken('chat')->plainTextToken;
+        Event::fake([ChatMessageCreated::class, ChatMessageReceiptsUpdated::class]);
+
+        $this->withToken($token)
+            ->postJson('/api/chat/messages', [
+                'conversation_id' => $conversation->id,
+                'message' => 'I need help with my connection.',
+                'reply_to_message_id' => $agentMessage->id,
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.message.reply_to.id', $agentMessage->id)
+            ->assertJsonPath('data.message.is_read', false);
+
+        $this->withToken($token)
+            ->getJson("/api/chat/current?conversation_id={$conversation->id}")
+            ->assertOk()
+            ->assertJsonPath('data.unread_count', 1)
+            ->assertJsonPath('data.messages.0.is_read', false);
+
+        $this->withToken($token)
+            ->postJson("/api/chat/conversations/{$conversation->id}/read", [
+                'last_read_message_id' => $agentMessage->id,
+            ])
+            ->assertOk()
+            ->assertJsonPath('marked_read', 1);
+
+        $this->assertTrue($agentMessage->fresh()->is_read);
+        $this->assertNotNull($agentMessage->fresh()->read_at);
+        $this->assertFalse($agentMessageWithReceiptTimestamp->fresh()->is_read);
+        $this->withToken($token)
+            ->getJson("/api/chat/current?conversation_id={$conversation->id}")
+            ->assertOk()
+            ->assertJsonPath('data.unread_count', 0)
+            ->assertJsonPath('data.messages.0.is_read', true)
+            ->assertJsonPath('data.messages.0.read_at', $agentMessage->fresh()->read_at->toISOString());
+        Event::assertDispatched(ChatMessageReceiptsUpdated::class);
     }
 
     public function test_customer_can_start_chat_flow_with_supported_language(): void
@@ -369,11 +425,8 @@ class ChatFlowApiTest extends TestCase
         $token = $user->createToken('chat')->plainTextToken;
 
         foreach (
-            [
-                ChatConversationStatus::WaitingAgent,
-                ChatConversationStatus::Open,
-                ChatConversationStatus::Closed,
-            ] as $status
+            [ChatConversationStatus::WaitingAgent, ChatConversationStatus::Open, ChatConversationStatus::Closed]
+            as $status
         ) {
             $conversation->update(['status' => $status]);
             $this->withToken($token)
@@ -447,7 +500,8 @@ class ChatFlowApiTest extends TestCase
                 'en' => ['How can we help you?', 'Internet'],
                 'my' => ['မင်္ဂလာပါ၊ မင်္ဂလာနဲ့ဘာလုပ်ပေးနိုင်မလဲ။', 'အင်တာနက်'],
                 'zh' => ['您好，我们能为您提供什么帮助？', '互联网'],
-            ] as $language => [$message, $optionLabel]
+            ]
+            as $language => [$message, $optionLabel]
         ) {
             $response = $this->withToken($token)
                 ->postJson('/api/chat/navigate', [
@@ -491,11 +545,8 @@ class ChatFlowApiTest extends TestCase
         $token = $user->createToken('chat')->plainTextToken;
 
         foreach (
-            [
-                ChatConversationStatus::WaitingAgent,
-                ChatConversationStatus::Open,
-                ChatConversationStatus::Closed,
-            ] as $status
+            [ChatConversationStatus::WaitingAgent, ChatConversationStatus::Open, ChatConversationStatus::Closed]
+            as $status
         ) {
             $conversation->update(['status' => $status]);
 
@@ -586,10 +637,7 @@ class ChatFlowApiTest extends TestCase
             ]);
             $this->fail('A second start step should violate the unique index.');
         } catch (QueryException) {
-            $this->assertSame(
-                1,
-                ChatFlowStep::query()->where('is_start', true)->count(),
-            );
+            $this->assertSame(1, ChatFlowStep::query()->where('is_start', true)->count());
         }
 
         $this->assertSame($nestedStep->id, $conversation->fresh()->current_step_id);
@@ -670,20 +718,16 @@ class ChatFlowApiTest extends TestCase
 
         $messages = collect($response->json('data.messages'));
         $firstSelection = $messages->first(
-            fn (array $message) => $message['sender_type'] === 'customer'
-                && $message['option_id'] === $firstOption->id,
+            fn(array $message) => $message['sender_type'] === 'customer' && $message['option_id'] === $firstOption->id,
         );
         $nextStepPrompt = $messages->first(
-            fn (array $message) => $message['sender_type'] === 'system'
-                && $message['option_id'] === $firstOption->id,
+            fn(array $message) => $message['sender_type'] === 'system' && $message['option_id'] === $firstOption->id,
         );
         $issueSelection = $messages->first(
-            fn (array $message) => $message['sender_type'] === 'customer'
-                && $message['option_id'] === $issueOption->id,
+            fn(array $message) => $message['sender_type'] === 'customer' && $message['option_id'] === $issueOption->id,
         );
         $issueReply = $messages->first(
-            fn (array $message) => $message['sender_type'] === 'system'
-                && $message['option_id'] === $issueOption->id,
+            fn(array $message) => $message['sender_type'] === 'system' && $message['option_id'] === $issueOption->id,
         );
 
         $this->assertNotNull($firstSelection);
@@ -880,5 +924,4 @@ class ChatFlowApiTest extends TestCase
             'is_start' => true,
         ]);
     }
-
 }

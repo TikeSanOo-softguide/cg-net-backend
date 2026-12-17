@@ -8,6 +8,11 @@ export type ChatMessage = {
     id: number;
     sender_type: string;
     message: string | null;
+    reply_to_message_id?: number | null;
+    reply_to?: Pick<ChatMessage, 'id' | 'sender_type' | 'message' | 'created_at'> | null;
+    is_read?: boolean;
+    read_at?: string | null;
+    attachment_path?: string | null;
     attachment_url?: string | null;
     created_at: string;
 };
