@@ -7,10 +7,16 @@ use App\Enums\LedgerAccountType;
 use App\Enums\LedgerTransactionType;
 use App\Enums\TopUpCardStatus;
 use App\Models\TopUpCard;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class FinancialSummaryService
 {
+    private ?Carbon $windowStart = null;
+
+    private ?Carbon $windowEnd = null;
+
     /**
      * @return array{
      *     as_of: string,
@@ -31,51 +37,17 @@ class FinancialSummaryService
      *     adjustments: array{debits: string, credits: string, net_expense: string}
      * }
      */
-    public function generate(): array
+    public function generate(?Carbon $windowStart = null, ?Carbon $windowEnd = null): array
     {
+        $this->windowStart = $windowStart;
+        $this->windowEnd = $windowEnd;
+
         return DB::transaction(function (): array {
             $asOf = now();
 
-            $cardTotals = TopUpCard::query()
-                ->withTrashed()
-                ->selectRaw('COALESCE(SUM(CASE WHEN activated_at IS NOT NULL THEN 1 ELSE 0 END), 0) as activated_count')
-                ->selectRaw(
-                    'COALESCE(SUM(CASE WHEN activated_at IS NOT NULL THEN amount ELSE 0 END), 0) as activated_amount',
-                )
-                ->selectRaw(
-                    'COALESCE(SUM(CASE WHEN status = ? AND activated_at IS NOT NULL THEN 1 ELSE 0 END), 0) as active_count',
-                    [TopUpCardStatus::Active->value],
-                )
-                ->selectRaw(
-                    'COALESCE(SUM(CASE WHEN status = ? AND activated_at IS NOT NULL THEN amount ELSE 0 END), 0) as active_amount',
-                    [TopUpCardStatus::Active->value],
-                )
-                ->selectRaw('COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as pending_count', [
-                    TopUpCardStatus::Pending->value,
-                ])
-                ->selectRaw('COALESCE(SUM(CASE WHEN status = ? THEN amount ELSE 0 END), 0) as pending_amount', [
-                    TopUpCardStatus::Pending->value,
-                ])
-                ->selectRaw('COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as redeemed_count', [
-                    TopUpCardStatus::Used->value,
-                ])
-                ->selectRaw('COALESCE(SUM(CASE WHEN status = ? THEN amount ELSE 0 END), 0) as redeemed_amount', [
-                    TopUpCardStatus::Used->value,
-                ])
-                ->selectRaw('COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as blocked_count', [
-                    TopUpCardStatus::Blocked->value,
-                ])
-                ->selectRaw('COALESCE(SUM(CASE WHEN status = ? THEN amount ELSE 0 END), 0) as blocked_amount', [
-                    TopUpCardStatus::Blocked->value,
-                ])
-                ->selectRaw('COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as expired_count', [
-                    TopUpCardStatus::Expired->value,
-                ])
-                ->selectRaw('COALESCE(SUM(CASE WHEN status = ? THEN amount ELSE 0 END), 0) as expired_amount', [
-                    TopUpCardStatus::Expired->value,
-                ])
-                ->first();
+            $cardTotals = $this->topUpCardTotals();
 
+            // Wallet balances are point-in-time values; only ledger activity is range-filtered.
             $walletBalance = DB::table('wallets')->sum('balance');
 
             $systemMoneyAccountCodes = [
@@ -87,7 +59,7 @@ class FinancialSummaryService
                 LedgerAccountCode::InternetServiceRevenue,
                 LedgerAccountCode::AdjustmentExpense,
             ];
-            $systemAccountTotals = DB::table('ledger_accounts')
+            $systemAccountTotalsQuery = DB::table('ledger_accounts')
                 ->leftJoin('ledger_entries', 'ledger_entries.ledger_account_id', '=', 'ledger_accounts.id')
                 ->leftJoin(
                     'ledger_transactions',
@@ -102,7 +74,7 @@ class FinancialSummaryService
                     'ledger_transactions.reversal_of',
                 )
                 ->whereIn('ledger_accounts.code', array_map(
-                    fn(LedgerAccountCode $code): string => $code->value,
+                    fn (LedgerAccountCode $code): string => $code->value,
                     $systemAccountCodes,
                 ))
                 ->select('ledger_accounts.code', 'ledger_accounts.name')
@@ -115,7 +87,9 @@ class FinancialSummaryService
                 ->selectRaw(
                     'COALESCE(SUM(CASE WHEN ledger_accounts.code = ? AND COALESCE(original_transactions.type, ledger_transactions.type) = ? THEN ledger_entries.credit - ledger_entries.debit ELSE 0 END), 0) as cg_service_revenue',
                     [LedgerAccountCode::InternetServiceRevenue->value, LedgerTransactionType::CgBill->value],
-                )
+                );
+            $this->applyWindow($systemAccountTotalsQuery, 'ledger_transactions.created_at');
+            $systemAccountTotals = $systemAccountTotalsQuery
                 ->groupBy('ledger_accounts.id', 'ledger_accounts.code', 'ledger_accounts.name')
                 ->get();
             $systemAccountTotalsByCode = $systemAccountTotals->keyBy('code');
@@ -135,28 +109,28 @@ class FinancialSummaryService
                 'as_of' => $asOf->toISOString(),
                 'top_up_cards' => [
                     'activated' => [
-                        'count' => (int) $cardTotals->activated_count,
-                        'amount' => $this->money($cardTotals->activated_amount),
+                        'count' => $cardTotals['activated']['count'],
+                        'amount' => $cardTotals['activated']['amount'],
                     ],
                     'active' => [
-                        'count' => (int) $cardTotals->active_count,
-                        'amount' => $this->money($cardTotals->active_amount),
+                        'count' => $cardTotals['active']['count'],
+                        'amount' => $cardTotals['active']['amount'],
                     ],
                     'pending' => [
-                        'count' => (int) $cardTotals->pending_count,
-                        'amount' => $this->money($cardTotals->pending_amount),
+                        'count' => $cardTotals['pending']['count'],
+                        'amount' => $cardTotals['pending']['amount'],
                     ],
                     'redeemed' => [
-                        'count' => (int) $cardTotals->redeemed_count,
-                        'amount' => $this->money($cardTotals->redeemed_amount),
+                        'count' => $cardTotals['redeemed']['count'],
+                        'amount' => $cardTotals['redeemed']['amount'],
                     ],
                     'blocked' => [
-                        'count' => (int) $cardTotals->blocked_count,
-                        'amount' => $this->money($cardTotals->blocked_amount),
+                        'count' => $cardTotals['blocked']['count'],
+                        'amount' => $cardTotals['blocked']['amount'],
                     ],
                     'expired' => [
-                        'count' => (int) $cardTotals->expired_count,
-                        'amount' => $this->money($cardTotals->expired_amount),
+                        'count' => $cardTotals['expired']['count'],
+                        'amount' => $cardTotals['expired']['amount'],
                     ],
                 ],
                 'system_money' => [
@@ -195,6 +169,108 @@ class FinancialSummaryService
                 'adjustments' => $adjustments,
             ];
         });
+    }
+
+    /**
+     * @return array<string, array{count: int, amount: string}>
+     */
+    private function topUpCardTotals(): array
+    {
+        $activated = $this->topUpCardTotal(
+            static fn (Builder $query) => $query->whereNotNull('activated_at'),
+            'activated_at',
+            dateOnly: true,
+        );
+        $active = $this->topUpCardTotal(
+            static fn (Builder $query) => $query
+                ->where('status', TopUpCardStatus::Active->value)
+                ->whereNotNull('activated_at'),
+            'activated_at',
+            dateOnly: true,
+        );
+        $pending = $this->topUpCardTotal(
+            static fn (Builder $query) => $query->where('status', TopUpCardStatus::Pending->value),
+            'created_at',
+        );
+        $redeemed = $this->topUpCardTotal(
+            function (Builder $query): void {
+                $query->where('status', TopUpCardStatus::Used->value);
+                if (! $this->hasWindow()) {
+                    return;
+                }
+
+                $query->where(function (Builder $query): void {
+                    $query->where(function (Builder $query): void {
+                        $query->whereNotNull('redeemed_at');
+                        $this->applyWindow($query, 'redeemed_at');
+                    })->orWhere(function (Builder $query): void {
+                        $query->whereNull('redeemed_at');
+                        $this->applyWindow($query, 'created_at');
+                    });
+                });
+            },
+        );
+        $blocked = $this->topUpCardTotal(
+            static fn (Builder $query) => $query->where('status', TopUpCardStatus::Blocked->value),
+            'updated_at',
+        );
+        $expired = $this->topUpCardTotal(
+            static fn (Builder $query) => $query->where('status', TopUpCardStatus::Expired->value),
+            'updated_at',
+        );
+
+        return compact('activated', 'active', 'pending', 'redeemed', 'blocked', 'expired');
+    }
+
+    /**
+     * @param  callable(Builder<TopUpCard>): mixed  $constraints
+     * @return array{count: int, amount: string}
+     */
+    private function topUpCardTotal(
+        callable $constraints,
+        ?string $dateColumn = null,
+        bool $dateOnly = false,
+    ): array {
+        $query = TopUpCard::query()->withTrashed();
+        $constraints($query);
+        if ($dateColumn !== null) {
+            $this->applyWindow($query, $dateColumn, $dateOnly);
+        }
+
+        $total = $query
+            ->selectRaw('COUNT(*) as count, COALESCE(SUM(amount), 0) as amount')
+            ->first();
+
+        return [
+            'count' => (int) $total->count,
+            'amount' => $this->money($total->amount),
+        ];
+    }
+
+    private function applyWindow(
+        Builder|\Illuminate\Database\Query\Builder $query,
+        string $column,
+        bool $dateOnly = false,
+    ): void {
+        if ($this->windowStart === null || $this->windowEnd === null) {
+            return;
+        }
+
+        if ($dateOnly) {
+            $timezone = (string) config('app.timezone', 'UTC');
+            $start = $this->windowStart->copy()->timezone($timezone)->toDateString();
+            $end = $this->windowEnd->copy()->timezone($timezone)->toDateString();
+            $query->whereDate($column, '>=', $start)->whereDate($column, '<=', $end);
+
+            return;
+        }
+
+        $query->where($column, '>', $this->windowStart)->where($column, '<=', $this->windowEnd);
+    }
+
+    private function hasWindow(): bool
+    {
+        return $this->windowStart !== null && $this->windowEnd !== null;
     }
 
     private function money(mixed $value): string
