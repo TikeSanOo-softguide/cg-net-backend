@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Enums\FailureType;
 use App\Enums\RequestStatus;
 use Database\Factories\FailureReportFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -34,7 +33,6 @@ class FailureReport extends Model
     protected function casts(): array
     {
         return [
-            'failure_type' => FailureType::class,
             'status' => RequestStatus::class,
         ];
     }

@@ -8,6 +8,7 @@ use App\Models\ChangePasswordRequest;
 use App\Models\ChangePlanRequest;
 use App\Models\FailureReport;
 use App\Models\InstallationApplication;
+use App\Models\FailureType as FailureTypeModel;
 use App\Models\Package;
 use App\Models\RelocationRequest;
 use App\Models\User;
@@ -21,11 +22,34 @@ class ServiceRequestApiTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        foreach ([
+            'no_internet',
+            'slow_internet',
+            'unstable_connection',
+            'password_issue',
+            'equipment_failure',
+            'other',
+        ] as $index => $code) {
+            FailureTypeModel::query()->create([
+                'code' => $code,
+                'name_en' => $code,
+                'name_my' => $code,
+                'name_zh' => $code,
+                'sort_order' => $index,
+            ]);
+        }
+    }
+
     public function test_service_request_apis_require_authentication(): void
     {
         foreach (
             [
                 '/api/failure-reports',
+                '/api/failure-reports/types',
                 '/api/change-plan-requests',
                 '/api/change-password-requests',
                 '/api/relocation-requests',
@@ -473,10 +497,7 @@ class ServiceRequestApiTest extends TestCase
         $this->assertTrue($application->captured_at->equalTo(\Illuminate\Support\Carbon::parse($capturedAt)));
 
         $this->withToken($token)
-            ->postJson('/api/installation-application/create', [
-                ...$applicationData,
-                'longitude' => '96.12345678',
-            ])
+            ->postJson('/api/installation-application/create', [...$applicationData, 'longitude' => '96.12345678'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['longitude']);
     }
@@ -1377,10 +1398,7 @@ class ServiceRequestApiTest extends TestCase
             ->assertJsonValidationErrors(['latitude', 'longitude']);
 
         $this->withToken($token)
-            ->postJson('/api/installation-application/create', [
-                ...$payload,
-                'latitude' => 16.8661,
-            ])
+            ->postJson('/api/installation-application/create', [...$payload, 'latitude' => 16.8661])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('longitude');
 

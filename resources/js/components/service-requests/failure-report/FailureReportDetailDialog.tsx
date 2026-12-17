@@ -37,6 +37,7 @@ type FailureReport = {
     broadband_account_number: string;
     account_customer: string;
     failure_type: string;
+    failure_type_names?: { en?: string | null; my?: string | null; zh?: string | null };
     contact_name: string;
     contact_phone: string;
     description: string;
@@ -62,7 +63,7 @@ export function FailureReportDetailDialog({
     statuses: string[];
     canUpdate: boolean;
 }) {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const [previewImage, setPreviewImage] = useState<ImagePreviewState | null>(null);
     const nextStatus =
         request?.status === REQUEST_STATUS.UNDER_REVIEW ? REQUEST_STATUS.APPROVED : REQUEST_STATUS.UNDER_REVIEW;
@@ -181,7 +182,7 @@ export function FailureReportDetailDialog({
                             </span>
                             <span className="text-xs text-muted-foreground">{t('failure_report.failure_type')}:</span>
                             <span className="inline-flex items-center rounded-full bg-background px-2.5 py-1 text-sm font-medium text-foreground">
-                                {t(`failure_report.${request.failure_type}`)}
+                                {request.failure_type_names?.[locale] || t(`failure_report.${request.failure_type}`)}
                             </span>
                         </div>
                         <div className="rounded-xl border border-border/60 bg-muted/25 p-4">
@@ -263,7 +264,8 @@ export function FailureReportDetailDialog({
                     {previewImage && (
                         <ImagePreviewModal
                             preview={previewImage}
-                            previewClassName="aspect-[16/9] w-full"
+                            previewClassName="h-[min(90dvh,900px)] w-[min(92vw,1200px)]"
+                            imageClassName="absolute inset-0 h-full w-full object-contain"
                             onClose={() => setPreviewImage(null)}
                         />
                     )}

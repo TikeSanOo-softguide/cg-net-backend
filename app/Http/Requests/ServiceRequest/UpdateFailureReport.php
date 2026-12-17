@@ -2,8 +2,10 @@
 
 namespace App\Http\Requests\ServiceRequest;
 
-use App\Enums\FailureType;
 use App\Enums\RequestStatus;
+use App\Models\FailureReport;
+use App\Models\FailureType;
+use App\Support\FailureTypeCode;
 use App\Support\PhoneNumber;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -54,7 +56,27 @@ class UpdateFailureReport extends FormRequest
                 'max:32',
                 Rule::exists('users', 'broadband_account_number')->where('id', $this->user()->id),
             ],
-            'failure_type' => ['required', Rule::enum(FailureType::class)],
+            'failure_type' => [
+                'required',
+                'string',
+                'max:24',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    $failureReport = $this->route('failureReport');
+                    $existingCode =
+                        $failureReport instanceof FailureReport ? $failureReport->getRawOriginal('failure_type') : null;
+
+                    if (is_string($value) && $value === $existingCode) {
+                        return;
+                    }
+
+                    if (
+                        !is_string($value) ||
+                        !FailureType::query()->where('code', FailureTypeCode::canonical($value))->exists()
+                    ) {
+                        $fail('The selected failure type is invalid.');
+                    }
+                },
+            ],
             'description' => ['required', 'string', 'max:255'],
             'contact_name' => ['required', 'string', 'max:30'],
             'contact_phone' => ['required', 'string', 'max:16', 'regex:' . PhoneNumber::SUPPORTED_PATTERN],

@@ -11,10 +11,12 @@ use App\Http\Requests\ServiceRequest\UpdateFailureReport;
 use App\Http\Resources\FailureReport\FailureReportResource;
 use App\Events\ServiceRequestSubmitted;
 use App\Models\FailureReport;
+use App\Models\FailureType;
 use App\Services\Telegram\TelegramService;
 use App\Support\ApiMessage;
 use App\Support\GeneratesTicketNumber;
 use App\Support\StoresPublicImage;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
@@ -24,6 +26,15 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 class FailureReportController extends Controller
 {
     public function __construct(private TelegramService $telegram) {}
+
+    public function types(): JsonResponse
+    {
+        $types = FailureType::query()
+            ->ordered()
+            ->get(['id', 'code', 'name_en', 'name_my', 'name_zh', 'sort_order']);
+
+        return response()->json(['data' => $types]);
+    }
 
     public function index(Request $request): AnonymousResourceCollection
     {
@@ -208,7 +219,7 @@ class FailureReportController extends Controller
             '• Account' => $failureReport->broadband_account_number,
             '• Customer' => $failureReport->user?->name ?? 'Customer',
             '• Phone' => $failureReport->contact_phone,
-            '• Failure' => $failureReport->failure_type->value,
+            '• Failure' => $failureReport->failure_type,
             '• Note' => $failureReport->description,
             '• Status' => $failureReport->status->value,
         ];
