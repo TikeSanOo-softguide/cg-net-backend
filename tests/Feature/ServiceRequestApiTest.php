@@ -8,10 +8,10 @@ use App\Models\ChangePasswordRequest;
 use App\Models\ChangePlanRequest;
 use App\Models\FailureReport;
 use App\Models\InstallationApplication;
+use App\Models\FailureType as FailureTypeModel;
 use App\Models\Package;
 use App\Models\RelocationRequest;
 use App\Models\User;
-use Database\Seeders\FailureTypeSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
@@ -26,7 +26,22 @@ class ServiceRequestApiTest extends TestCase
     {
         parent::setUp();
 
-        $this->seed(FailureTypeSeeder::class);
+        foreach ([
+            'no_internet',
+            'slow_internet',
+            'unstable_connection',
+            'password_issue',
+            'equipment_failure',
+            'other',
+        ] as $index => $code) {
+            FailureTypeModel::query()->create([
+                'code' => $code,
+                'name_en' => $code,
+                'name_my' => $code,
+                'name_zh' => $code,
+                'sort_order' => $index,
+            ]);
+        }
     }
 
     public function test_service_request_apis_require_authentication(): void

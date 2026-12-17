@@ -7,7 +7,6 @@ use App\Models\Admin;
 use App\Models\FailureReport;
 use App\Models\FailureType;
 use App\Models\User;
-use Database\Seeders\FailureTypeSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Spatie\Permission\Models\Permission;
@@ -17,17 +16,9 @@ class FailureTypeManagementTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_default_types_are_seeded_idempotently(): void
+    public function test_failure_types_start_empty(): void
     {
-        $this->seed(FailureTypeSeeder::class);
-        $this->seed(FailureTypeSeeder::class);
-
-        $this->assertDatabaseCount('failure_types', 6);
-        $this->assertDatabaseHas('failure_types', [
-            'code' => 'slow_internet',
-            'name_en' => 'Slow Internet',
-            'sort_order' => 2,
-        ]);
+        $this->assertDatabaseCount('failure_types', 0);
     }
 
     public function test_admin_can_create_update_reorder_and_soft_delete_failure_types(): void
