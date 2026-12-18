@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
+    Area,
     Bar as RechartsBar,
     BarChart as RechartsBarChart,
     CartesianGrid,
     Cell,
+    ComposedChart,
     Line,
     LineChart,
     Pie,
@@ -664,6 +666,7 @@ type DistributionChartProps = {
     icon?: ReactNode;
     total?: number;
     totalLabel?: string;
+    showPercentage?: boolean;
     className?: string;
     large?: boolean;
     tooltipLabels?: PackageDistributionTooltipLabels;
@@ -678,6 +681,7 @@ export function DistributionChart({
     icon,
     total,
     totalLabel,
+    showPercentage = true,
     className,
     large = false,
     tooltipLabels = defaultPackageDistributionTooltipLabels,
@@ -786,8 +790,12 @@ export function DistributionChart({
                                                 <span className="truncate text-foreground/80">{item.name}</span>
                                             </span>
                                             <span className="shrink-0 tabular-nums text-muted-foreground">
-                                                ({item.value}){' '}
-                                                <b className="ml-1 text-foreground">{percentage.toFixed(1)}%</b>
+                                                ({item.value})
+                                                {showPercentage ? (
+                                                    <b className="ml-1 text-foreground">
+                                                        {percentage.toFixed(1)}%
+                                                    </b>
+                                                ) : null}
                                             </span>
                                         </div>
                                         <div className="h-1.5 overflow-hidden rounded-full bg-muted">
@@ -831,12 +839,165 @@ type BarValue = {
     color?: string;
 };
 
+type GrowthChartProps<T extends { date: string }> = {
+    data: T[];
+    title: string;
+    description?: string;
+    icon?: ReactNode;
+    barDataKey: Exclude<keyof T, 'date'>;
+    lineDataKey: Exclude<keyof T, 'date'>;
+    barLabel: string;
+    lineLabel: string;
+    change?: number | null;
+    className?: string;
+};
+
+export function GrowthChart<T extends { date: string }>({
+    data,
+    title,
+    description,
+    icon,
+    barDataKey,
+    lineDataKey,
+    barLabel,
+    lineLabel,
+    change,
+    className,
+}: GrowthChartProps<T>) {
+    const gradientId = useId();
+    const lineGradientId = `${gradientId}-line`;
+    const tooltipMotion = useTooltipMotion();
+
+    return (
+        <Card
+            className={
+                className ?? 'h-full gap-0 overflow-hidden border-border/70 py-0 shadow-[0_8px_24px_rgb(23_50_54/0.06)]'
+            }
+        >
+            <ChartHeader
+                title={title}
+                description={description}
+                icon={
+                    icon ? (
+                        <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-[8px] bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-300">
+                            {icon}
+                        </span>
+                    ) : null
+                }
+                action={
+                    change !== undefined && change !== null ? (
+                        <span
+                            className={`inline-flex shrink-0 items-center rounded-[6px] px-2 py-0.5 text-[10px] font-semibold tabular-nums ${
+                                change >= 0
+                                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                                    : 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
+                            }`}
+                        >
+                            {change >= 0 ? '+' : ''}
+                            {change.toFixed(1)}%
+                        </span>
+                    ) : null
+                }
+                className="flex flex-row items-start justify-between gap-3 space-y-0 px-4 pb-2 pt-3.5 sm:px-5"
+            />
+            <CardContent className="px-3 pb-3.5 pt-0 sm:px-4">
+                <div className="dashboard-chart flex h-48 w-full min-w-0 flex-col outline-none sm:h-52">
+                    <ResponsiveContainer width="100%" height="100%">
+                        <ComposedChart
+                            key={JSON.stringify(data)}
+                            data={data}
+                            accessibilityLayer={false}
+                            margin={{ top: 8, right: 12, left: -8, bottom: 0 }}
+                            style={{ outline: 'none' }}
+                        >
+                            <defs>
+                                <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0%" stopColor="#38BDF8" stopOpacity={0.95} />
+                                    <stop offset="100%" stopColor="#CBD5E1" stopOpacity={0.38} />
+                                </linearGradient>
+                                <linearGradient id={lineGradientId} x1="0" y1="0" x2="1" y2="0">
+                                    <stop offset="0%" stopColor="#BAE6FD" stopOpacity={0.45} />
+                                    <stop offset="100%" stopColor="#38BDF8" stopOpacity={0.95} />
+                                </linearGradient>
+                            </defs>
+                            <CartesianGrid stroke="var(--border)" strokeOpacity={0.55} vertical={false} />
+                            <XAxis
+                                dataKey="date"
+                                axisLine={false}
+                                tickLine={false}
+                                interval="preserveStartEnd"
+                                tick={{ fill: 'var(--muted-foreground)', fontSize: 10 }}
+                                dy={4}
+                            />
+                            <YAxis
+                                axisLine={false}
+                                tickLine={false}
+                                tick={{ fill: 'var(--muted-foreground)', fontSize: 10 }}
+                                width={48}
+                            />
+                            <Tooltip
+                                isAnimationActive={tooltipMotion.mode === 'moving'}
+                                animationDuration={200}
+                                content={
+                                    <TrendTooltip
+                                        series={[
+                                            {
+                                                dataKey: String(barDataKey),
+                                                label: barLabel,
+                                                color: '#38BDF8',
+                                            },
+                                            {
+                                                dataKey: String(lineDataKey),
+                                                label: lineLabel,
+                                                color: '#0EA5E9',
+                                            },
+                                        ]}
+                                        initialFade={tooltipMotion.mode === 'entering'}
+                                        onActivate={tooltipMotion.onActivate}
+                                        onDeactivate={tooltipMotion.onDeactivate}
+                                    />
+                                }
+                                cursor={{ stroke: 'var(--border)', strokeDasharray: '3 3' }}
+                            />
+                            <RechartsBar
+                                dataKey={String(barDataKey)}
+                                name={barLabel}
+                                fill={`url(#${gradientId})`}
+                                stroke="#38BDF8"
+                                strokeWidth={1.5}
+                                radius={[18, 18, 3, 3]}
+                                maxBarSize={52}
+                                isAnimationActive
+                                animationDuration={600}
+                            />
+                            <Area
+                                type="monotone"
+                                dataKey={String(lineDataKey)}
+                                name={lineLabel}
+                                fill="none"
+                                stroke={`url(#${lineGradientId})`}
+                                strokeWidth={3}
+                                dot={false}
+                                activeDot={{ r: 4, strokeWidth: 2, stroke: '#fff', fill: '#0EA5E9' }}
+                                isAnimationActive
+                                animationDuration={700}
+                            />
+                        </ComposedChart>
+                    </ResponsiveContainer>
+                </div>
+            </CardContent>
+        </Card>
+    );
+}
+
 type BarListChartProps = {
     data: BarValue[];
     title: string;
     description?: string;
     icon?: ReactNode;
     total?: number;
+    totalLabel?: string;
+    showPercentage?: boolean;
     colorPalette?: string[];
     className?: string;
 };
@@ -847,10 +1008,13 @@ export function BarListChart({
     description,
     icon,
     total,
+    totalLabel,
+    showPercentage = false,
     colorPalette = ['#4F46E5', '#E11D48', '#0EA5E9', '#14B8A6', '#F59E0B'],
     className,
 }: BarListChartProps) {
     const maxValue = Math.max(...data.map((item) => item.value), 1);
+    const percentageTotal = total ?? data.reduce((sum, item) => sum + item.value, 0);
 
     return (
         <Card
@@ -872,6 +1036,7 @@ export function BarListChart({
                     typeof total === 'number' ? (
                         <span className="inline-flex h-6 shrink-0 items-center rounded-[6px] bg-orange-50 px-2 text-[11px] font-bold tabular-nums text-orange-700 dark:bg-orange-500/15 dark:text-orange-300">
                             {total.toLocaleString()}
+                            {totalLabel ? ` ${totalLabel}` : ''}
                         </span>
                     ) : null
                 }
@@ -899,6 +1064,16 @@ export function BarListChart({
                                         style={{ background: barColor }}
                                     >
                                         {item.value.toLocaleString()}
+                                        {showPercentage ? (
+                                            <span className="ml-1">
+                                                {(
+                                                    percentageTotal > 0
+                                                        ? (item.value / percentageTotal) * 100
+                                                        : 0
+                                                ).toFixed(1)}
+                                                %
+                                            </span>
+                                        ) : null}
                                     </span>
                                 </div>
                                 <div
