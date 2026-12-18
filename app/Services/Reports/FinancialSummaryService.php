@@ -231,7 +231,7 @@ class FinancialSummaryService
         ?string $dateColumn = null,
         bool $dateOnly = false,
     ): array {
-        $query = TopUpCard::query()->withTrashed();
+        $query = TopUpCard::query();
         $constraints($query);
         if ($dateColumn !== null) {
             $this->applyWindow($query, $dateColumn, $dateOnly);

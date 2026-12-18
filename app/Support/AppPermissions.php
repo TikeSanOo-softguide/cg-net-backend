@@ -12,6 +12,10 @@ final class AppPermissions
 
     public const SystemExport = 'system.export';
 
+    public const PackageOrderViewPassword = 'billing.view_password';
+
+    public const TopUpCardViewPin = 'top-up-cards.view_pin';
+
     /**
      * Permission groups matching sidebar modules.
      *
@@ -26,7 +30,11 @@ final class AppPermissions
                 'labelKey' => 'menu.customer_management',
                 'actions' => ['view', 'create', 'update'],
             ],
-            ['module' => 'billing', 'labelKey' => 'menu.billing', 'actions' => ['view', 'update']],
+            [
+                'module' => 'billing',
+                'labelKey' => 'menu.billing',
+                'actions' => ['view', 'update', 'view_password'],
+            ],
 
             [
                 'module' => 'packages',
@@ -46,7 +54,7 @@ final class AppPermissions
             [
                 'module' => 'top-up-cards',
                 'labelKey' => 'menu.top_up_card_management',
-                'actions' => ['view', 'create', 'update', 'delete'],
+                'actions' => ['view', 'create', 'update', 'delete', 'view_pin'],
             ],
             [
                 'module' => 'notifications',

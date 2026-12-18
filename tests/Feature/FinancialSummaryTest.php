@@ -21,6 +21,7 @@ use App\Services\Reports\FinancialSummaryService;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -400,6 +401,14 @@ class FinancialSummaryTest extends TestCase
             'status' => TopUpCardStatus::Pending,
             'activated_at' => null,
         ]);
+        $softDeletedCard = TopUpCard::factory()->create([
+            'amount' => 100,
+            'status' => TopUpCardStatus::Pending,
+            'activated_at' => null,
+        ]);
+        DB::table('top_up_card')
+            ->where('id', $softDeletedCard->id)
+            ->update(['deleted_at' => now()]);
 
         $snapshot = FinancialSummarySnapshot::query()->create([
             'status' => 'queued',

@@ -226,53 +226,33 @@ export default function OfficePage({ offices, denominationStats }: Props) {
                                                     <dl className="grid grid-cols-2 gap-px bg-border/50 sm:grid-cols-3">
                                                         {[
                                                             {
-                                                                key: 'office.assigned_cards',
-                                                                value: row.assigned_count,
-                                                                className: 'text-primary',
-                                                            },
-                                                            {
                                                                 key: 'total_assigned_value',
                                                                 value: row.assigned_value,
+                                                                count: row.assigned_count,
                                                                 className: 'text-primary',
-                                                            },
-                                                            {
-                                                                key: 'total_used_cards',
-                                                                value: row.used_count,
-                                                                className: 'text-foreground',
                                                             },
                                                             {
                                                                 key: 'total_used_value',
                                                                 value: row.used_value,
+                                                                count: row.used_count,
                                                                 className: 'text-foreground',
-                                                            },
-                                                            {
-                                                                key: 'total_blocked_cards',
-                                                                value: row.blocked_count,
-                                                                className: 'text-red-600 dark:text-red-400',
                                                             },
                                                             {
                                                                 key: 'total_blocked_value',
                                                                 value: row.blocked_value,
+                                                                count: row.blocked_count,
                                                                 className: 'text-red-600 dark:text-red-400',
-                                                            },
-                                                            {
-                                                                key: 'total_expired_cards',
-                                                                value: row.expired_count,
-                                                                className: 'text-orange-600 dark:text-orange-400',
                                                             },
                                                             {
                                                                 key: 'total_expired_value',
                                                                 value: row.expired_value,
+                                                                count: row.expired_count,
                                                                 className: 'text-orange-600 dark:text-orange-400',
-                                                            },
-                                                            {
-                                                                key: 'remaining_cards',
-                                                                value: row.remaining_count,
-                                                                className: 'text-success',
                                                             },
                                                             {
                                                                 key: 'remaining_value',
                                                                 value: row.remaining_value,
+                                                                count: row.remaining_count,
                                                                 className: 'text-success',
                                                             },
                                                         ].map((metric) => (
@@ -291,7 +271,13 @@ export default function OfficePage({ offices, denominationStats }: Props) {
                                                                     className={`mt-1 text-lg font-semibold leading-6 tabular-nums ${metric.className}`}
                                                                 >
                                                                     {metric.value.toLocaleString()}
-                                                                    {metric.key.endsWith('_value') ? ' Points' : ''}
+                                                                    {' Points'}
+                                                                </dd>
+                                                                <dd className="mt-0.5 text-xs leading-4 tabular-nums text-muted-foreground">
+                                                                    {t('top_up_cards.card_count_detail').replace(
+                                                                        ':count',
+                                                                        metric.count.toLocaleString(),
+                                                                    )}
                                                                 </dd>
                                                             </div>
                                                         ))}
