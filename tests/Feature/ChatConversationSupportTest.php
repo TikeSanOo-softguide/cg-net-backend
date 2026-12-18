@@ -65,6 +65,26 @@ class ChatConversationSupportTest extends TestCase
             );
     }
 
+    public function test_chat_message_push_payload_includes_the_conversation_route(): void
+    {
+        $user = User::factory()->make(['lang' => 'en']);
+
+        foreach (ChatConversationChannel::cases() as $channel) {
+            $notification = new ChatMessageNotification(
+                conversationId: 42,
+                messageId: 101,
+                channel: $channel,
+                status: 'open',
+                message: 'A new chat message',
+            );
+            $payload = $notification->toFcm($user)->toArray();
+
+            $this->assertSame((string) 42, $payload['data']['conversation_id']);
+            $this->assertSame($channel->value, $payload['data']['channel']);
+            $this->assertSame($payload['data'], $payload['webpush']['notification']['data']);
+        }
+    }
+
     public function test_opening_chat_directly_marks_its_notification_read_for_current_admin_only(): void
     {
         RolePermissionSeeder::sync();
@@ -457,7 +477,18 @@ class ChatConversationSupportTest extends TestCase
                     fn($channel) => $channel->name === 'private-App.Models.User.' . $customer->id,
                 ),
         );
-        Notification::assertSentTo($customer, ChatMessageNotification::class);
+        Notification::assertSentTo(
+            $customer,
+            ChatMessageNotification::class,
+            function (ChatMessageNotification $notification) use ($customer, $newConversation): bool {
+                $payload = $notification->toFcm($customer)->toArray();
+
+                return $notification->channel === ChatConversationChannel::Staff &&
+                    $payload['data']['conversation_id'] === (string) $newConversation->id &&
+                    $payload['data']['channel'] === ChatConversationChannel::Staff->value &&
+                    $payload['webpush']['notification']['data'] === $payload['data'];
+            },
+        );
 
         $chatToken = $customer->createToken('chat')->plainTextToken;
         $this->actingAsGuest('web');

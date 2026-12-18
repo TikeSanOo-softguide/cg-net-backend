@@ -469,10 +469,11 @@ class ChatConversationsController extends Controller
             Notification::send(
                 $conversation->user,
                 new ChatMessageNotification(
-                    $conversation->id,
-                    $message->id,
-                    $conversation->status->value,
-                    $message->message ?? '',
+                    conversationId: $conversation->id,
+                    messageId: $message->id,
+                    channel: $conversation->channel,
+                    status: $conversation->status->value,
+                    message: $message->message ?? '',
                 ),
             );
         }
