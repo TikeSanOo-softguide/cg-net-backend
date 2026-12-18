@@ -228,7 +228,7 @@
         "current_package": "Current Package",
         "current_plan": "Current Package",
         "current_status": "Current Status",
-        "migration": "Change Package migration",
+        "migration": "Change Package Migration",
         "new_plan": "New Package",
         "no_note": "No note provided",
         "note": "Note",
@@ -2647,9 +2647,9 @@
         }
     },
     "type": {
-        "change_password": "Change password",
+        "change_password": "Change Password",
         "change_plan": "Change Package",
-        "failure": "Failure report",
+        "failure": "Failure Report",
         "installation": "Installation",
         "relocation": "Relocation"
     },
