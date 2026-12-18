@@ -10,7 +10,7 @@ import {
 import { FormControl } from '@/components/ui/form-control';
 import { useTranslation } from '@/hooks/useTranslation';
 import { formControlClass } from '@/lib/form-control';
-import { cn } from '@/lib/utils';
+import { cn, truncateText } from '@/lib/utils';
 
 export type MultiSelectOption = {
     value: string;
@@ -58,8 +58,8 @@ export function MultiSelect({
         ? t('common.all')
         : firstSelected
           ? selectedInOrder.length === 1
-              ? firstSelected.label
-              : `${firstSelected.label}(${selectedInOrder.length - 1} ${t('common.more_selected')})`
+              ? truncateText(firstSelected.label, 20)
+              : `${truncateText(firstSelected.label, 15)} (${t('common.more_selected')} ${selectedInOrder.length - 1})`
           : null;
 
     const toggle = (value: string) => {

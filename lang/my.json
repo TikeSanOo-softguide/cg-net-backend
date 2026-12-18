@@ -631,7 +631,7 @@
         "yes": "ဟုတ်သည်",
         "address": "လိပ်စာ",
         "due_date": "ဘေလ်ကုန်ဆုံးရက်",
-        "more_selected": "နောက်ထပ် ရွေးချယ်ထားသည်"
+        "more_selected": "နောက်ထပ်"
     },
     "csv": {
         "import_errors": {
