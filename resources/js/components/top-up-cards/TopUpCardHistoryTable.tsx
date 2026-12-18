@@ -30,7 +30,7 @@ import { FormField } from '../ui/form-field';
 type TopUpCardHistoryProps = {
     cards: Paginated<TopUpCardRow>;
     canViewPins: boolean;
-    amounts: number[];
+    amounts: string[];
     batches: {
         id: number;
         batch_no: string;

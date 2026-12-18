@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react';
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import {
     BarChart3Icon,
     CalendarDays,
-    CheckCheck,
+    BookX,
     ClipboardList,
-    Hourglass,
+    CircleCheckBig,
     PackageIcon,
     PieChartIcon,
     RotateCcw,
     SlidersHorizontal,
     TrendingUpIcon,
-    XCircle,
+    ScanEye,
 } from 'lucide-react';
 import { BarListChart, DistributionChart, TrendChart } from '@/components/ui/charts';
 import { BackButton } from '@/components/BackButton';
@@ -20,6 +20,7 @@ import type { MultiSelectOption } from '@/components/MultiSelect';
 import { buildWindowedPaginationLinks, Pagination } from '@/components/Pagination';
 import { PageContent } from '@/components/PageContent';
 import { PageHeader } from '@/components/PageHeader';
+import { SearchInput } from '@/components/SearchInput';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { DatePicker } from '@/components/ui/date-picker';
@@ -62,7 +63,6 @@ type Props = {
     installation_packages: { name: string; speed: string | null; count: number; quantity: number }[];
     change_plan_packages: {
         service_type: string;
-        current_service_type: string;
         current_package_detail: PackageDetail | null;
         new_package_detail: PackageDetail | null;
         count: number;
@@ -78,6 +78,13 @@ type PackageDetail = {
 
 const numberFormat = new Intl.NumberFormat();
 const changePlanPageSize = 10;
+const requestTypePaths: Record<string, string> = {
+    installation_application: '/service-requests/installations',
+    failure_report: '/service-requests/failures',
+    relocation: '/service-requests/relocations',
+    change_plan: '/service-requests/change-plan',
+    change_password: '/service-requests/change-password',
+};
 
 const packageDetailKey = (detail: PackageDetail | null) => JSON.stringify(detail) ?? 'null';
 
@@ -149,6 +156,7 @@ export default function ServiceRequestReportsIndex({
     const [isLoading, setIsLoading] = useState(false);
     const [currentPackageFilters, setCurrentPackageFilters] = useState<string[]>([]);
     const [newPackageFilters, setNewPackageFilters] = useState<string[]>([]);
+    const [changePlanSearch, setChangePlanSearch] = useState('');
     const [changePlanPage, setChangePlanPage] = useState(1);
     const statusLabel = (status: string) => {
         const key = `status.${status}`;
@@ -208,12 +216,24 @@ export default function ServiceRequestReportsIndex({
             ]),
         ),
     ].map(([value, label]) => ({ value, label, icon: PackageIcon }));
-    const filteredChangePlanPackages = change_plan_packages.filter(
-        (row) =>
+    const changePlanSearchQuery = changePlanSearch.trim().toLowerCase();
+    const filteredChangePlanPackages = change_plan_packages.filter((row) => {
+        const matchesSearch =
+            !changePlanSearchQuery ||
+            [
+                serviceTypeLabel(row.service_type),
+                packageLabel(row.current_package_detail),
+                packageLabel(row.new_package_detail),
+                String(row.count),
+            ].some((value) => value.toLowerCase().includes(changePlanSearchQuery));
+
+        return (
+            matchesSearch &&
             (currentPackageFilters.length === 0 ||
                 currentPackageFilters.includes(packageDetailKey(row.current_package_detail))) &&
-            (newPackageFilters.length === 0 || newPackageFilters.includes(packageDetailKey(row.new_package_detail))),
-    );
+            (newPackageFilters.length === 0 || newPackageFilters.includes(packageDetailKey(row.new_package_detail)))
+        );
+    });
     const changePlanLastPage = Math.max(1, Math.ceil(filteredChangePlanPackages.length / changePlanPageSize));
     const currentChangePlanPage = Math.min(changePlanPage, changePlanLastPage);
     const changePlanOffset = (currentChangePlanPage - 1) * changePlanPageSize;
@@ -244,6 +264,7 @@ export default function ServiceRequestReportsIndex({
     useEffect(() => {
         setCurrentPackageFilters([]);
         setNewPackageFilters([]);
+        setChangePlanSearch('');
         setChangePlanPage(1);
     }, [change_plan_packages]);
 
@@ -292,28 +313,32 @@ export default function ServiceRequestReportsIndex({
 
     const summaryCards = [
         {
-            label: t('service_request_report.summary.total_requests'),
+            label: t('requests.total_requests'),
             value: summary.total_requests,
             note: t('service_request_report.summary.total_note'),
             icon: ClipboardList,
+            status: 'all',
         },
         {
-            label: t('service_request_report.summary.pending_requests'),
+            label: t('requests.under_review_requests'),
             value: summary.pending_requests,
             note: t('service_request_report.summary.pending_note'),
-            icon: Hourglass,
+            icon: ScanEye,
+            status: 'under_review',
         },
         {
-            label: t('service_request_report.summary.completed_requests'),
+            label: t('requests.approved_requests'),
             value: summary.completed_requests,
             note: t('service_request_report.summary.completed_note'),
-            icon: CheckCheck,
+            icon: CircleCheckBig,
+            status: 'approved',
         },
         {
-            label: t('service_request_report.summary.cancelled_requests'),
+            label: t('requests.cancelled_requests'),
             value: summary.cancelled_requests,
             note: t('service_request_report.summary.cancelled_note'),
-            icon: XCircle,
+            icon: BookX,
+            status: 'cancelled',
         },
     ];
 
@@ -544,28 +569,47 @@ export default function ServiceRequestReportsIndex({
                 </form>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                    {summaryCards.map(({ label, value, note, icon: Icon }) => (
-                        <Card key={label} className="gap-2 py-4">
-                            <CardContent className="flex items-start justify-between gap-3">
-                                <div className="min-w-0">
-                                    <p className="text-xs text-muted-foreground">{label}</p>
-                                    {isLoading ? (
-                                        <div className="mt-2 h-7 w-24 animate-pulse rounded bg-muted" role="status" />
-                                    ) : (
-                                        <p className="mt-2 break-words font-heading text-xl font-semibold tabular-nums">
-                                            {typeof value === 'number' ? numberFormat.format(value) : value}
+                    {summaryCards.map(({ label, value, note, icon: Icon, status }) => {
+                        const card = (
+                            <Card className="gap-2 py-4">
+                                <CardContent className="flex items-start justify-between gap-3">
+                                    <div className="min-w-0">
+                                        <p className="text-xs text-muted-foreground">{label}</p>
+                                        {isLoading ? (
+                                            <div
+                                                className="mt-2 h-7 w-24 animate-pulse rounded bg-muted"
+                                                role="status"
+                                            />
+                                        ) : (
+                                            <p className="mt-2 break-words font-heading text-xl font-semibold tabular-nums">
+                                                {typeof value === 'number' ? numberFormat.format(value) : value}
+                                            </p>
+                                        )}
+                                        <p className="mt-1 text-xs text-muted-foreground">
+                                            {!isLoading && !hasRequests
+                                                ? t('service_request_report.summary.no_requests')
+                                                : note}
                                         </p>
-                                    )}
-                                    <p className="mt-1 text-xs text-muted-foreground">
-                                        {!isLoading && !hasRequests
-                                            ? t('service_request_report.summary.no_requests')
-                                            : note}
-                                    </p>
-                                </div>
-                                <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
-                            </CardContent>
-                        </Card>
-                    ))}
+                                    </div>
+                                    <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                                </CardContent>
+                            </Card>
+                        );
+                        const requestTypePath = requestTypePaths[reportFilters.type];
+
+                        return requestTypePath ? (
+                            <Link
+                                key={label}
+                                href={`${requestTypePath}?status=${status}`}
+                                className="block rounded-xl transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                aria-label={`${label}: ${value}`}
+                            >
+                                {card}
+                            </Link>
+                        ) : (
+                            <div key={label}>{card}</div>
+                        );
+                    })}
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 xl:grid-cols-[1.45fr_1fr]">
@@ -613,11 +657,28 @@ export default function ServiceRequestReportsIndex({
                                         {t('service_request_report.change_plan_packages.description')}
                                     </p>
                                 </div>
-                                <div className="grid w-full max-w-3xl grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-x-8">
+                                <div className="flex w-full max-w-4xl flex-wrap gap-3">
+                                    <FormField
+                                        label={t('common.search')}
+                                        htmlFor="change-plan-package-search"
+                                        className="w-full sm:w-64"
+                                        labelClassName="text-[13px]"
+                                    >
+                                        <SearchInput
+                                            id="change-plan-package-search"
+                                            value={changePlanSearch}
+                                            onChange={(value) => {
+                                                setChangePlanSearch(value);
+                                                setChangePlanPage(1);
+                                            }}
+                                            placeholder={t('change_plan.search_placeholder')}
+                                            size="sm"
+                                        />
+                                    </FormField>
                                     <FormField
                                         label={t('service_request_report.change_plan_packages.current_package')}
                                         htmlFor="change-plan-current-package-filter"
-                                        className="min-w-0"
+                                        className="w-full sm:w-64"
                                         labelClassName="text-[13px]"
                                     >
                                         <MultiSelect
@@ -632,14 +693,14 @@ export default function ServiceRequestReportsIndex({
                                                 'service_request_report.change_plan_packages.current_package_filter_placeholder',
                                             )}
                                             heading={t('service_request_report.change_plan_packages.current_package')}
-                                            className="relative flex w-full"
+                                            className="flex w-64"
                                             showFullOptionLabels
                                         />
                                     </FormField>
                                     <FormField
                                         label={t('service_request_report.change_plan_packages.new_package')}
                                         htmlFor="change-plan-new-package-filter"
-                                        className="min-w-0"
+                                        className="w-full sm:w-64"
                                         labelClassName="text-[13px]"
                                     >
                                         <MultiSelect
@@ -654,7 +715,7 @@ export default function ServiceRequestReportsIndex({
                                                 'service_request_report.change_plan_packages.new_package_filter_placeholder',
                                             )}
                                             heading={t('service_request_report.change_plan_packages.new_package')}
-                                            className="relative flex w-full"
+                                            className="flex w-64"
                                             showFullOptionLabels
                                         />
                                     </FormField>
@@ -663,9 +724,6 @@ export default function ServiceRequestReportsIndex({
                                     <TableHeader>
                                         <TableRow>
                                             <TableHead>{t('service_request_report.change_plan_packages.no')}</TableHead>
-                                            <TableHead>
-                                                {t('service_request_report.change_plan_packages.current_service_type')}
-                                            </TableHead>
                                             <TableHead>
                                                 {t(
                                                     'service_request_report.change_plan_packages.request_package_service_type',
@@ -687,7 +745,6 @@ export default function ServiceRequestReportsIndex({
                                             paginatedChangePlanPackages.map((row, index) => (
                                                 <TableRow key={`${row.service_type}-${index}`}>
                                                     <TableCell>{changePlanOffset + index + 1}</TableCell>
-                                                    <TableCell>{serviceTypeLabel(row.current_service_type)}</TableCell>
                                                     <TableCell>{serviceTypeLabel(row.service_type)}</TableCell>
                                                     <TableCell>{packageLabel(row.current_package_detail)}</TableCell>
                                                     <TableCell>{packageLabel(row.new_package_detail)}</TableCell>

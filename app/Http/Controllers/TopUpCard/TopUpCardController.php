@@ -54,15 +54,12 @@ class TopUpCardController extends Controller
             ->get();
 
         if ($filters['batch'] === '' && ! $request->query->has('batch')) {
-            $filters['batch'] = (string) (
-                Batch::query()
-                    ->where('metadata->import_status', 'completed')
-                    ->orderByDesc('id')
-                    ->value('id') ?? ''
-            );
+            $filters['batch'] =
+                $this->latestCompletedImportBatchId();
         }
 
-        $cards = app(TopUpCardHistoryQuery::class)->build($filters)
+        $cards = app(TopUpCardHistoryQuery::class)
+            ->build($filters)
             ->paginate(15)
             ->withQueryString()
             ->appends(['batch' => $filters['batch'] === '' ? 'all' : $filters['batch']])
@@ -74,8 +71,15 @@ class TopUpCardController extends Controller
             'amounts' => $this->amountOptions(),
             'offices' => $this->officeOptions(),
             'batches' => $batches,
-            'stats' => $this->stats($filters['status'], $filters['amount'], $filters['batch'], $filters['office']),
+            'stats' => $this->stats(
+                $filters['status'],
+                $filters['amount'],
+                $filters['batch'],
+                $filters['office'],
+                $filters['remaining'],
+            ),
             'filters' => $filters,
+            'return_to' => $this->cardHistoryReturnTo($request),
         ]);
     }
 
@@ -84,12 +88,8 @@ class TopUpCardController extends Controller
         $filters = $this->historyFilters($request);
 
         if ($filters['batch'] === '' && ! $request->has('batch')) {
-            $filters['batch'] = (string) (
-                Batch::query()
-                    ->where('metadata->import_status', 'completed')
-                    ->orderByDesc('id')
-                    ->value('id') ?? ''
-            );
+            $filters['batch'] =
+                $this->latestCompletedImportBatchId();
         }
 
         $exportId = (string) Str::uuid();
@@ -114,12 +114,15 @@ class TopUpCardController extends Controller
             $filename,
         );
 
-        return response()->json([
-            'id' => $exportId,
-            'status' => 'queued',
-            'processed' => 0,
-            'total' => null,
-        ], 202);
+        return response()->json(
+            [
+                'id' => $exportId,
+                'status' => 'queued',
+                'processed' => 0,
+                'total' => null,
+            ],
+            202,
+        );
     }
 
     public function cardHistoryExportStatus(Request $request, string $exportId): JsonResponse
@@ -141,9 +144,7 @@ class TopUpCardController extends Controller
         $path = $state['path'] ?? null;
 
         abort_unless(
-            ($state['status'] ?? null) === 'completed' &&
-                is_string($path) &&
-                Storage::disk('local')->exists($path),
+            ($state['status'] ?? null) === 'completed' && is_string($path) && Storage::disk('local')->exists($path),
             404,
         );
 
@@ -163,8 +164,7 @@ class TopUpCardController extends Controller
         $state = Cache::get(ExportTopUpCardHistoryJob::cacheKey($exportId));
 
         abort_unless(
-            is_array($state) &&
-                (int) ($state['user_id'] ?? 0) === (int) $request->user()->getAuthIdentifier(),
+            is_array($state) && (int) ($state['user_id'] ?? 0) === (int) $request->user()->getAuthIdentifier(),
             404,
         );
 
@@ -178,8 +178,16 @@ class TopUpCardController extends Controller
         return $admin instanceof Admin && $admin->hasRole(AppPermissions::SuperAdmin);
     }
 
+    private function latestCompletedImportBatchId(): string
+    {
+        return (string) (Batch::query()
+            ->where('metadata->import_status', 'completed')
+            ->orderByDesc('id')
+            ->value('id') ?? '');
+    }
+
     /**
-     * @return array{search: string, status: string, amount: string, office: string, batch: string, from: string, to: string, sort: string, direction: string}
+     * @return array{search: string, status: string, amount: string, office: string, batch: string, from: string, to: string, sort: string, direction: string, remaining: bool, return_to: string}
      */
     private function historyFilters(Request $request): array
     {
@@ -195,14 +203,35 @@ class TopUpCardController extends Controller
         return [
             'search' => trim($request->string('search')->toString()),
             'status' => in_array($status, array_column(TopUpCardStatus::cases(), 'value'), true) ? $status : '',
-            'amount' => $request->string('amount')->toString(),
+            'amount' => $this->normalizedAmount($request->string('amount')->toString()),
             'office' => $request->string('office')->toString(),
             'batch' => $batch === 'all' ? '' : $batch,
             'from' => $request->string('from')->toString(),
             'to' => $request->string('to')->toString(),
             'sort' => in_array($sort, ['serial_no', 'amount', 'status', 'created_at'], true) ? $sort : 'created_at',
             'direction' => $request->string('direction')->toString() === 'asc' ? 'asc' : 'desc',
+            'remaining' => $request->boolean('remaining') && $status === TopUpCardStatus::Active->value,
+            'return_to' => $this->cardHistoryReturnTo($request) ?? '',
         ];
+    }
+
+    private function cardHistoryReturnTo(Request $request): ?string
+    {
+        $returnTo = $request->string('return_to')->toString();
+        $parts = parse_url($returnTo);
+
+        if (
+            $returnTo === '' ||
+            strlen($returnTo) > 2048 ||
+            !is_array($parts) ||
+            ($parts['path'] ?? null) !== '/reports/top-ups' ||
+            isset($parts['scheme']) ||
+            isset($parts['host'])
+        ) {
+            return null;
+        }
+
+        return $returnTo;
     }
 
     /**
@@ -210,18 +239,12 @@ class TopUpCardController extends Controller
      */
     private function payload(TopUpCard $card, bool $canViewPins): array
     {
-        $status = $card->status;
-
-        if ($status === TopUpCardStatus::Active && $card->expires_at?->copy()->endOfDay()->isPast()) {
-            $status = TopUpCardStatus::Expired;
-        }
-
         return [
             'id' => $card->id,
             'serial_no' => $card->serial_no,
             'pin' => $canViewPins && $card->pin_encrypted !== null ? Crypt::decryptString($card->pin_encrypted) : null,
             'amount' => $card->amount,
-            'status' => $status->value,
+            'status' => $card->effectiveStatus()->value,
             'activated_at' => $card->activated_at?->toDateString(),
             'expires_at' => $card->expires_at?->toDateString(),
             'redeemed_at' => $card->redeemed_at?->toIso8601String(),
@@ -261,18 +284,34 @@ class TopUpCardController extends Controller
     }
 
     /**
-     * @return list<int>
+     * @return list<string>
      */
     private function amountOptions(): array
     {
-        return [50, 100, 150, 500];
+        $amounts = TopUpCard::query()
+            ->select('amount')
+            ->distinct()
+            ->orderBy('amount')
+            ->pluck('amount')
+            ->map(fn ($amount): string => number_format((float) $amount, 2, '.', ''))
+            ->all();
+
+        $amounts = array_values(array_unique([...['50.00', '100.00', '150.00', '500.00'], ...$amounts]));
+        usort($amounts, fn (string $left, string $right): int => (float) $left <=> (float) $right);
+
+        return $amounts;
     }
 
-    private function stats(string $status, string $amount, string $batch, string $office): array
+    private function normalizedAmount(string $amount): string
+    {
+        return is_numeric($amount) ? number_format((float) $amount, 2, '.', '') : $amount;
+    }
+
+    private function stats(string $status, string $amount, string $batch, string $office, bool $remaining = false): array
     {
         $cards = TopUpCard::query()
             ->when($status !== '', function ($query) use ($status): void {
-                $query->where('status', $status);
+                $query->whereEffectiveStatus(TopUpCardStatus::from($status));
             })
             ->when($amount !== '' && is_numeric($amount), function ($query) use ($amount): void {
                 $query->where('amount', $amount);
@@ -290,13 +329,23 @@ class TopUpCardController extends Controller
                 }
             });
 
+        if ($remaining) {
+            $cards->where('status', TopUpCardStatus::Active)->whereDate('expires_at', '>=', today());
+        }
+
         return [
             'total' => (clone $cards)->count(),
-            'pending' => (clone $cards)->where('status', TopUpCardStatus::Pending)->count(),
-            'active' => (clone $cards)->where('status', TopUpCardStatus::Active)->count(),
-            'used' => (clone $cards)->where('status', TopUpCardStatus::Used)->count(),
-            'expired' => (clone $cards)->where('status', TopUpCardStatus::Expired)->count(),
-            'blocked' => (clone $cards)->where('status', TopUpCardStatus::Blocked)->count(),
+            'total_value' => (int) (clone $cards)->sum('amount'),
+            'pending' => (clone $cards)->whereEffectiveStatus(TopUpCardStatus::Pending)->count(),
+            'active' => (clone $cards)->whereEffectiveStatus(TopUpCardStatus::Active)->count(),
+            'used' => (clone $cards)->whereEffectiveStatus(TopUpCardStatus::Used)->count(),
+            'expired' => (clone $cards)->whereEffectiveStatus(TopUpCardStatus::Expired)->count(),
+            'blocked' => (clone $cards)->whereEffectiveStatus(TopUpCardStatus::Blocked)->count(),
+            'pending_value' => (int) (clone $cards)->whereEffectiveStatus(TopUpCardStatus::Pending)->sum('amount'),
+            'active_value' => (int) (clone $cards)->whereEffectiveStatus(TopUpCardStatus::Active)->sum('amount'),
+            'used_value' => (int) (clone $cards)->whereEffectiveStatus(TopUpCardStatus::Used)->sum('amount'),
+            'expired_value' => (int) (clone $cards)->whereEffectiveStatus(TopUpCardStatus::Expired)->sum('amount'),
+            'blocked_value' => (int) (clone $cards)->whereEffectiveStatus(TopUpCardStatus::Blocked)->sum('amount'),
         ];
     }
 }

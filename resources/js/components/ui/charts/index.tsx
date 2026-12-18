@@ -172,6 +172,10 @@ type TrendChartProps<T extends { date: string }> = {
     icon?: ReactNode;
     showLegend?: boolean;
     className?: string;
+    onPointClick?: (point: T, seriesKey: string) => void;
+    onSeriesClick?: (seriesKey: string) => void;
+    pointAriaLabel?: (point: T, seriesKey: string) => string;
+    seriesAriaLabel?: (seriesKey: string, label: string) => string;
 };
 
 export function TrendChart<T extends { date: string }>({
@@ -182,6 +186,10 @@ export function TrendChart<T extends { date: string }>({
     icon,
     showLegend = true,
     className,
+    onPointClick,
+    onSeriesClick,
+    pointAriaLabel,
+    seriesAriaLabel,
 }: TrendChartProps<T>) {
     const tooltipMotion = useTooltipMotion();
     const iconColor = series.length === 1 ? series[0].color : undefined;
@@ -257,39 +265,110 @@ export function TrendChart<T extends { date: string }>({
                                     }
                                     cursor={{ stroke: 'var(--border)', strokeDasharray: '3 3' }}
                                 />
-                                {series.map((item) => (
-                                    <Line
-                                        key={String(item.dataKey)}
-                                        type="monotone"
-                                        dataKey={String(item.dataKey)}
-                                        name={item.label}
-                                        stroke={item.color}
-                                        strokeWidth={2}
-                                        dot={false}
-                                        activeDot={{ r: 3.5, strokeWidth: 2, stroke: '#fff', fill: item.color }}
-                                        isAnimationActive
-                                        animationBegin={0}
-                                        animationDuration={500}
-                                        animationEasing="ease-out"
-                                    />
-                                ))}
+                                {series.map((item) => {
+                                    const seriesKey = String(item.dataKey);
+
+                                    return (
+                                        <Line
+                                            key={seriesKey}
+                                            type="monotone"
+                                            dataKey={seriesKey}
+                                            name={item.label}
+                                            stroke={item.color}
+                                            strokeWidth={2}
+                                            dot={false}
+                                            activeDot={
+                                                onPointClick
+                                                    ? (props) => {
+                                                          const point = data[props.index];
+                                                          const drillable =
+                                                              point !== undefined && Number(props.value) > 0;
+                                                          const click = () => {
+                                                              if (point && drillable) {
+                                                                  onPointClick(point, seriesKey);
+                                                              }
+                                                          };
+
+                                                          return (
+                                                              <circle
+                                                                  cx={props.cx}
+                                                                  cy={props.cy}
+                                                                  r={props.r ?? 3.5}
+                                                                  stroke={props.stroke}
+                                                                  strokeWidth={props.strokeWidth}
+                                                                  fill={props.fill}
+                                                                  role={drillable ? 'button' : undefined}
+                                                                  tabIndex={drillable ? 0 : undefined}
+                                                                  aria-label={
+                                                                      point && drillable
+                                                                          ? (pointAriaLabel?.(point, seriesKey) ??
+                                                                            `${item.label}, ${point.date}`)
+                                                                          : undefined
+                                                                  }
+                                                                  style={{
+                                                                      cursor: drillable ? 'pointer' : 'default',
+                                                                  }}
+                                                                  onClick={click}
+                                                                  onKeyDown={(event) => {
+                                                                      if (
+                                                                          drillable &&
+                                                                          (event.key === 'Enter' || event.key === ' ')
+                                                                      ) {
+                                                                          event.preventDefault();
+                                                                          click();
+                                                                      }
+                                                                  }}
+                                                              />
+                                                          );
+                                                      }
+                                                    : {
+                                                          r: 3.5,
+                                                          strokeWidth: 2,
+                                                          stroke: '#fff',
+                                                          fill: item.color,
+                                                      }
+                                            }
+                                            isAnimationActive
+                                            animationBegin={0}
+                                            animationDuration={500}
+                                            animationEasing="ease-out"
+                                        />
+                                    );
+                                })}
                             </LineChart>
                         </ResponsiveContainer>
                     </div>
                     {showLegend ? (
                         <ul className="flex shrink-0 flex-wrap justify-center gap-x-3 gap-y-1 px-1 pt-1.5">
-                            {series.map((item) => (
-                                <li
-                                    key={String(item.dataKey)}
-                                    className="flex max-w-full items-center gap-1.5 text-[10px] text-muted-foreground"
-                                >
-                                    <span
-                                        className="size-2 shrink-0 rounded-[2px]"
-                                        style={{ backgroundColor: item.color }}
-                                    />
-                                    <span className="truncate text-foreground/80">{item.label}</span>
-                                </li>
-                            ))}
+                            {series.map((item) => {
+                                const seriesKey = String(item.dataKey);
+                                const label = (
+                                    <span className="flex max-w-full items-center gap-1.5 text-[10px] text-muted-foreground">
+                                        <span
+                                            className="size-2 shrink-0 rounded-[2px]"
+                                            style={{ backgroundColor: item.color }}
+                                        />
+                                        <span className="truncate text-foreground/80">{item.label}</span>
+                                    </span>
+                                );
+
+                                return (
+                                    <li key={seriesKey} className="max-w-full">
+                                        {onSeriesClick ? (
+                                            <button
+                                                type="button"
+                                                className="cursor-pointer rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                aria-label={seriesAriaLabel?.(seriesKey, item.label)}
+                                                onClick={() => onSeriesClick(seriesKey)}
+                                            >
+                                                {label}
+                                            </button>
+                                        ) : (
+                                            label
+                                        )}
+                                    </li>
+                                );
+                            })}
                         </ul>
                     ) : null}
                 </div>
@@ -589,6 +668,7 @@ type DistributionChartProps = {
     large?: boolean;
     tooltipLabels?: PackageDistributionTooltipLabels;
     centerLabel?: string;
+    onSliceClick?: (index: number) => void;
 };
 
 export function DistributionChart({
@@ -602,6 +682,7 @@ export function DistributionChart({
     large = false,
     tooltipLabels = defaultPackageDistributionTooltipLabels,
     centerLabel = 'Total',
+    onSliceClick,
 }: DistributionChartProps) {
     const hasData = data.some((item) => item.value > 0);
     const denominator = data.reduce((sum, item) => sum + item.value, 0);
@@ -653,6 +734,15 @@ export function DistributionChart({
                                         strokeWidth={2}
                                         isAnimationActive
                                         animationDuration={500}
+                                        onClick={
+                                            onSliceClick
+                                                ? (_, index) => {
+                                                      if (data[index]?.value > 0) {
+                                                          onSliceClick(index);
+                                                      }
+                                                  }
+                                                : undefined
+                                        }
                                     >
                                         {data.map((slice, index) => (
                                             <Cell
@@ -660,7 +750,10 @@ export function DistributionChart({
                                                 fill={slice.color}
                                                 stroke="#fff"
                                                 strokeWidth={2}
-                                                style={{ outline: 'none' }}
+                                                style={{
+                                                    outline: 'none',
+                                                    cursor: onSliceClick && slice.value > 0 ? 'pointer' : 'default',
+                                                }}
                                             />
                                         ))}
                                     </Pie>
@@ -680,10 +773,10 @@ export function DistributionChart({
                             </div>
                         </div>
                         <div className="flex min-w-0 flex-col gap-2.5">
-                            {data.map((item) => {
+                            {data.map((item, index) => {
                                 const percentage = denominator > 0 ? (item.value / denominator) * 100 : 0;
-                                return (
-                                    <div key={item.name} className="min-w-0">
+                                const content = (
+                                    <>
                                         <div className="mb-1 flex items-center justify-between gap-2 text-[10px]">
                                             <span className="flex min-w-0 items-center gap-1.5">
                                                 <span
@@ -703,6 +796,22 @@ export function DistributionChart({
                                                 style={{ width: `${percentage}%`, background: item.color }}
                                             />
                                         </div>
+                                    </>
+                                );
+
+                                return onSliceClick && item.value > 0 ? (
+                                    <button
+                                        key={item.name}
+                                        type="button"
+                                        className="min-w-0 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                        aria-label={`${item.name}: ${item.value.toLocaleString()}`}
+                                        onClick={() => onSliceClick(index)}
+                                    >
+                                        {content}
+                                    </button>
+                                ) : (
+                                    <div key={item.name} className="min-w-0">
+                                        {content}
                                     </div>
                                 );
                             })}

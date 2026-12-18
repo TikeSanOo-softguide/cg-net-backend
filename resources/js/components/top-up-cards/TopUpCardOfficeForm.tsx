@@ -21,6 +21,7 @@ export type OfficeRow = Omit<
     wechat_link: string | null;
     viber_link: string | null;
     top_up_cards_count: number;
+    top_up_cards_sum_amount: number | string | null;
 };
 type TopUpCardOfficeFormProps = {
     item: OfficeRow | null;

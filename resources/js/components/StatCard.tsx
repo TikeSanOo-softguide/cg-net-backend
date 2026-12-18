@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
@@ -9,6 +8,7 @@ export type StatItem = {
     key: string;
     title: string;
     value: ReactNode;
+    detail?: ReactNode;
     icon: LucideIcon;
 };
 
@@ -36,6 +36,11 @@ export function StatCard({ items, className }: StatCardProps) {
                                 <p className="mt-1.5 truncate font-heading text-[20px] font-semibold leading-7 tracking-tight tabular-nums text-primary sm:text-[22px]">
                                     {item.value}
                                 </p>
+                                {item.detail ? (
+                                    <p className="mt-0.5 truncate text-[11px] font-semibold leading-4 text-muted-foreground">
+                                        {item.detail}
+                                    </p>
+                                ) : null}
                             </div>
                         </Card>
                     </li>

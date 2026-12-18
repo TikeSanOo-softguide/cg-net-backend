@@ -28,6 +28,7 @@ Schedule::job(new ScanDueInternetBillsJob())->dailyAt('7:00')->withoutOverlappin
 Schedule::command(ExpireTopUpCards::class)
     ->dailyAt('00:05')
     ->timezone(config('app.timezone'))
+    ->sendOutputTo(storage_path('logs/top-up-card-expiration.log'))
     ->withoutOverlapping()
     ->onOneServer();
 

@@ -102,16 +102,11 @@ class ServiceRequestController extends Controller
                 ->map(function ($row) use ($type): array {
                     $currentPackageDetail = $type === 'change_plan' ? $row->current_package_detail : null;
                     $newPackageDetail = $type === 'change_plan' ? $row->new_package_detail : null;
-                    $accountNumber = strtoupper(trim((string) ($row->broadband_account_number ?? '')));
-                    $currentServiceType = str_starts_with($accountNumber, 'FTTH')
-                        ? 'FTTH'
-                        : (str_starts_with($accountNumber, 'CG')
-                            ? 'CG Router'
-                            : 'Unknown');
                     $serviceType = trim((string) $row->service_type);
                     $serviceType = in_array($serviceType, ['CG', 'CG Router'], true)
                         ? 'CG Router'
-                        : ($serviceType ?: 'Unknown');
+                        : ($serviceType ?:
+                        'Unknown');
                     $packageSummary = static fn($detail): ?array => $detail === null
                         ? null
                         : [
@@ -126,9 +121,7 @@ class ServiceRequestController extends Controller
                         'status' => $row->status->value,
                         'service_type' => $serviceType,
                         'failure_type' =>
-                            $type === 'failure_report'
-                                ? FailureTypeCode::canonical((string) $row->failure_type)
-                                : null,
+                            $type === 'failure_report' ? FailureTypeCode::canonical((string) $row->failure_type) : null,
                         'package_name' =>
                             $type === 'installation_application'
                                 ? (trim((string) data_get($row->package_detail, 'product_name')) ?:
@@ -136,16 +129,17 @@ class ServiceRequestController extends Controller
                                 : null,
                         'package_product_id' =>
                             $type === 'installation_application'
-                                ? (trim((string) data_get($row->package_detail, 'product_id')) ?: null)
+                                ? (trim((string) data_get($row->package_detail, 'product_id')) ?:
+                                null)
                                 : null,
                         'package_speed' =>
                             $type === 'installation_application'
-                                ? (trim((string) data_get($row->package_detail, 'product_speed')) ?: null)
+                                ? (trim((string) data_get($row->package_detail, 'product_speed')) ?:
+                                null)
                                 : null,
                         'quantity' => $type === 'installation_application' ? (int) ($row->quantity ?? 0) : 0,
                         'current_package_detail' => $packageSummary($currentPackageDetail),
                         'new_package_detail' => $packageSummary($newPackageDetail),
-                        'current_service_type' => $type === 'change_plan' ? $currentServiceType : null,
                     ];
                 });
 
@@ -200,8 +194,9 @@ class ServiceRequestController extends Controller
 
         $installationPackages = collect();
         if (($filters['type'] ?? null) === 'installation_application') {
-            $installationRequests = $requests->where('type', 'installation_application')->map(
-                function (array $row): array {
+            $installationRequests = $requests
+                ->where('type', 'installation_application')
+                ->map(function (array $row): array {
                     $catalogType = match ($row['service_type']) {
                         'FTTH' => 'FTTH',
                         'CG', 'CG Router' => 'CG Router',
@@ -209,8 +204,7 @@ class ServiceRequestController extends Controller
                     };
 
                     return [...$row, 'catalog_type' => $catalogType];
-                },
-            );
+                });
             $catalogTypes = $installationRequests
                 ->filter(fn(array $row): bool => $row['package_product_id'] !== null && $row['catalog_type'] !== null)
                 ->pluck('catalog_type')
@@ -223,9 +217,10 @@ class ServiceRequestController extends Controller
 
             $installationPackages = $installationRequests
                 ->map(function (array $row) use ($catalogs): array {
-                    $product = $row['package_product_id'] !== null && $row['catalog_type'] !== null
-                        ? $catalogs->get($row['catalog_type'])?->get($row['package_product_id'])
-                        : null;
+                    $product =
+                        $row['package_product_id'] !== null && $row['catalog_type'] !== null
+                            ? $catalogs->get($row['catalog_type'])?->get($row['package_product_id'])
+                            : null;
 
                     return [
                         'name' => $product['productName'] ?? $row['package_name'],
@@ -234,12 +229,7 @@ class ServiceRequestController extends Controller
                         'quantity' => $row['quantity'],
                     ];
                 })
-                ->groupBy(
-                    fn(array $row): string => json_encode(
-                        [$row['name'], $row['speed']],
-                        JSON_THROW_ON_ERROR,
-                    ),
-                )
+                ->groupBy(fn(array $row): string => json_encode([$row['name'], $row['speed']], JSON_THROW_ON_ERROR))
                 ->map(
                     fn(Collection $group) => [
                         'name' => $group->first()['name'],
@@ -257,18 +247,12 @@ class ServiceRequestController extends Controller
                 ? $requests
                     ->groupBy(
                         fn(array $row) => json_encode(
-                            [
-                                $row['current_service_type'],
-                                $row['service_type'],
-                                $row['current_package_detail'],
-                                $row['new_package_detail'],
-                            ],
+                            [$row['service_type'], $row['current_package_detail'], $row['new_package_detail']],
                             JSON_THROW_ON_ERROR,
                         ),
                     )
                     ->map(
                         fn(Collection $group) => [
-                            'current_service_type' => $group->first()['current_service_type'],
                             'service_type' => $group->first()['service_type'],
                             'current_package_detail' => $group->first()['current_package_detail'],
                             'new_package_detail' => $group->first()['new_package_detail'],
