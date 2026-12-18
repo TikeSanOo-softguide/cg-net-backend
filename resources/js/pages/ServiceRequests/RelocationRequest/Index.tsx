@@ -31,6 +31,9 @@ type RelocationRequest = {
     contact_name: string;
     current_address: string;
     new_address: string;
+    longitude?: string | number | null;
+    latitude?: string | number | null;
+    location_description?: string | null;
     preferred_date: string | null;
     contact_phone: string;
     details: string | null;
