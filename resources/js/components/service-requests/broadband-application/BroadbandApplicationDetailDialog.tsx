@@ -319,7 +319,7 @@ export function BroadbandApplicationDetailDialog({
                                 label: t('requests.broadband_account'),
                                 value: accountNumber,
                                 copy: accountNumber,
-                                copyLabel: t('requests.broadband_account'),
+                                copyLabel: t('requests.copy_broadband_account'),
                             },
                         ]}
                     />
@@ -442,6 +442,15 @@ export function BroadbandApplicationDetailDialog({
 
                     {canUpdate && request.status !== 'cancelled' && (
                         <div className="flex flex-wrap gap-2">
+                            <Button
+                                type="button"
+                                variant="destructive"
+                                size="sm"
+                                onClick={() => handleStatusUpdate(REQUEST_STATUS.CANCELLED)}
+                                className="h-9 px-4 text-xs font-semibold"
+                            >
+                                {t('status.cancel')}
+                            </Button>
                             {request.status === 'under_review' && (
                                 <Button
                                     type="button"
@@ -463,15 +472,6 @@ export function BroadbandApplicationDetailDialog({
                                     {t('status.review')}
                                 </Button>
                             )}
-                            <Button
-                                type="button"
-                                variant="destructive"
-                                size="sm"
-                                onClick={() => handleStatusUpdate(REQUEST_STATUS.CANCELLED)}
-                                className="h-9 px-4 text-xs font-semibold"
-                            >
-                                {t('status.cancel')}
-                            </Button>
                         </div>
                     )}
                 </div>

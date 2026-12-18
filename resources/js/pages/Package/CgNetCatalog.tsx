@@ -78,6 +78,8 @@ type Props = {
         search: string;
         type: ProductType | 'all';
         line: string;
+        visibility: 'all' | 'visible' | 'hidden';
+        special: 'all' | 'special' | 'not_special';
     };
 };
 
@@ -165,6 +167,8 @@ export default function CgNetCatalog({ products, filters }: Props) {
     const [type, setType] = useState<ProductType | 'all'>(filters.type);
     const [lineFilter, setLineFilter] = useState(filters.line);
     const [search, setSearch] = useState(filters.search);
+    const [visibility, setVisibility] = useState(filters.visibility);
+    const [special, setSpecial] = useState(filters.special);
     const [displayOrderDirection, setDisplayOrderDirection] = useState<'asc' | 'desc'>('asc');
     const [syncing, setSyncing] = useState(false);
     const [savingAll, setSavingAll] = useState(false);
@@ -273,6 +277,8 @@ export default function CgNetCatalog({ products, filters }: Props) {
     useEffect(() => setSearch(filters.search), [filters.search]);
     useEffect(() => setType(filters.type), [filters.type]);
     useEffect(() => setLineFilter(filters.line), [filters.line]);
+    useEffect(() => setVisibility(filters.visibility), [filters.visibility]);
+    useEffect(() => setSpecial(filters.special), [filters.special]);
     useEffect(() => () => window.clearTimeout(debounce.current), []);
 
     const visit = (next: Partial<Props['filters']>) => {
@@ -281,6 +287,8 @@ export default function CgNetCatalog({ products, filters }: Props) {
         const nextSearch = next.search ?? search;
         const nextType = next.type ?? type;
         const nextLine = next.line ?? lineFilter;
+        const nextVisibility = next.visibility ?? visibility;
+        const nextSpecial = next.special ?? special;
 
         router.get(
             '/packages/cg-net-products',
@@ -288,6 +296,8 @@ export default function CgNetCatalog({ products, filters }: Props) {
                 search: nextSearch || undefined,
                 type: nextType === 'all' ? undefined : nextType,
                 line: nextLine === 'all' ? undefined : nextLine,
+                visibility: nextVisibility === 'all' ? undefined : nextVisibility,
+                special: nextSpecial === 'all' ? undefined : nextSpecial,
             },
             { preserveState: true, preserveScroll: true, replace: true },
         );
@@ -301,23 +311,35 @@ export default function CgNetCatalog({ products, filters }: Props) {
 
     const normalizedSearch = search.trim().toLowerCase();
     const radiusClass = borderRadiusClass[themeSettings?.borderRadius ?? DEFAULT_THEME_SETTINGS.borderRadius];
-    const countLines = (productType: ProductType | 'all') =>
-        new Set(
-            products
-                .filter((product) => productType === 'all' || product.type === productType)
-                .map((product) => product.product_line.trim())
-                .filter((line) => line.length > 0),
-        ).size;
+    const matchesPackageFilters = (product: Product) => {
+        const matchesLine = lineFilter === 'all' || product.product_line.trim() === lineFilter;
+        const matchesVisibility = visibility === 'all' || product.is_active === (visibility === 'visible');
+        const matchesSpecial = special === 'all' || product.is_special === (special === 'special');
+        const matchesSearch =
+            !normalizedSearch ||
+            [
+                product.product_id,
+                product.product_name,
+                product.product_name_en,
+                product.product_name_my,
+                product.product_name_zh,
+            ].some((value) => value?.toLowerCase().includes(normalizedSearch));
+
+        return matchesLine && matchesVisibility && matchesSpecial && matchesSearch;
+    };
+    const countPackages = (productType: ProductType | 'all') =>
+        products.filter(
+            (product) =>
+                (productType === 'all' || product.type === productType) && matchesPackageFilters(product),
+        ).length;
     const lineTypeOptions = [
         {
             value: 'all' as const,
             label: t('packages.cg_net_catalog.all_types'),
-            count: countLines('all'),
         },
         ...productTypes.map((productType) => ({
             value: productType,
             label: t(productTypeTranslationKey(productType)),
-            count: countLines(productType),
         })),
     ];
     const lineOptions = new Map<string, string>();
@@ -354,21 +376,9 @@ export default function CgNetCatalog({ products, filters }: Props) {
         setLineFilter(nextLineFilter);
         visit({ type: nextType, line: nextLineFilter });
     };
-    const visibleProducts = products.filter((product) => {
-        const matchesType = type === 'all' || product.type === type;
-        const matchesLine = lineFilter === 'all' || product.product_line.trim() === lineFilter;
-        const matchesSearch =
-            !normalizedSearch ||
-            [
-                product.product_id,
-                product.product_name,
-                product.product_name_en,
-                product.product_name_my,
-                product.product_name_zh,
-            ].some((value) => value?.toLowerCase().includes(normalizedSearch));
-
-        return matchesType && matchesLine && matchesSearch;
-    });
+    const visibleProducts = products.filter(
+        (product) => (type === 'all' || product.type === type) && matchesPackageFilters(product),
+    );
     const sortedVisibleProducts = productTypes.flatMap((productType) =>
         visibleProducts
             .filter((product) => product.type === productType)
@@ -492,7 +502,7 @@ export default function CgNetCatalog({ products, filters }: Props) {
                                         >
                                             <TypeTab
                                                 active={type === 'all'}
-                                                count={products.length}
+                                                count={countPackages('all')}
                                                 onClick={() => changeType('all')}
                                             >
                                                 {t('packages.cg_net_catalog.all_types')}
@@ -501,7 +511,7 @@ export default function CgNetCatalog({ products, filters }: Props) {
                                                 <TypeTab
                                                     key={item}
                                                     active={type === item}
-                                                    count={products.filter((product) => product.type === item).length}
+                                                    count={countPackages(item)}
                                                     onClick={() => changeType(item)}
                                                 >
                                                     {t(productTypeTranslationKey(item))}
@@ -547,6 +557,82 @@ export default function CgNetCatalog({ products, filters }: Props) {
                                         </SelectContent>
                                     </Select>
                                 </FormField>
+                                <FormField
+                                    label={t('packages.cg_net_catalog.visibility')}
+                                    htmlFor="package-visibility-filter"
+                                    className="w-full shrink-0 sm:w-40"
+                                    labelClassName="text-[13px]"
+                                >
+                                    <Select
+                                        value={visibility}
+                                        onValueChange={(nextVisibility) => {
+                                            if (
+                                                nextVisibility !== 'all' &&
+                                                nextVisibility !== 'visible' &&
+                                                nextVisibility !== 'hidden'
+                                            ) {
+                                                return;
+                                            }
+
+                                            setVisibility(nextVisibility);
+                                            visit({ visibility: nextVisibility });
+                                        }}
+                                    >
+                                        <SelectTrigger
+                                            id="package-visibility-filter"
+                                            className="h-8 text-[11px] font-medium"
+                                        >
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="all">{t('common.all')}</SelectItem>
+                                            <SelectItem value="visible">
+                                                {t('packages.cg_net_catalog.visible')}
+                                            </SelectItem>
+                                            <SelectItem value="hidden">
+                                                {t('packages.cg_net_catalog.hidden')}
+                                            </SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </FormField>
+                                <FormField
+                                    label={t('packages.cg_net_catalog.special')}
+                                    htmlFor="package-special-filter"
+                                    className="w-full shrink-0 sm:w-40"
+                                    labelClassName="text-[13px]"
+                                >
+                                    <Select
+                                        value={special}
+                                        onValueChange={(nextSpecial) => {
+                                            if (
+                                                nextSpecial !== 'all' &&
+                                                nextSpecial !== 'special' &&
+                                                nextSpecial !== 'not_special'
+                                            ) {
+                                                return;
+                                            }
+
+                                            setSpecial(nextSpecial);
+                                            visit({ special: nextSpecial });
+                                        }}
+                                    >
+                                        <SelectTrigger
+                                            id="package-special-filter"
+                                            className="h-8 text-[11px] font-medium"
+                                        >
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="all">{t('common.all')}</SelectItem>
+                                            <SelectItem value="special">
+                                                {t('packages.cg_net_catalog.special')}
+                                            </SelectItem>
+                                            <SelectItem value="not_special">
+                                                {t('packages.cg_net_catalog.not_special')}
+                                            </SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </FormField>
                             </div>
                             {canUpdate && dirtyProductIds.size > 0 ? (
                                 <div
@@ -588,7 +674,11 @@ export default function CgNetCatalog({ products, filters }: Props) {
                                 </span>
                                 <p className="text-sm text-muted-foreground">
                                     {t(
-                                        normalizedSearch || type !== 'all' || lineFilter !== 'all'
+                                        normalizedSearch ||
+                                            type !== 'all' ||
+                                            lineFilter !== 'all' ||
+                                            visibility !== 'all' ||
+                                            special !== 'all'
                                             ? 'packages.cg_net_catalog.search_empty'
                                             : 'packages.cg_net_catalog.empty',
                                     )}
@@ -707,7 +797,7 @@ function LinesCatalog({
     allProducts: Product[];
     radiusClass: string;
     type: ProductType | 'all';
-    typeOptions: { value: ProductType | 'all'; label: string; count: number }[];
+    typeOptions: { value: ProductType | 'all'; label: string }[];
     onTypeChange: (value: string) => void;
     canUpdate: boolean;
     dirtyRowCount: number;
@@ -733,6 +823,30 @@ function LinesCatalog({
         lineProducts.push(product);
         allProductsByName.set(line, lineProducts);
     });
+
+    const countLinesForType = (productType: ProductType | 'all') =>
+        Array.from(allProductsByName.entries()).filter(([line, lineProducts]) => {
+            const matchingTypeProducts = lineProducts.filter(
+                (product) => productType === 'all' || product.type === productType,
+            );
+
+            return (
+                matchingTypeProducts.length > 0 &&
+                (!normalizedNetworkSearch ||
+                    [
+                        line,
+                        ...matchingTypeProducts.flatMap((product) => [
+                            product.product_line_en,
+                            product.product_line_zh,
+                            product.product_line_my,
+                        ]),
+                    ].some((value) => value?.toLowerCase().includes(normalizedNetworkSearch)))
+            );
+        }).length;
+    const filteredTypeOptions = typeOptions.map((option) => ({
+        ...option,
+        count: countLinesForType(option.value),
+    }));
 
     products.forEach((product) => {
         const line = product.product_line.trim();
@@ -807,7 +921,7 @@ function LinesCatalog({
                                 role="tablist"
                                 aria-labelledby="line-type-filter-label"
                             >
-                                {typeOptions.map((option) => (
+                                {filteredTypeOptions.map((option) => (
                                     <TypeTab
                                         key={option.value}
                                         active={type === option.value}

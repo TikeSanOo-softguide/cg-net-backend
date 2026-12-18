@@ -22,7 +22,7 @@ class CreateLedgerHealthNotification
                     : "The {$scanType} ledger health check completed successfully.")
                 : "The {$scanType} ledger health check failed. Please review the scan logs for details.",
             'severity' => ! $event->completed || $event->hasDiscrepancies ? 'alert' : 'normal',
-            'reference_type' => $event->completed ? 'ledger_health_snapshot_'.$event->type->value : null,
+            'reference_type' => 'ledger_health_snapshot_'.$event->type->value,
             'reference_id' => $event->completed ? $event->snapshotId : null,
         ]);
 

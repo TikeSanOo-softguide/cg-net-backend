@@ -19,6 +19,12 @@ use Illuminate\Database\Eloquent\SoftDeletes;
         'contact_name',
         'current_address',
         'new_address',
+        'longitude',
+        'latitude',
+        'accuracy',
+        'captured_at',
+        'location_source',
+        'location_description',
         'preferred_date',
         'contact_phone',
         'details',
@@ -35,6 +41,8 @@ class RelocationRequest extends Model
     {
         return [
             'preferred_date' => 'date',
+            'accuracy' => 'decimal:2',
+            'captured_at' => 'datetime',
             'status' => RequestStatus::class,
         ];
     }

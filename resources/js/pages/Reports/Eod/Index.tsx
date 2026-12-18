@@ -1,6 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { useState } from 'react';
-import { CalendarDays, CircleDollarSign, EyeIcon, FileCheck2, Wallet } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { CalendarDays, CircleDollarSign, EyeIcon, FileCheck2, SearchIcon, Wallet, XIcon } from 'lucide-react';
 import { ArrowDownToLine, ArrowUpFromLine, BookOpen, CircleCheck, CircleX, Clock3, Scale } from 'lucide-react';
 
 import { BackButton } from '@/components/BackButton';
@@ -13,8 +13,11 @@ import { TableActionButton } from '@/components/TableActionButton';
 import { DatePicker } from '@/components/ui/date-picker';
 import { Card, CardContent } from '@/components/ui/card';
 import { FormField } from '@/components/ui/form-field';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useReturnTo } from '@/hooks/useReturnTo';
 import { useTranslation } from '@/hooks/useTranslation';
+import { toolbarInputClass } from '@/components/data-table/styles';
 import { TOP_UP_CARD_CURRENCY } from '@/lib/top-up-cards';
 import type { SupportedLocale } from '@/types';
 import { formatDateTime } from '@/lib/utils';
@@ -51,6 +54,12 @@ type LedgerLine = {
     balance_after: string | null;
 };
 
+type EntryFilters = {
+    search: string;
+    type: string;
+    direction: string;
+};
+
 type Props = {
     date: string;
     summary: {
@@ -60,10 +69,15 @@ type Props = {
         net: number;
         completed_transactions: number;
         processing_transactions: number;
+        review_transactions: number;
         failed_transactions: number;
     };
     breakdown: EntryBreakdown[];
     entries: Paginated<LedgerEntryRow>;
+    filters: EntryFilters;
+    filterOptions: {
+        types: string[];
+    };
 };
 
 const localeTags: Record<SupportedLocale, string> = {
@@ -76,8 +90,8 @@ function amount(value: number | string, _locale: SupportedLocale): string {
     return `${String(value)} ${TOP_UP_CARD_CURRENCY}`;
 }
 
-function failedTransactionsHref(date: string): string {
-    const query = new URLSearchParams({ status: 'failed', from: date, to: date });
+function transactionStatusHref(status: string, date: string): string {
+    const query = new URLSearchParams({ status, from: date, to: date });
 
     return `/billing/transactions?${query.toString()}`;
 }
@@ -88,11 +102,47 @@ function transactionHref(transactionNo: string): string {
     return `/billing/transactions?${query.toString()}`;
 }
 
-export default function EodReportIndex({ date, summary, breakdown, entries }: Props) {
+export default function EodReportIndex({ date, summary, breakdown, entries, filters, filterOptions }: Props) {
     const { t, locale } = useTranslation();
     const returnTo = useReturnTo('/reports');
     const numberFormat = new Intl.NumberFormat(localeTags[locale]);
     const [selectedEntry, setSelectedEntry] = useState<LedgerEntryRow | null>(null);
+    const [search, setSearch] = useState(filters.search);
+    const searchDebounce = useRef<number | null>(null);
+    const visitEntries = (nextFilters: EntryFilters, nextDate = date) => {
+        router.get(
+            '/reports/eod',
+            {
+                date: nextDate,
+                search: nextFilters.search || undefined,
+                type: nextFilters.type || undefined,
+                direction: nextFilters.direction || undefined,
+            },
+            { preserveState: true, preserveScroll: true, replace: true },
+        );
+    };
+    const updateSearch = (value: string) => {
+        setSearch(value);
+        window.clearTimeout(searchDebounce.current ?? undefined);
+        searchDebounce.current = window.setTimeout(() => visitEntries({ ...filters, search: value }), 300);
+    };
+    const updateFilter = (field: 'type' | 'direction', value: string) => {
+        window.clearTimeout(searchDebounce.current ?? undefined);
+        visitEntries({
+            ...filters,
+            search,
+            [field]: value === 'all' ? '' : value,
+        });
+    };
+
+    useEffect(() => setSearch(filters.search), [filters.search]);
+    useEffect(
+        () => () => {
+            window.clearTimeout(searchDebounce.current ?? undefined);
+        },
+        [],
+    );
+
     const metrics = [
         {
             label: t('eod_report.ledger_entries'),
@@ -107,19 +157,28 @@ export default function EodReportIndex({ date, summary, breakdown, entries }: Pr
             value: numberFormat.format(summary.completed_transactions),
             icon: CircleCheck,
             statusColor: 'text-success',
-        },
-        {
-            label: t('eod_report.processing_transactions'),
-            value: numberFormat.format(summary.processing_transactions),
-            icon: Clock3,
-            statusColor: 'text-warning',
+            href: transactionStatusHref('completed', date),
         },
         {
             label: t('eod_report.failed_transactions'),
             value: numberFormat.format(summary.failed_transactions),
             icon: CircleX,
             statusColor: 'text-danger',
-            href: failedTransactionsHref(date),
+            href: transactionStatusHref('failed', date),
+        },
+        {
+            label: t('eod_report.processing_transactions'),
+            value: numberFormat.format(summary.processing_transactions),
+            icon: Clock3,
+            statusColor: 'text-blue-500',
+            href: transactionStatusHref('processing', date),
+        },
+        {
+            label: t('eod_report.review_transactions'),
+            value: numberFormat.format(summary.review_transactions),
+            icon: EyeIcon,
+            statusColor: 'text-amber-400',
+            href: transactionStatusHref('review', date),
         },
     ];
 
@@ -316,38 +375,44 @@ export default function EodReportIndex({ date, summary, breakdown, entries }: Pr
                         <DatePicker
                             id="eod-date"
                             value={date}
-                            onChange={(value) =>
-                                router.get('/reports/eod', { date: value }, { preserveScroll: true, replace: true })
-                            }
+                            onChange={(value) => {
+                                window.clearTimeout(searchDebounce.current ?? undefined);
+                                visitEntries({ ...filters, search }, value);
+                            }}
                         />
                     </FormField>
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                    {metrics.map(({ label, value, icon: Icon, href, statusColor }) => (
-                        <Card key={label} className="gap-2 py-4">
-                            <CardContent className="flex items-start justify-between gap-3">
-                                <div className="min-w-0">
-                                    <p className="text-xs text-muted-foreground">{label}</p>
-                                    <p
-                                        className={`mt-2 break-words font-heading text-xl font-semibold tabular-nums ${statusColor ?? ''}`}
-                                    >
-                                        {href ? (
-                                            <Link
-                                                href={href}
-                                                className="underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                            >
-                                                {value}
-                                            </Link>
-                                        ) : (
-                                            value
-                                        )}
-                                    </p>
-                                </div>
-                                <Icon className={`size-4 shrink-0 ${statusColor ?? 'text-primary'}`} />
-                            </CardContent>
-                        </Card>
-                    ))}
+                    {metrics.map(({ label, value, icon: Icon, href, statusColor }) => {
+                        const card = (
+                            <Card className="gap-2 py-4">
+                                <CardContent className="flex items-start justify-between gap-3">
+                                    <div className="min-w-0">
+                                        <p className="text-xs text-muted-foreground">{label}</p>
+                                        <p
+                                            className={`mt-2 break-words font-heading text-xl font-semibold tabular-nums ${statusColor ?? ''}`}
+                                        >
+                                            {value}
+                                        </p>
+                                    </div>
+                                    <Icon className={`size-4 shrink-0 ${statusColor ?? 'text-primary'}`} />
+                                </CardContent>
+                            </Card>
+                        );
+
+                        return href ? (
+                            <Link
+                                key={label}
+                                href={href}
+                                className="block w-full cursor-pointer rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                                {card}
+                            </Link>
+                        ) : (
+                            <div key={label}>{card}</div>
+                        );
+                    })}
                 </div>
 
                 <DataTable
@@ -357,7 +422,6 @@ export default function EodReportIndex({ date, summary, breakdown, entries }: Pr
                     getRowId={(item) => item.type}
                     emptyLabel={t('eod_report.no_breakdown')}
                     showSearch={false}
-                    numbered={false}
                 />
 
                 <DataTable
@@ -365,6 +429,86 @@ export default function EodReportIndex({ date, summary, breakdown, entries }: Pr
                     data={entries.data}
                     columns={entryColumns}
                     getRowId={(entry) => String(entry.id)}
+                    search={search}
+                    onSearchChange={updateSearch}
+                    filters={
+                        <div className="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap">
+                            <FormField
+                                label={t('transactions.search')}
+                                htmlFor="eod-transaction-search"
+                                icon={SearchIcon}
+                                rightSlot={
+                                    search ? (
+                                        <button
+                                            type="button"
+                                            aria-label={t('common.clear')}
+                                            className="inline-flex size-6 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+                                            onClick={() => updateSearch('')}
+                                        >
+                                            <XIcon className="size-3.5" strokeWidth={2} />
+                                        </button>
+                                    ) : undefined
+                                }
+                                className="w-full shrink-0 sm:w-60"
+                                labelClassName="text-[13px]"
+                            >
+                                <Input
+                                    id="eod-transaction-search"
+                                    type="text"
+                                    inputMode="search"
+                                    autoComplete="off"
+                                    value={search}
+                                    onChange={(event) => updateSearch(event.target.value)}
+                                    placeholder={t('eod_report.search_placeholder')}
+                                    aria-label={t('eod_report.search_placeholder')}
+                                    className={toolbarInputClass}
+                                />
+                            </FormField>
+                            <FormField
+                                label={t('transactions.type')}
+                                htmlFor="eod-transaction-type"
+                                className="w-full shrink-0 sm:w-45"
+                                labelClassName="text-[13px]"
+                            >
+                                <Select
+                                    value={filters.type || 'all'}
+                                    onValueChange={(value) => updateFilter('type', value)}
+                                >
+                                    <SelectTrigger id="eod-transaction-type">
+                                        <SelectValue placeholder={t('transactions.type')} />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">{t('common.all')}</SelectItem>
+                                        {filterOptions.types.map((type) => (
+                                            <SelectItem key={type} value={type}>
+                                                {transactionTypeLabel(type)}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </FormField>
+                            <FormField
+                                label={t('transactions.direction')}
+                                htmlFor="eod-transaction-direction"
+                                className="w-full shrink-0 sm:w-40"
+                                labelClassName="text-[13px]"
+                            >
+                                <Select
+                                    value={filters.direction || 'all'}
+                                    onValueChange={(value) => updateFilter('direction', value)}
+                                >
+                                    <SelectTrigger id="eod-transaction-direction">
+                                        <SelectValue placeholder={t('transactions.direction')} />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">{t('common.all')}</SelectItem>
+                                        <SelectItem value="credit">{t('transactions.credit')}</SelectItem>
+                                        <SelectItem value="debit">{t('transactions.debit')}</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </FormField>
+                        </div>
+                    }
                     pagination={entries}
                     paginationSummary={t('common.showing')
                         .replace(':from', String(entries.from ?? 0))
@@ -372,7 +516,6 @@ export default function EodReportIndex({ date, summary, breakdown, entries }: Pr
                         .replace(':total', String(entries.total))}
                     emptyLabel={t('eod_report.no_entries')}
                     showSearch={false}
-                    numbered={false}
                     directActions
                     actions={(entry) => (
                         <TableActionButton
@@ -430,7 +573,6 @@ export default function EodReportIndex({ date, summary, breakdown, entries }: Pr
                                 getRowId={(line) => String(line.id)}
                                 emptyLabel={t('eod_report.no_entries')}
                                 showSearch={false}
-                                numbered={false}
                                 className="h-auto min-h-0 shadow-none"
                             />
                         </div>

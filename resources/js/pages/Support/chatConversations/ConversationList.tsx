@@ -256,8 +256,11 @@ export function ConversationList({
                                 </span>
                             </span>
                             <span className="mt-1 block truncate text-[11px] text-muted-foreground">
-                                {conversation.latest_message?.message ??
-                                    t('support.chat_conversations.no_messages_yet')}
+                                {conversation.latest_message?.message?.trim() ||
+                                    (conversation.latest_message?.attachment_url ||
+                                    conversation.latest_message?.attachment_path
+                                        ? t('support.chat_conversations.sent_a_file')
+                                        : t('support.chat_conversations.no_messages_yet'))}
                             </span>
                             <span className="mt-1.5 flex items-center gap-1.5 text-[10px]">
                                 <StatusDot status={conversation.status} />

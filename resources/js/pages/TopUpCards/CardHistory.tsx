@@ -3,9 +3,11 @@ import { Head, router } from '@inertiajs/react';
 
 import { PageContent } from '@/components/PageContent';
 import { PageHeader } from '@/components/PageHeader';
+import { BackButton } from '@/components/BackButton';
 import type { Paginated } from '@/components/Pagination';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/useTranslation';
+import { useReturnTo } from '@/hooks/useReturnTo';
 import { CardHistoryFilters, type TopUpCardRow } from '@/lib/top-up-cards';
 import { Ban, CalendarX, ClipboardCheck, CreditCard, TicketIcon } from 'lucide-react';
 import { StatCard } from '@/components/StatCard';
@@ -14,7 +16,7 @@ import { TopUpCardHistoryTable, type CardHistoryExportStatus } from '@/component
 type Props = {
     cards: Paginated<TopUpCardRow>;
     canViewPins: boolean;
-    amounts: number[];
+    amounts: string[];
     batches: {
         id: number;
         batch_no: string;
@@ -32,6 +34,12 @@ type Props = {
         used: number;
         expired: number;
         blocked: number;
+        total_value: number;
+        pending_value: number;
+        active_value: number;
+        used_value: number;
+        expired_value: number;
+        blocked_value: number;
     };
 };
 
@@ -46,6 +54,8 @@ function visitIndex(filters: CardHistoryFilters, onStart?: () => void, onFinish?
             office: filters.office || undefined,
             from: filters.from || undefined,
             to: filters.to || undefined,
+            remaining: filters.remaining ? '1' : undefined,
+            return_to: filters.return_to,
             sort: filters.sort || 'created_at',
             direction: filters.direction || 'desc',
         },
@@ -61,6 +71,7 @@ function visitIndex(filters: CardHistoryFilters, onStart?: () => void, onFinish?
 
 export default function CardHistory({ cards, batches, canViewPins, amounts, offices, stats, filters }: Props) {
     const { t } = useTranslation();
+    const returnTo = useReturnTo('');
     const [search, setSearch] = useState(filters.search);
     const [tableLoading, setTableLoading] = useState(false);
     const [exportStatus, setExportStatus] = useState<CardHistoryExportStatus | null>(null);
@@ -75,38 +86,37 @@ export default function CardHistory({ cards, batches, canViewPins, amounts, offi
     const cardList = [
         {
             key: 'cards.total',
-            title: t('top_up_cards.total'),
-            value: stats.total.toLocaleString(),
-            icon: CreditCard,
-        },
-        {
-            key: 'cards.pending',
-            title: t('top_up_cards.statuses.pending'),
-            value: stats.pending.toLocaleString(),
+            title: t('top_up_cards.total_assigned'),
+            value: `${stats.total_value.toLocaleString()} Points`,
+            detail: t('top_up_cards.card_count_detail').replace(':count', stats.total.toLocaleString()),
             icon: CreditCard,
         },
         {
             key: 'cards.active',
             title: t('top_up_cards.statuses.active'),
-            value: stats.active.toLocaleString(),
+            value: `${stats.active_value.toLocaleString()} Points`,
+            detail: t('top_up_cards.card_count_detail').replace(':count', stats.active.toLocaleString()),
             icon: ClipboardCheck,
         },
         {
             key: 'cards.used',
             title: t('top_up_cards.statuses.used'),
-            value: stats.used.toLocaleString(),
+            value: `${stats.used_value.toLocaleString()} Points`,
+            detail: t('top_up_cards.card_count_detail').replace(':count', stats.used.toLocaleString()),
             icon: TicketIcon,
         },
         {
             key: 'cards.expired',
             title: t('top_up_cards.statuses.expired'),
-            value: stats.expired.toLocaleString(),
+            value: `${stats.expired_value.toLocaleString()} Points`,
+            detail: t('top_up_cards.card_count_detail').replace(':count', stats.expired.toLocaleString()),
             icon: CalendarX,
         },
         {
             key: 'cards.blocked',
             title: t('top_up_cards.statuses.blocked'),
-            value: stats.blocked.toLocaleString(),
+            value: `${stats.blocked_value.toLocaleString()} Points`,
+            detail: t('top_up_cards.card_count_detail').replace(':count', stats.blocked.toLocaleString()),
             icon: Ban,
         },
     ];
@@ -123,8 +133,11 @@ export default function CardHistory({ cards, batches, canViewPins, amounts, offi
         <>
             <Head title={t('menu.card_history')} />
             <PageContent>
-                <PageHeader />
-                <StatCard items={cardList} className="xl:grid-cols-6" />
+                <div className="flex items-center justify-between gap-3">
+                    <PageHeader />
+                    {returnTo ? <BackButton href={returnTo} /> : null}
+                </div>
+                <StatCard items={cardList} className="xl:grid-cols-5" />
                 {exportStatus ? (
                     <div
                         role="status"

@@ -147,7 +147,7 @@ function SearchableSelect({
                 className={cn(
                     'group flex h-8 w-full min-w-0 items-center justify-between gap-2',
                     'rounded-[8px] border border-input bg-surface',
-                    'px-3 text-[11px] leading-[1.7] text-foreground whitespace-nowrap',
+                    'px-3 text-left text-[11px] leading-[1.7] text-foreground whitespace-nowrap',
                     'shadow-none outline-none transition-colors duration-200',
                     'hover:border-primary/35',
                     'focus-visible:border-primary',
@@ -169,7 +169,9 @@ function SearchableSelect({
                     triggerClassName,
                 )}
             >
-                <span className={cn('flex min-w-0 items-center truncate', !selectedOption && 'text-muted-foreground')}>
+                <span
+                    className={cn('block min-w-0 flex-1 truncate text-left', !selectedOption && 'text-muted-foreground')}
+                >
                     {selectedOption?.label ?? placeholder}
                 </span>
                 {selectedOption?.unread && selectedOption.unreadLabel ? (
@@ -289,7 +291,9 @@ function SearchableSelect({
                                                     isSelected && 'bg-accent text-accent-foreground',
                                                 )}
                                             >
-                                                <span className="min-w-0 truncate">{option.label}</span>
+                                                <span className="min-w-0 whitespace-normal break-words text-left">
+                                                    {option.label}
+                                                </span>
                                                 <span className="absolute right-2 flex size-3.5 items-center justify-center">
                                                     {option.unread && option.unreadLabel ? (
                                                         <UnreadNotificationDot

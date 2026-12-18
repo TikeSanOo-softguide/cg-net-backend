@@ -8,5 +8,10 @@ use App\Models\User;
 
 interface PackageActivationServiceInterface
 {
-    public function activate(User $user, Package $package, PackageOrder $packageOrder): PackageActivationResult;
+    public function activate(
+        User $user,
+        Package $package,
+        PackageOrder $packageOrder,
+        bool $isRetry = false,
+    ): PackageActivationResult;
 }

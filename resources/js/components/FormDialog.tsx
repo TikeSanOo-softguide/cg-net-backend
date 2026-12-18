@@ -111,7 +111,7 @@ export function FormDialog({
                                 {content.title}
                             </DialogTitle>
                             {content.description ? (
-                                <DialogDescription className="text-left text-[12.5px] leading-[18px] text-muted-foreground">
+                                <DialogDescription className="text-left text-[12.5px] leading-[18px] whitespace-pre-line text-muted-foreground">
                                     {content.description}
                                 </DialogDescription>
                             ) : null}

@@ -8,8 +8,9 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { FormControl } from '@/components/ui/form-control';
+import { useTranslation } from '@/hooks/useTranslation';
 import { formControlClass } from '@/lib/form-control';
-import { cn } from '@/lib/utils';
+import { cn, truncateText } from '@/lib/utils';
 
 export type MultiSelectOption = {
     value: string;
@@ -29,6 +30,7 @@ type MultiSelectProps = {
     invalid?: boolean;
     disabled?: boolean;
     className?: string;
+    showFullOptionLabels?: boolean;
 };
 
 export function MultiSelect({
@@ -42,9 +44,23 @@ export function MultiSelect({
     invalid = false,
     disabled = false,
     className,
+    showFullOptionLabels = false,
 }: MultiSelectProps) {
     const [open, setOpen] = useState(false);
+    const { t } = useTranslation();
     const selected = options.filter((option) => values.includes(option.value));
+    const selectedInOrder = values
+        .map((value) => options.find((option) => option.value === value))
+        .filter((option): option is MultiSelectOption => option !== undefined);
+    const firstSelected = selectedInOrder[0];
+    const allSelected = options.length > 0 && selected.length === options.length;
+    const selectionSummaryText = allSelected
+        ? t('common.all')
+        : firstSelected
+          ? selectedInOrder.length === 1
+              ? truncateText(firstSelected.label, 20)
+              : `${truncateText(firstSelected.label, 15)} (${t('common.more_selected')} ${selectedInOrder.length - 1})`
+          : null;
 
     const toggle = (value: string) => {
         if (values.includes(value)) {
@@ -73,7 +89,9 @@ export function MultiSelect({
                     >
                         <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 pr-8">
                             {selected.length === 0 ? (
-                                <span className="text-xs text-foreground">{placeholder}</span>
+                                <span className="text-[11px] text-foreground">{placeholder}</span>
+                            ) : selectionSummaryText !== null ? (
+                                <span className="truncate text-[11px] text-foreground">{selectionSummaryText}</span>
                             ) : (
                                 selected.map((option) => (
                                     <span
@@ -144,7 +162,12 @@ export function MultiSelect({
                                     {Icon ? <Icon className="size-3.5" strokeWidth={1.85} /> : null}
                                 </span>
                                 <span className="min-w-0 flex-1">
-                                    <span className="block truncate text-[12px] font-semibold leading-[1.75] text-primary">
+                                    <span
+                                        className={cn(
+                                            'block text-[12px] font-semibold leading-[1.75] text-primary',
+                                            showFullOptionLabels ? 'break-words whitespace-normal' : 'truncate',
+                                        )}
+                                    >
                                         {option.label}
                                     </span>
                                     {option.description ? (

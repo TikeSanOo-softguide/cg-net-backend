@@ -25,6 +25,8 @@ class CgNetPackageCatalogController extends Controller
             'search' => ['nullable', 'string', 'max:191'],
             'type' => ['nullable', 'in:all,FTTH,CG,CG_NET'],
             'line' => ['nullable', 'string', 'max:191'],
+            'visibility' => ['nullable', 'in:all,visible,hidden'],
+            'special' => ['nullable', 'in:all,special,not_special'],
         ]);
         $type = $filters['type'] ?? 'all';
 
@@ -62,6 +64,8 @@ class CgNetPackageCatalogController extends Controller
                 'search' => trim($filters['search'] ?? ''),
                 'type' => $type,
                 'line' => $filters['line'] ?? 'all',
+                'visibility' => $filters['visibility'] ?? 'all',
+                'special' => $filters['special'] ?? 'all',
             ],
         ]);
     }

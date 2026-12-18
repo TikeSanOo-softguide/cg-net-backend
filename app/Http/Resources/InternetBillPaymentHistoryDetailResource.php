@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Services\Package\CustomizedCgNetProductList;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -15,6 +16,23 @@ class InternetBillPaymentHistoryDetailResource extends JsonResource
         $payment = $this->billPayment;
         $snapshot = is_array($payment->snapshot) ? $payment->snapshot : [];
         $messageCode = $payment->historyMessageCode()?->value;
+        $packageDetails = [
+            'product_id' => $payment->product_id ?? ($snapshot['product_id'] ?? null),
+            'product_name' => $snapshot['product_name'] ?? null,
+            'product_price' => $payment->product_price ?? ($snapshot['product_price'] ?? null),
+            'product_line' => $snapshot['product_line'] ?? null,
+            'product_speed' => $snapshot['product_speed'] ?? null,
+            'month_cycle' => $snapshot['month_cycle'] ?? ($snapshot['term_cycle'] ?? ($snapshot['term_months'] ?? null)),
+            'month_cycle_unit' => $snapshot['month_cycle_unit'] ?? ($snapshot['term_cycle_unit'] ?? null),
+            'total_data' => $snapshot['total_data'] ?? null,
+        ];
+        $customizedPackage = app(CustomizedCgNetProductList::class)->format(
+            [$packageDetails],
+            $payment->service_type ?? 'CG_NET',
+            hideInactive: false,
+            camelCase: false,
+            includeDisplayMetadata: false,
+        )[0];
 
         return [
             'id' => $payment->id,
@@ -27,15 +45,7 @@ class InternetBillPaymentHistoryDetailResource extends JsonResource
             'end_time' => $snapshot['end_time'] ?? null,
             'service_type' => $payment->service_type,
             'amount' => $this->amount,
-            'package' => [
-                'product_id' => $payment->product_id ?? ($snapshot['product_id'] ?? null),
-                'product_name' => $snapshot['product_name'] ?? null,
-                'product_price' => $payment->product_price ?? ($snapshot['product_price'] ?? null),
-                'product_line' => $snapshot['product_line'] ?? null,
-                'product_speed' => $snapshot['product_speed'] ?? null,
-                'month_cycle' => $snapshot['month_cycle'] ?? null,
-                'month_cycle_unit' => $snapshot['month_cycle_unit'] ?? null,
-            ],
+            'package' => $customizedPackage,
             'remark' => $payment->remark,
             'status' => $payment->status->value,
             'title_code' => $messageCode,

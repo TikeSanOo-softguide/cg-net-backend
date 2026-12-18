@@ -2,13 +2,14 @@
 
 namespace App\Support;
 
+use App\Enums\TopUpCardStatus;
 use App\Models\TopUpCard;
 use Illuminate\Database\Eloquent\Builder;
 
 class TopUpCardHistoryQuery
 {
     /**
-     * @param  array{search: string, status: string, amount: string, office: string, batch: string, from: string, to: string, sort: string, direction: string}  $filters
+     * @param  array{search: string, status: string, amount: string, office: string, batch: string, from: string, to: string, sort: string, direction: string, remaining?: bool, return_to?: string}  $filters
      * @return Builder<TopUpCard>
      */
     public function build(array $filters): Builder
@@ -24,7 +25,7 @@ class TopUpCardHistoryQuery
                 $query->whereLike('serial_no', "%{$filters['search']}%");
             })
             ->when($filters['status'] !== '', function (Builder $query) use ($filters): void {
-                $query->where('status', $filters['status']);
+                $query->whereEffectiveStatus(TopUpCardStatus::from($filters['status']));
             })
             ->when($filters['amount'] !== '' && is_numeric($filters['amount']), function (Builder $query) use ($filters): void {
                 $query->where('amount', $filters['amount']);
@@ -46,6 +47,11 @@ class TopUpCardHistoryQuery
             })
             ->when($filters['to'] !== '', function (Builder $query) use ($filters): void {
                 $query->whereDate('created_at', '<=', $filters['to']);
+            })
+            ->when($filters['remaining'] ?? false, function (Builder $query): void {
+                $query
+                    ->where('status', TopUpCardStatus::Active)
+                    ->whereDate('expires_at', '>=', today());
             })
             ->orderBy($filters['sort'], $filters['direction']);
     }

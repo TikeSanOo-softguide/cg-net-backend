@@ -2,10 +2,11 @@
 
 namespace App\Http\Requests\ServiceRequest;
 
-use App\Enums\FailureType;
 use App\Enums\RequestStatus;
+use App\Models\FailureType;
 use App\Models\FailureReport;
 use App\Support\PhoneNumber;
+use App\Support\FailureTypeCode;
 use Illuminate\Validation\Rule;
 
 class CreateFailureReport extends CreateServiceRequest
@@ -63,7 +64,19 @@ class CreateFailureReport extends CreateServiceRequest
                 'max:32',
                 Rule::exists('users', 'broadband_account_number')->where('id', $this->user()->id),
             ],
-            'failure_type' => ['required', Rule::enum(FailureType::class)],
+            'failure_type' => [
+                'required',
+                'string',
+                'max:24',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (
+                        !is_string($value) ||
+                        !FailureType::query()->where('code', FailureTypeCode::canonical($value))->exists()
+                    ) {
+                        $fail('The selected failure type is invalid.');
+                    }
+                },
+            ],
             'description' => ['required', 'string', 'max:255'],
             'contact_name' => ['required', 'string', 'max:30'],
             'contact_phone' => ['required', 'string', 'max:16', 'regex:' . PhoneNumber::SUPPORTED_PATTERN],

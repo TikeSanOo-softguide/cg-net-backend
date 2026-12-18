@@ -16,10 +16,11 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useNotificationAlerts } from '@/hooks/useNotificationAlerts';
+import { adminNotificationHref } from '@/lib/admin-notifications';
 import { resolvePageTitle } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 import { useTheme } from '@/providers/ThemeProvider';
-import type { SupportedLocale } from '@/types';
+import type { AdminNotification, SupportedLocale } from '@/types';
 
 const locales: { code: SupportedLocale; label: string }[] = [
     { code: 'en', label: 'English' },
@@ -57,8 +58,13 @@ export function TopBar({ sidebarOpen = false }: TopBarProps) {
         const channel = echo.private(channelName);
         const eventName = '.admin.notification.created';
 
-        channel.listen(eventName, (notification: { id: number; title: string; message: string }) => {
-            notify(notification.title, notification.message, `admin-notification-${notification.id}`);
+        channel.listen(eventName, (notification: AdminNotification) => {
+            notify(
+                notification.title,
+                notification.message,
+                `admin-notification-${notification.id}`,
+                adminNotificationHref(notification) ?? undefined,
+            );
 
             const only = ['unreadNotifications', 'totalAdminNotifications', 'recentNotifications'];
 
@@ -92,7 +98,7 @@ export function TopBar({ sidebarOpen = false }: TopBarProps) {
                 preserveScroll: true,
                 preserveState: true,
                 replace: true,
-                only: ['locale', 'translations', 'flash'],
+                only: ['locale', 'translations', 'flash', 'network_distributions'],
             },
         );
     };

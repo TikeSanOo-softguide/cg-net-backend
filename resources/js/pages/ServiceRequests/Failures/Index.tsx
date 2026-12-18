@@ -38,6 +38,7 @@ type FailureReportRow = {
     broadband_account_number: string;
     account_customer: string;
     failure_type: string;
+    failure_type_names?: { en?: string | null; my?: string | null; zh?: string | null };
     contact_name: string;
     contact_phone: string;
     description: string;
@@ -65,7 +66,7 @@ type FailureReportsIndexProps = {
 };
 
 export default function FailureReportsIndex({ reports, filters, statuses, stats }: FailureReportsIndexProps) {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const can = useCan();
     const [search, setSearch] = useState(filters.search);
     const debounce = useRef<number>(0);
@@ -268,7 +269,10 @@ export default function FailureReportsIndex({ reports, filters, statuses, stats 
                             cell: (request) => (
                                 <span className="inline-flex items-center gap-1.5">
                                     <WifiOffIcon className="size-3.5" />
-                                    <span>{t(`failure_report.${request.failure_type}`)}</span>
+                                    <span>
+                                        {request.failure_type_names?.[locale] ||
+                                            t(`failure_report.${request.failure_type}`)}
+                                    </span>
                                 </span>
                             ),
                             searchValue: (request) => request.failure_type,

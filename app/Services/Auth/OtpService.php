@@ -108,19 +108,7 @@ final class OtpService
                     $phone = (string) $state['phone'];
                     $this->store()->forget($key);
 
-                    $token = bin2hex(random_bytes(32));
-                    $verificationTtl = (int) config('otp.verification_token_ttl');
-                    $this->store()->put(
-                        $this->verificationKey($token),
-                        [
-                            'phone' => $phone,
-                            'failures' => 0,
-                            'expires_at' => now()->addSeconds($verificationTtl)->timestamp,
-                        ],
-                        $verificationTtl,
-                    );
-
-                    return $token;
+                    return $this->issueTrustedPhoneVerificationToken($phone);
                 },
             );
         } catch (LockTimeoutException $exception) {
@@ -137,6 +125,27 @@ final class OtpService
         }
 
         return $verificationToken;
+    }
+
+    /**
+     * Issues the usual short-lived password-step token after the caller
+     * establishes phone ownership through OTP or the reviewer allowlist.
+     */
+    public function issueTrustedPhoneVerificationToken(string $phone): string
+    {
+        $token = bin2hex(random_bytes(32));
+        $verificationTtl = (int) config('otp.verification_token_ttl');
+        $this->store()->put(
+            $this->verificationKey($token),
+            [
+                'phone' => $phone,
+                'failures' => 0,
+                'expires_at' => now()->addSeconds($verificationTtl)->timestamp,
+            ],
+            $verificationTtl,
+        );
+
+        return $token;
     }
 
     /** Phone a still-valid verification token belongs to, without consuming it. */

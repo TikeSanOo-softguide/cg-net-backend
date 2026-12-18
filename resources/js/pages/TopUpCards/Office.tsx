@@ -1,6 +1,15 @@
 import { useState } from 'react';
 import { Head, router } from '@inertiajs/react';
-import { CircleAlertIcon, PlusIcon, UserRoundIcon } from 'lucide-react';
+import {
+    Ban,
+    CalendarX,
+    CircleAlertIcon,
+    CircleCheck,
+    CreditCard,
+    PlusIcon,
+    UserRoundIcon,
+    Wallet,
+} from 'lucide-react';
 
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { FormDialog } from '@/components/FormDialog';
@@ -73,6 +82,42 @@ export default function OfficePage({ offices, denominationStats }: Props) {
     });
 
     const viewingStats = viewing ? statsByOffice.get(viewing.id) : undefined;
+    const statusValueCards = viewingStats
+        ? [
+              {
+                  label: t('top_up_cards.total_used_card_value_summary'),
+                  value: viewingStats.denominations.reduce((total, row) => total + row.used_value, 0),
+                  count: viewingStats.denominations.reduce((total, row) => total + row.used_count, 0),
+                  icon: CircleCheck,
+                  className: 'border-amber-500/25',
+                  iconClassName: 'bg-amber-500/10 text-amber-600 dark:text-amber-300',
+              },
+              {
+                  label: t('top_up_cards.total_blocked_card_value_summary'),
+                  value: viewingStats.denominations.reduce((total, row) => total + row.blocked_value, 0),
+                  count: viewingStats.denominations.reduce((total, row) => total + row.blocked_count, 0),
+                  icon: Ban,
+                  className: 'border-red-500/25',
+                  iconClassName: 'bg-red-500/10 text-red-600 dark:text-red-300',
+              },
+              {
+                  label: t('top_up_cards.total_expired_card_value_summary'),
+                  value: viewingStats.denominations.reduce((total, row) => total + row.expired_value, 0),
+                  count: viewingStats.denominations.reduce((total, row) => total + row.expired_count, 0),
+                  icon: CalendarX,
+                  className: 'border-orange-500/25',
+                  iconClassName: 'bg-orange-500/10 text-orange-600 dark:text-orange-300',
+              },
+              {
+                  label: t('top_up_cards.total_remaining_card_value_summary'),
+                  value: viewingStats.denominations.reduce((total, row) => total + row.remaining_value, 0),
+                  count: viewingStats.denominations.reduce((total, row) => total + row.remaining_count, 0),
+                  icon: CreditCard,
+                  className: 'border-emerald-500/25',
+                  iconClassName: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-300',
+              },
+          ]
+        : [];
 
     const openCreate = () => {
         setEditing(null);
@@ -102,52 +147,69 @@ export default function OfficePage({ offices, denominationStats }: Props) {
                                             {viewingStats.office_code}
                                         </span>
                                     </div>
-                                    <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
-                                        <span className="inline-flex items-center gap-1 rounded bg-blue-500/10 px-2 py-0.5 text-blue-700 dark:text-blue-300">
-                                            {t('top_up_cards.total_assigned_cards')}:{' '}
-                                            <span className="font-semibold tabular-nums">
-                                                {viewingStats.denominations
-                                                    .reduce((total, row) => total + row.assigned_count, 0)
-                                                    .toLocaleString()}
-                                            </span>
-                                        </span>
-                                        <span className="inline-flex items-center gap-1 rounded bg-amber-500/10 px-2 py-0.5 text-amber-700 dark:text-amber-300">
-                                            {t('top_up_cards.total_used_cards')}:{' '}
-                                            <span className="font-semibold tabular-nums">
-                                                {viewingStats.denominations
-                                                    .reduce((total, row) => total + row.used_count, 0)
-                                                    .toLocaleString()}
-                                            </span>
-                                        </span>
-                                        <span className="inline-flex items-center gap-1 rounded bg-red-500/10 px-2 py-0.5 text-red-700 dark:text-red-300">
-                                            {t('top_up_cards.total_blocked_cards')}:{' '}
-                                            <span className="font-semibold tabular-nums">
-                                                {viewingStats.denominations
-                                                    .reduce((total, row) => total + row.blocked_count, 0)
-                                                    .toLocaleString()}
-                                            </span>
-                                        </span>
-                                        <span className="inline-flex items-center gap-1 rounded bg-orange-500/10 px-2 py-0.5 text-orange-700 dark:text-orange-300">
-                                            {t('top_up_cards.total_expired_cards')}:{' '}
-                                            <span className="font-semibold tabular-nums">
-                                                {viewingStats.denominations
-                                                    .reduce((total, row) => total + row.expired_count, 0)
-                                                    .toLocaleString()}
-                                            </span>
-                                        </span>
-                                        <span className="inline-flex items-center gap-1 rounded bg-emerald-500/10 px-2 py-0.5 text-emerald-700 dark:text-emerald-300">
-                                            {t('top_up_cards.remaining_cards')}:{' '}
-                                            <span className="font-semibold tabular-nums">
-                                                {viewingStats.denominations
-                                                    .reduce((total, row) => total + row.remaining_count, 0)
-                                                    .toLocaleString()}
-                                            </span>
-                                        </span>
-                                    </div>
                                 </header>
                                 <div className="space-y-5 p-4 sm:p-5">
+                                    <div className="grid gap-3 sm:grid-cols-2">
+                                        <article className="flex items-start justify-between gap-3 rounded-xl border border-blue-500/20 bg-blue-500/5 p-4">
+                                            <div>
+                                                <p className="text-xs font-medium text-muted-foreground">
+                                                    {t('top_up_cards.total_assigned_cards')}
+                                                </p>
+                                                <p className="mt-1 break-words font-heading text-2xl font-semibold tabular-nums text-blue-700 dark:text-blue-300">
+                                                    {viewing.top_up_cards_count.toLocaleString()}
+                                                </p>
+                                            </div>
+                                            <CreditCard
+                                                className="size-5 shrink-0 text-blue-600 dark:text-blue-300"
+                                                aria-hidden="true"
+                                            />
+                                        </article>
+                                        <article className="flex items-start justify-between gap-3 rounded-xl border border-violet-500/20 bg-violet-500/5 p-4">
+                                            <div>
+                                                <p className="text-xs font-medium text-muted-foreground">
+                                                    {t('top_up_cards.total_assigned_card_value')}
+                                                </p>
+                                                <p className="mt-1 break-words font-heading text-2xl font-semibold tabular-nums text-violet-700 dark:text-violet-300">
+                                                    {Number(viewing.top_up_cards_sum_amount ?? 0).toLocaleString()}{' '}
+                                                    Points
+                                                </p>
+                                            </div>
+                                            <Wallet
+                                                className="size-5 shrink-0 text-violet-600 dark:text-violet-300"
+                                                aria-hidden="true"
+                                            />
+                                        </article>
+                                    </div>
+                                    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                                        {statusValueCards.map(
+                                            ({ label, value, count, icon: Icon, className, iconClassName }) => (
+                                                <article
+                                                    key={label}
+                                                    className={`flex items-start justify-between gap-3 rounded-xl border bg-card p-4 shadow-sm ${className}`}
+                                                >
+                                                    <div className="min-w-0">
+                                                        <p className="text-xs text-muted-foreground">{label}</p>
+                                                        <p className="mt-2 break-words font-heading text-xl font-semibold tabular-nums sm:text-2xl">
+                                                            {value.toLocaleString()} Points
+                                                        </p>
+                                                        <p className="mt-1 text-sm font-semibold text-muted-foreground">
+                                                            {t('top_up_cards.card_count_detail').replace(
+                                                                ':count',
+                                                                count.toLocaleString(),
+                                                            )}
+                                                        </p>
+                                                    </div>
+                                                    <span
+                                                        className={`inline-flex size-8 shrink-0 items-center justify-center rounded-lg ${iconClassName}`}
+                                                    >
+                                                        <Icon className="size-4" aria-hidden="true" />
+                                                    </span>
+                                                </article>
+                                            ),
+                                        )}
+                                    </div>
                                     {viewingStats.denominations.length ? (
-                                        <div className="grid gap-3 sm:grid-cols-2">
+                                        <div className="grid gap-3 border-t-3 border-border pt-5 sm:grid-cols-2">
                                             {viewingStats.denominations.map((row) => (
                                                 <article
                                                     key={`${viewing.id}-${row.denomination}`}
@@ -164,53 +226,33 @@ export default function OfficePage({ offices, denominationStats }: Props) {
                                                     <dl className="grid grid-cols-2 gap-px bg-border/50 sm:grid-cols-3">
                                                         {[
                                                             {
-                                                                key: 'total_assigned_cards',
-                                                                value: row.assigned_count,
-                                                                className: 'text-primary',
-                                                            },
-                                                            {
                                                                 key: 'total_assigned_value',
                                                                 value: row.assigned_value,
+                                                                count: row.assigned_count,
                                                                 className: 'text-primary',
-                                                            },
-                                                            {
-                                                                key: 'total_used_cards',
-                                                                value: row.used_count,
-                                                                className: 'text-foreground',
                                                             },
                                                             {
                                                                 key: 'total_used_value',
                                                                 value: row.used_value,
+                                                                count: row.used_count,
                                                                 className: 'text-foreground',
-                                                            },
-                                                            {
-                                                                key: 'total_blocked_cards',
-                                                                value: row.blocked_count,
-                                                                className: 'text-red-600 dark:text-red-400',
                                                             },
                                                             {
                                                                 key: 'total_blocked_value',
                                                                 value: row.blocked_value,
+                                                                count: row.blocked_count,
                                                                 className: 'text-red-600 dark:text-red-400',
-                                                            },
-                                                            {
-                                                                key: 'total_expired_cards',
-                                                                value: row.expired_count,
-                                                                className: 'text-orange-600 dark:text-orange-400',
                                                             },
                                                             {
                                                                 key: 'total_expired_value',
                                                                 value: row.expired_value,
+                                                                count: row.expired_count,
                                                                 className: 'text-orange-600 dark:text-orange-400',
-                                                            },
-                                                            {
-                                                                key: 'remaining_cards',
-                                                                value: row.remaining_count,
-                                                                className: 'text-success',
                                                             },
                                                             {
                                                                 key: 'remaining_value',
                                                                 value: row.remaining_value,
+                                                                count: row.remaining_count,
                                                                 className: 'text-success',
                                                             },
                                                         ].map((metric) => (
@@ -229,7 +271,13 @@ export default function OfficePage({ offices, denominationStats }: Props) {
                                                                     className={`mt-1 text-lg font-semibold leading-6 tabular-nums ${metric.className}`}
                                                                 >
                                                                     {metric.value.toLocaleString()}
-                                                                    {metric.key.endsWith('_value') ? ' Points' : ''}
+                                                                    {' Points'}
+                                                                </dd>
+                                                                <dd className="mt-0.5 text-xs leading-4 tabular-nums text-muted-foreground">
+                                                                    {t('top_up_cards.card_count_detail').replace(
+                                                                        ':count',
+                                                                        metric.count.toLocaleString(),
+                                                                    )}
                                                                 </dd>
                                                             </div>
                                                         ))}

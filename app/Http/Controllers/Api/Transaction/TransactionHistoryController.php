@@ -28,7 +28,6 @@ class TransactionHistoryController extends Controller
             ->whereHas('wallet', fn (Builder $query) => $query->where('user_id', $request->user()->id))
             ->with([
                 'entries' => fn (HasMany $query) => $query->whereNotNull('wallet_id'),
-                'packageOrder',
             ])
             ->latest('created_at')
             ->latest('id')

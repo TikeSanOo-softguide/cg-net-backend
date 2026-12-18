@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\BroarbandAccount\AccountInfoService;
 use App\Services\BroarbandAccount\BroadbandApiException;
+use App\Services\Package\CustomizedCgNetProductList;
 use App\Support\ApiMessage;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
@@ -14,7 +15,10 @@ use Illuminate\Http\Request;
 
 class BroadbandAccountController extends Controller
 {
-    public function __construct(private AccountInfoService $accountInfoService) {}
+    public function __construct(
+        private AccountInfoService $accountInfoService,
+        private CustomizedCgNetProductList $customizedProducts,
+    ) {}
 
     public function checkAccount(Request $request): JsonResponse
     {
@@ -24,7 +28,15 @@ class BroadbandAccountController extends Controller
             return $account;
         }
 
-        return $this->result(true, MessageCode::BbFound, 200, ['data' => $account]);
+        $customizedAccount = $this->customizedProducts->format(
+            [$account],
+            $request->string('service_type')->toString(),
+            hideInactive: false,
+            camelCase: true,
+            includeDisplayMetadata: false,
+        )[0];
+
+        return $this->result(true, MessageCode::BbFound, 200, ['data' => $customizedAccount]);
     }
 
     public function bindAccount(Request $request): JsonResponse

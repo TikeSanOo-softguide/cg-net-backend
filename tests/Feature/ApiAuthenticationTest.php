@@ -218,6 +218,103 @@ class ApiAuthenticationTest extends TestCase
         $this->assertDatabaseCount('personal_access_tokens', 0);
     }
 
+    public function test_configured_reviewer_skips_otp_but_still_logs_in_with_the_account_password(): void
+    {
+        config()->set('auth_api.reviewer_login.enabled', true);
+        config()->set('auth_api.reviewer_login.phone', self::PHONE);
+        $user = User::factory()->create(['phone' => self::PHONE, 'password' => '123456']);
+        RateLimiter::hit('auth:otp:security:request:' . hash('sha256', self::PHONE), 3600);
+        RateLimiter::hit('otp:resend:' . hash('sha256', self::PHONE), 60);
+
+        $request = $this->postJson('/api/auth/otp/request', ['phone' => '+95922345678'])
+            ->assertAccepted()
+            ->assertJsonPath('next_step', 'password')
+            ->assertJsonPath('is_reviewer', true)
+            ->assertJsonStructure(['verification_token']);
+        $this->assertArrayNotHasKey('challenge_id', $request->json());
+
+        $this->postJson('/api/auth/login', [
+            'verification_token' => $request->json('verification_token'),
+            'password' => '123456',
+            'device_id' => 'reviewer-device',
+        ])->assertOk()->assertJsonPath('user.id', $user->id);
+
+        $this->assertDatabaseCount('personal_access_tokens', 1);
+        $this->assertDatabaseCount('security_logs', 0);
+    }
+
+    public function test_reviewer_bypass_does_not_apply_to_other_phone_numbers(): void
+    {
+        config()->set('auth_api.reviewer_login.enabled', true);
+        config()->set('auth_api.reviewer_login.phone', self::PHONE);
+
+        $response = $this->postJson('/api/auth/otp/request', ['phone' => '+95922345679'])
+            ->assertAccepted()
+            ->assertJsonStructure(['challenge_id', 'resend_after']);
+
+        $this->assertArrayNotHasKey('verification_token', $response->json());
+    }
+
+    public function test_reviewer_login_ignores_account_specific_limit(): void
+    {
+        config()->set('auth_api.reviewer_login.enabled', true);
+        config()->set('auth_api.reviewer_login.phone', self::PHONE);
+        config()->set('otp.rate_limits.login.max_attempts', 1);
+        $user = User::factory()->create(['phone' => self::PHONE, 'password' => '123456']);
+        RateLimiter::hit('auth:login:user:' . hash('sha256', self::PHONE), 60);
+        RateLimiter::hit('auth:login:user:' . hash('sha256', self::PHONE), 60);
+        $request = $this->postJson('/api/auth/otp/request', ['phone' => self::PHONE])->assertAccepted();
+
+        $this->postJson('/api/auth/login', [
+            'verification_token' => $request->json('verification_token'),
+            'password' => '123456',
+            'device_id' => 'reviewer-device',
+        ])->assertOk()->assertJsonPath('user.id', $user->id);
+    }
+
+    public function test_reviewer_login_remains_limited_per_ip(): void
+    {
+        config()->set('auth_api.reviewer_login.enabled', true);
+        config()->set('auth_api.reviewer_login.phone', self::PHONE);
+        config()->set('otp.rate_limits.login_ip.max_attempts', 1);
+        User::factory()->create(['phone' => self::PHONE, 'password' => '123456']);
+        $request = $this->postJson('/api/auth/otp/request', ['phone' => self::PHONE])->assertAccepted();
+        $ipKey = 'auth:login:ip:' . hash('sha256', '127.0.0.1');
+        RateLimiter::hit($ipKey, 60);
+        RateLimiter::hit($ipKey, 60);
+
+        $this->postJson('/api/auth/login', [
+            'verification_token' => $request->json('verification_token'),
+            'password' => '123456',
+            'device_id' => 'reviewer-device',
+        ])->assertTooManyRequests();
+    }
+
+    public function test_reviewer_can_switch_devices_without_session_check_blocking_login(): void
+    {
+        config()->set('auth_api.reviewer_login.enabled', true);
+        config()->set('auth_api.reviewer_login.phone', self::PHONE);
+        $user = User::factory()->create(['phone' => self::PHONE, 'password' => '123456']);
+        UserLog::query()->create([
+            'user_id' => $user->id,
+            'event' => 'login_success',
+            'metadata' => ['device_id' => 'old-device'],
+        ]);
+        $user->createToken('old-device');
+        $request = $this->postJson('/api/auth/otp/request', ['phone' => self::PHONE])->assertAccepted();
+
+        $this->postJson('/api/auth/login', [
+            'verification_token' => $request->json('verification_token'),
+            'password' => '123456',
+            'device_id' => 'new-device',
+        ])->assertOk();
+
+        $this->postJson('/api/auth/session/check', [
+            'phone' => self::PHONE,
+            'device_id' => 'another-device',
+        ])->assertOk()->assertJsonPath('show_alert', false);
+    }
+
     public function test_existing_user_logs_in_with_password_after_otp(): void
     {
         $user = User::factory()->create(['phone' => self::PHONE, 'password' => '123456']);

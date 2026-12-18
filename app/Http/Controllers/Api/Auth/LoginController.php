@@ -100,9 +100,10 @@ class LoginController extends Controller
         return response()->json(ApiMessage::attach(MessageCode::AuthLoggedOut));
     }
 
-    public function checkSession(SessionCheckRequest $request): JsonResponse
+    public function checkSession(SessionCheckRequest $request, ApiAuthenticationService $service): JsonResponse
     {
         $user = User::query()->where('phone', $request->validated('phone'))->first();
+        $isReviewer = $user !== null && $service->isReviewerPhone($user->phone);
         $latestAuthEvent = $user ? UserLog::latestAuthenticationEventFor($user) : null;
         $boundDeviceId = $latestAuthEvent?->deviceId();
         $hasActiveToken =
@@ -111,10 +112,10 @@ class LoginController extends Controller
                 ->where(fn($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
                 ->exists() ?? false;
 
-        $isBound = $hasActiveToken && $boundDeviceId !== null;
+        $isBound = $hasActiveToken && $boundDeviceId !== null && !$isReviewer;
         $sameDevice = $isBound && hash_equals($boundDeviceId, $request->validated('device_id'));
 
-        $showAlert = $hasActiveToken && !$sameDevice;
+        $showAlert = $hasActiveToken && !$sameDevice && !$isReviewer;
         $payload = [
             'show_alert' => $showAlert,
             'device_name' => $showAlert ? $this->signedInDeviceName($user) : null,

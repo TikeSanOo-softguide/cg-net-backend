@@ -21,6 +21,7 @@ class ChatMessageNotification extends Notification implements ShouldQueue
     public function __construct(
         public readonly int $conversationId,
         public readonly int $messageId,
+        public readonly ChatConversationChannel $channel,
         public readonly string $status,
         public readonly string $message,
     ) {
@@ -46,7 +47,7 @@ class ChatMessageNotification extends Notification implements ShouldQueue
         $body = mb_substr($this->message, 0, 160);
         $data = [
             'type' => 'chat_conversation',
-            'channel' => ChatConversationChannel::Staff->value,
+            'channel' => $this->channel->value,
             'conversation_id' => (string) $this->conversationId,
             'message_id' => (string) $this->messageId,
             'status' => $this->status,

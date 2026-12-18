@@ -26,6 +26,16 @@ class OtpController extends Controller
     public function request(RequestOtpRequest $request, ApiAuthenticationService $service): JsonResponse
     {
         $phone = $request->string('phone')->toString();
+
+        $reviewerToken = $service->requestReviewerVerificationToken($phone);
+        if ($reviewerToken !== null) {
+            return response()->json([
+                'next_step' => ApiAuthenticationService::STEP_PASSWORD,
+                'is_reviewer' => true,
+                'verification_token' => $reviewerToken,
+            ], 202);
+        }
+
         $requestLimit = (int) config('otp.rate_limits.otp_request.max_attempts', 3);
         $decaySeconds = (int) config('otp.rate_limits.otp_request.decay_seconds', 3600);
 

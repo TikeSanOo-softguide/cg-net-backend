@@ -9,13 +9,17 @@ use App\Models\Admin;
 use App\Models\ChangePasswordRequest;
 use App\Models\ChangePlanRequest;
 use App\Models\FailureReport;
+use App\Models\FailureType;
 use App\Models\InstallationApplication;
 use App\Models\Notification;
 use App\Models\RelocationRequest;
 use App\Models\User;
+use App\Notifications\ServiceRequestStatusNotification;
+use App\Services\Package\CgNetProductCatalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Notification as NotificationFacade;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -23,12 +27,119 @@ class ServiceRequestIndexTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_installation_report_resolves_catalog_names_and_sums_database_quantities(): void
+    {
+        $admin = Admin::factory()->create();
+        $products = [
+            ['productID' => 'p1', 'productName' => '国网_100M_1月', 'productSpeed' => '100M'],
+            ['productID' => 'p3', 'productName' => '国网_100M_3月', 'productSpeed' => '100M'],
+            ['productID' => 'p6', 'productName' => '国网_100M_6月', 'productSpeed' => '100M'],
+            ['productID' => 'p12', 'productName' => '国网_100M_12月', 'productSpeed' => '100M'],
+        ];
+        $catalog = \Mockery::mock(CgNetProductCatalog::class);
+        $catalog->shouldReceive('productsForServiceType')->once()->with('CG Router')->andReturn($products);
+        $this->app->instance(CgNetProductCatalog::class, $catalog);
+
+        foreach ([
+            'p1' => ['count' => 1, 'quantity' => 1],
+            'p3' => ['count' => 2, 'quantity' => 2],
+            'p6' => ['count' => 5, 'quantity' => 3],
+            'p12' => ['count' => 6, 'quantity' => 4],
+        ] as $productId => $package) {
+            for ($index = 0; $index < $package['count']; $index++) {
+                InstallationApplication::factory()->create([
+                    'service_type' => 'CG Router',
+                    'quantity' => $package['quantity'],
+                    'package_detail' => [
+                        'product_id' => $productId,
+                        'product_name' => 'Stored name should not override the catalog',
+                        'product_speed' => '100M',
+                    ],
+                    'created_at' => now(),
+                ]);
+            }
+        }
+
+        $this->actingAs($admin, 'web')
+            ->get('/reports/service-requests?type=installation_application&year='.now()->year)
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->has('installation_packages', 4)
+                    ->where('installation_packages.0.name', '国网_100M_12月')
+                    ->where('installation_packages.0.count', 6)
+                    ->where('installation_packages.0.quantity', 24)
+                    ->where('installation_packages.3.name', '国网_100M_1月')
+                    ->where('installation_packages.3.count', 1)
+                    ->where('installation_packages.3.quantity', 1),
+            );
+    }
+
+    public function test_service_request_report_combines_cg_and_cg_router_as_cg_router(): void
+    {
+        $admin = Admin::factory()->create();
+        $package = [
+            'network_name' => ['en' => 'CG', 'my' => 'CG', 'zh' => 'CG'],
+            'speed' => ['mbps' => 20],
+            'term' => ['months' => 1],
+        ];
+
+        foreach (['CG', 'CG Router'] as $serviceType) {
+            ChangePlanRequest::factory()->create([
+                'service_type' => $serviceType,
+                'current_package_detail' => $package,
+                'new_package_detail' => $package,
+                'created_at' => now(),
+                'status' => RequestStatus::UnderReview,
+            ]);
+        }
+
+        $this->actingAs($admin, 'web')
+            ->get('/reports/service-requests?type=change_plan&year=' . now()->year)
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->has('service_types', 1)
+                    ->where('service_types.0.service_type', 'CG Router')
+                    ->where('service_types.0.count', 2)
+                    ->has('change_plan_packages', 1)
+                    ->where('change_plan_packages.0.service_type', 'CG Router')
+                    ->where('change_plan_packages.0.count', 2),
+            );
+    }
+
+    public function test_failure_report_uses_database_failure_types_and_reports_grouped_counts(): void
+    {
+        $admin = Admin::factory()->create();
+        FailureType::query()->create([
+            'code' => 'slow_internet',
+            'name_en' => 'Slow Internet',
+            'name_my' => 'အင်တာနက် နှေးကွေးခြင်း',
+            'name_zh' => '网络速度慢',
+            'sort_order' => 1,
+        ]);
+        FailureReport::factory()
+            ->count(2)
+            ->create([
+                'failure_type' => 'slow',
+                'created_at' => now(),
+            ]);
+
+        $this->actingAs($admin, 'web')
+            ->get('/reports/service-requests?type=failure_report&year=' . now()->year)
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->has('failure_types', 1)
+                    ->where('failure_types.0.type', 'slow_internet')
+                    ->where('failure_types.0.name_en', 'Slow Internet')
+                    ->where('failure_types.0.count', 2),
+            );
+    }
+
     public function test_admin_can_approve_or_cancel_broadband_application_and_customer_is_notified(): void
     {
-        Event::fake([
-            InstallationApplicationStatusChanged::class,
-            ServiceRequestStatusChanged::class,
-        ]);
+        Event::fake([InstallationApplicationStatusChanged::class, ServiceRequestStatusChanged::class]);
 
         $admin = Admin::factory()->create();
         $user = User::factory()->create();
@@ -39,7 +150,7 @@ class ServiceRequestIndexTest extends TestCase
         ]);
 
         $this->actingAs($admin, 'web')
-            ->patch('/service-requests/installations/'.$application->id.'/status', [
+            ->patch('/service-requests/installations/' . $application->id . '/status', [
                 'status' => RequestStatus::Approved->value,
             ])
             ->assertRedirect();
@@ -58,9 +169,9 @@ class ServiceRequestIndexTest extends TestCase
         Event::assertDispatched(InstallationApplicationStatusChanged::class);
         Event::assertDispatched(
             ServiceRequestStatusChanged::class,
-            fn (ServiceRequestStatusChanged $event) => $event->type === 'installation_application'
-                && $event->requestId === $application->id
-                && $event->status === RequestStatus::Approved,
+            fn(ServiceRequestStatusChanged $event) => $event->type === 'installation_application' &&
+                $event->requestId === $application->id &&
+                $event->status === RequestStatus::Approved,
         );
         Notification::query()
             ->where('user_id', $user->id)
@@ -70,7 +181,7 @@ class ServiceRequestIndexTest extends TestCase
             ->update(['is_read' => true]);
 
         $this->actingAs($admin, 'web')
-            ->patch('/service-requests/installations/'.$application->id.'/status', [
+            ->patch('/service-requests/installations/' . $application->id . '/status', [
                 'status' => RequestStatus::Cancelled->value,
             ])
             ->assertRedirect();
@@ -306,17 +417,100 @@ class ServiceRequestIndexTest extends TestCase
         ]);
 
         $this->actingAs($admin, 'web')
-            ->patch('/service-requests/relocations/'.$relocation->id.'/status', [
+            ->patch('/service-requests/relocations/' . $relocation->id . '/status', [
                 'status' => RequestStatus::Approved->value,
             ])
             ->assertRedirect();
 
         Event::assertDispatched(
             ServiceRequestStatusChanged::class,
-            fn (ServiceRequestStatusChanged $event) => $event->userId === $user->id
-                && $event->type === 'relocation'
-                && $event->requestId === $relocation->id
-                && $event->status === RequestStatus::Approved,
+            fn(ServiceRequestStatusChanged $event) => $event->userId === $user->id &&
+                $event->type === 'relocation' &&
+                $event->requestId === $relocation->id &&
+                $event->status === RequestStatus::Approved,
         );
+    }
+
+    public function test_admin_status_changes_notify_app_for_terminal_service_request_statuses_only(): void
+    {
+        Event::fake([ServiceRequestStatusChanged::class]);
+        NotificationFacade::fake();
+
+        $admin = Admin::factory()->create();
+        $requestCases = [
+            [
+                'type' => 'failure_report',
+                'path' => '/service-requests/failures',
+                'factory' => FailureReport::factory(),
+            ],
+            [
+                'type' => 'relocation',
+                'path' => '/service-requests/relocations',
+                'factory' => RelocationRequest::factory(),
+            ],
+            [
+                'type' => 'change_password',
+                'path' => '/service-requests/change-password',
+                'factory' => ChangePasswordRequest::factory(),
+            ],
+            [
+                'type' => 'change_plan',
+                'path' => '/service-requests/change-plan',
+                'factory' => ChangePlanRequest::factory(),
+            ],
+        ];
+
+        foreach ($requestCases as $case) {
+            $user = User::factory()->create();
+            $user->deviceTokens()->create(['token' => 'service-request-' . $case['type']]);
+            $serviceRequest = $case['factory']->create([
+                'user_id' => $user->id,
+                'status' => RequestStatus::UnderReview,
+                'ticket_number' => strtoupper($case['type']) . '-001',
+            ]);
+            $url = $case['path'] . '/' . $serviceRequest->id . '/status';
+
+            $this->actingAs($admin, 'web')
+                ->patch($url, ['status' => RequestStatus::Approved->value])
+                ->assertRedirect();
+
+            NotificationFacade::assertSentTo(
+                $user,
+                ServiceRequestStatusNotification::class,
+                fn(ServiceRequestStatusNotification $notification): bool => $notification->type === $case['type'] &&
+                    $notification->status === RequestStatus::Approved->value,
+            );
+
+            $this->actingAs($admin, 'web')
+                ->patch($url, ['status' => RequestStatus::Cancelled->value])
+                ->assertRedirect();
+
+            $storedNotification = Notification::query()
+                ->where('user_id', $user->id)
+                ->where('action_type', $case['type'])
+                ->where('action_id', (string) $serviceRequest->id)
+                ->firstOrFail();
+            $this->assertSame(RequestStatus::Approved->value, $storedNotification->template_data['status']);
+            $this->assertSame(
+                "Request {$serviceRequest->ticket_number} has been approved.",
+                $storedNotification->renderedContent('en')['description'],
+            );
+            $this->assertFalse($storedNotification->is_read);
+
+            $this->actingAs($admin, 'web')
+                ->patch($url, ['status' => RequestStatus::UnderReview->value])
+                ->assertRedirect();
+
+            $this->assertSame(
+                1,
+                Notification::query()
+                    ->where('user_id', $user->id)
+                    ->where('action_type', $case['type'])
+                    ->where('action_id', (string) $serviceRequest->id)
+                    ->count(),
+            );
+            $this->assertSame(RequestStatus::Approved->value, $storedNotification->fresh()->template_data['status']);
+            NotificationFacade::assertSentToTimes($user, ServiceRequestStatusNotification::class, 1);
+        }
     }
 }

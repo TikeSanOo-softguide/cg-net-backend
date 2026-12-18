@@ -11,6 +11,7 @@ use App\Exceptions\InternetBillPaymentReviewConflict;
 use App\Exports\BillPaymentExport;
 use App\Http\Controllers\Controller;
 use App\Models\BillPayment;
+use App\Models\CgNetProduct;
 use App\Services\AdminNotification\AdminNotificationReadStatus;
 use App\Services\InternetBill\InternetBillPaymentService;
 use App\Support\NavigationStack;
@@ -68,6 +69,7 @@ class BillPaymentController extends Controller
             'payments' => $payments,
             'filters' => $filters,
             'statuses' => array_column(BillPaymentStatus::cases(), 'value'),
+            'products' => $this->productOptions($filters['service_type']),
         ];
 
         if ($request->query->has('return_to')) {
@@ -166,7 +168,7 @@ class BillPaymentController extends Controller
         return back()->with('success', 'transactions.review_refunded');
     }
 
-    /** @return array{search: string, status: string, service_type: string, payment_id: int, from: string, to: string} */
+    /** @return array{search: string, status: string, service_type: string, product_id: string, payment_id: int, from: string, to: string} */
     private function filters(Request $request): array
     {
         $serviceType = $request->string('service_type')->toString();
@@ -175,13 +177,54 @@ class BillPaymentController extends Controller
             'search' => trim($request->string('search')->toString()),
             'status' => $request->string('status')->toString(),
             'service_type' => in_array($serviceType, ['FTTH', 'CG'], true) ? $serviceType : '',
+            'product_id' => trim($request->string('product_id')->toString()),
             'payment_id' => max(0, $request->integer('payment_id')),
             'from' => $request->query('from') === '' ? '' : $request->date('from')?->toDateString() ?? '',
             'to' => $request->query('to') === '' ? '' : $request->date('to')?->toDateString() ?? '',
         ];
     }
 
-    /** @param array{search: string, status: string, service_type: string, payment_id: int, from: string, to: string} $filters */
+    /** @return list<array{id: int, type: string, product_id: string, sort_order: int, product_name: string, product_name_en: ?string, product_name_my: ?string, product_name_zh: ?string}> */
+    private function productOptions(string $serviceType): array
+    {
+        $productTypes = match ($serviceType) {
+            'FTTH' => ['FTTH'],
+            'CG' => ['CG', 'CG Router'],
+            default => ['FTTH', 'CG', 'CG Router'],
+        };
+        $products = CgNetProduct::query()
+            ->whereIn('type', $productTypes)
+            ->orderBy('product_name')
+            ->get([
+                'id',
+                'type',
+                'product_id',
+                'sort_order',
+                'product_name',
+                'product_name_en',
+                'product_name_my',
+                'product_name_zh',
+            ])
+            ->keyBy('product_id');
+
+        return $products
+            ->map(
+                fn(CgNetProduct $product): array => [
+                    'id' => $product->id,
+                    'type' => $product->type,
+                    'product_id' => $product->product_id,
+                    'sort_order' => $product->sort_order,
+                    'product_name' => $product->product_name,
+                    'product_name_en' => $product->product_name_en,
+                    'product_name_my' => $product->product_name_my,
+                    'product_name_zh' => $product->product_name_zh,
+                ],
+            )
+            ->values()
+            ->all();
+    }
+
+    /** @param array{search: string, status: string, service_type: string, product_id: string, payment_id: int, from: string, to: string} $filters */
     private function query(array $filters): Builder
     {
         return BillPayment::query()
@@ -199,6 +242,10 @@ class BillPaymentController extends Controller
                     'service_type',
                     $filters['service_type'] === 'CG' ? ['CG', 'CG Router'] : [$filters['service_type']],
                 ),
+            )
+            ->when(
+                $filters['product_id'] !== '',
+                fn(Builder $query) => $query->where('product_id', $filters['product_id']),
             )
             ->when($filters['payment_id'] > 0, fn(Builder $query) => $query->whereKey($filters['payment_id']))
             ->when($filters['search'] !== '', function (Builder $query) use ($filters): void {

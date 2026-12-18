@@ -261,7 +261,7 @@ class BuyPackageService
         }
 
         try {
-            $result = $this->activationService->activate($order->user, new Package(), $order);
+            $result = $this->activationService->activate($order->user, new Package(), $order, isRetry: true);
         } catch (Throwable $exception) {
             report(new RuntimeException('CG-Net package activation reconciliation returned an unresolved outcome.'));
             $this->leaveProcessing(
@@ -1064,7 +1064,17 @@ class BuyPackageService
             ]);
         }
 
-        if (in_array($order->activation_result_code, [0, 1], true) && $order->account && $order->activation_password) {
+        if ($existing->status === LedgerTransactionStatus::Failed || $order->status === PackageOrderStatus::Failed) {
+            return $this->failureResponse($productId, $existing->amount, $order, $existing);
+        }
+
+        if (
+            in_array($order->activation_result_code, [0, 1], true) &&
+            $existing->status === LedgerTransactionStatus::Processing &&
+            in_array($order->status, [PackageOrderStatus::Processing, PackageOrderStatus::Review], true) &&
+            $order->account &&
+            $order->activation_password
+        ) {
             try {
                 $customerPackage = $this->completePurchase(
                     $order,
@@ -1087,7 +1097,7 @@ class BuyPackageService
         }
 
         if (
-            in_array($order->activation_result_code, [100, 500], true) &&
+            in_array($order->activation_result_code, [2, 100, 500], true) &&
             $existing->status === LedgerTransactionStatus::Processing
         ) {
             $this->refundDebit($order, $wallet, $user, $existing);

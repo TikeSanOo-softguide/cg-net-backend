@@ -402,7 +402,7 @@ function OptionFormDialogBody({
             </div>
             <FormActionBar
                 onCancel={onClose}
-                submitLabel={isEdit ? t('support.chatbot_flows.edit_option') : t('support.chatbot_flows.create_option')}
+                submitLabel={isEdit ? t('support.chatbot_flows.update_option') : t('support.chatbot_flows.create_option')}
                 mode={isEdit ? 'edit' : 'create'}
             />
         </form>

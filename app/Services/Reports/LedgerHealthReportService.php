@@ -52,6 +52,8 @@ class LedgerHealthReportService
      *     }>,
      *     window: array{start: string, end: string}|null
      * }
+     * @param Carbon|null $windowStart Application-timezone window start.
+     * @param Carbon|null $windowEnd Application-timezone window end.
      */
     public function generate(?Carbon $windowStart = null, ?Carbon $windowEnd = null): array
     {

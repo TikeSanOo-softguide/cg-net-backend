@@ -3,11 +3,16 @@
 namespace Tests\Feature;
 
 use App\Enums\ChatConversationStatus;
+use App\Enums\FinancialSummaryScanType;
 use App\Enums\LedgerHealthScanType;
 use App\Events\AdminNotificationCreated;
+use App\Events\FinancialSummaryFinished;
+use App\Events\LedgerHealthScanFinished;
 use App\Events\LiveChatRequested;
 use App\Events\ServiceRequestSubmitted;
 use App\Listeners\CreateAdminNotification;
+use App\Listeners\CreateFinancialSummaryNotification;
+use App\Listeners\CreateLedgerHealthNotification;
 use App\Models\Admin;
 use App\Models\AdminNotification;
 use App\Models\ChatConversation;
@@ -66,6 +71,35 @@ class AdminNotificationTest extends TestCase
         Event::assertDispatched(
             AdminNotificationCreated::class,
             fn (AdminNotificationCreated $event): bool => $event->admin->is($supportAdmin),
+        );
+    }
+
+    public function test_failed_report_notifications_link_to_their_report_pages(): void
+    {
+        $delivery = \Mockery::mock(AdminNotificationDelivery::class);
+        $delivery->shouldReceive('deliver')->twice();
+
+        (new CreateLedgerHealthNotification($delivery))->handle(
+            new LedgerHealthScanFinished(42, LedgerHealthScanType::Daily, false, false),
+        );
+        (new CreateFinancialSummaryNotification($delivery))->handle(
+            new FinancialSummaryFinished(43, FinancialSummaryScanType::Range, false),
+        );
+
+        $notifications = AdminNotification::query()->orderBy('id')->get();
+
+        $this->assertSame('ledger_health_snapshot_daily', $notifications[0]->reference_type);
+        $this->assertNull($notifications[0]->reference_id);
+        $this->assertSame('/reports/ledger-health?type=daily', $notifications[0]->toDropdownArray()['href']);
+        $this->assertSame('financial_summary_snapshot', $notifications[1]->reference_type);
+        $this->assertSame(43, $notifications[1]->reference_id);
+        $this->assertSame(
+            'The Range financial summary report failed. Please review the report logs for details.',
+            $notifications[1]->body,
+        );
+        $this->assertSame(
+            '/reports/financial-summary?snapshot=43',
+            $notifications[1]->toDropdownArray()['href'],
         );
     }
 

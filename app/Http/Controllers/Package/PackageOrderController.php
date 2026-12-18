@@ -9,12 +9,12 @@ use App\Enums\PackageOrderStatus;
 use App\Exceptions\PackageOrderReviewConflict;
 use App\Exports\PackageOrderExport;
 use App\Http\Controllers\Controller;
-use App\Models\Package;
+use App\Models\CgNetProduct;
 use App\Models\PackageOrder;
 use App\Services\AdminNotification\AdminNotificationReadStatus;
 use App\Services\Package\BuyPackageService;
+use App\Support\AppPermissions;
 use App\Support\NavigationStack;
-use App\Support\PackageLabel;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,6 +28,7 @@ class PackageOrderController extends Controller
     {
         $filters = $this->filters($request);
         $returnTo = $request->query('return_to');
+        $canViewPassword = $request->user()->can(AppPermissions::PackageOrderViewPassword);
 
         $orders = $this->query($filters)->paginate(15)->withQueryString();
 
@@ -36,7 +37,7 @@ class PackageOrderController extends Controller
             'package_order',
             $orders->getCollection()->pluck('id')->all(),
         );
-        $orders->through(function (PackageOrder $order) use ($unreadOrderIds): array {
+        $orders->through(function (PackageOrder $order) use ($unreadOrderIds, $canViewPassword): array {
             $customerPackage = $order->customerPackage;
             $customerPackageData = null;
 
@@ -63,7 +64,7 @@ class PackageOrderController extends Controller
                 'notification_unread' => in_array($order->id, $unreadOrderIds, true),
                 'order_no' => $order->order_no,
                 'cg_net_account' => $order->account,
-                'activation_password' => $order->activation_password,
+                'activation_password' => $canViewPassword ? $order->activation_password : null,
                 'customer' => [
                     'id' => $order->user?->id,
                     'name' => $order->user?->name,
@@ -87,16 +88,30 @@ class PackageOrderController extends Controller
             ];
         });
 
-        $packages = Package::withTrashed()
-            ->whereHas('packageOrders')
-            ->with(['network', 'speed', 'term'])
-            ->orderBy('id')
-            ->get()
+        $packages = CgNetProduct::query()
+            ->where('type', 'CG_NET')
+            ->orderBy('product_name')
+            ->get([
+                'id',
+                'type',
+                'product_id',
+                'sort_order',
+                'product_name',
+                'product_name_en',
+                'product_name_my',
+                'product_name_zh',
+            ])
+            ->unique('product_id')
             ->map(
-                fn(Package $package): array => [
-                    'id' => $package->id,
-                    'label' =>
-                        PackageLabel::make($package, app()->getLocale()) ?? __('menu.packages') . ' #' . $package->id,
+                fn(CgNetProduct $product): array => [
+                    'id' => $product->id,
+                    'type' => $product->type,
+                    'product_id' => $product->product_id,
+                    'sort_order' => $product->sort_order,
+                    'product_name' => $product->product_name,
+                    'product_name_en' => $product->product_name_en,
+                    'product_name_my' => $product->product_name_my,
+                    'product_name_zh' => $product->product_name_zh,
                 ],
             )
             ->values();
@@ -105,7 +120,7 @@ class PackageOrderController extends Controller
             'orders' => $orders,
             'search' => $filters['search'],
             'filters' => [
-                'package_id' => $filters['package_id'],
+                'product_id' => $filters['product_id'],
                 'status' => $filters['status'],
                 'from' => $filters['from'],
                 'to' => $filters['to'],
@@ -118,6 +133,7 @@ class PackageOrderController extends Controller
                 ),
             ],
             'open_order_id' => $filters['open_order_id'],
+            'canViewPassword' => $canViewPassword,
             'return_to' => is_string($returnTo) ? NavigationStack::sanitize($returnTo) : null,
         ]);
     }
@@ -197,14 +213,14 @@ class PackageOrderController extends Controller
     }
 
     /**
-     * @return array{search: string, open_order_id: ?int, package_id: ?int, status: string, from: string, to: string}
+     * @return array{search: string, open_order_id: ?int, product_id: string, status: string, from: string, to: string}
      */
     private function filters(Request $request): array
     {
         return [
             'search' => trim((string) $request->query('search', '')),
             'open_order_id' => $request->integer('open_package_order') ?: null,
-            'package_id' => $request->integer('package_id') ?: null,
+            'product_id' => trim($request->string('product_id')->toString()),
             'status' => PackageOrderStatus::tryFrom((string) $request->query('status', ''))?->value ?? '',
             'from' => $request->query('from') === '' ? '' : $request->date('from')?->toDateString() ?? '',
             'to' => $request->query('to') === '' ? '' : $request->date('to')?->toDateString() ?? '',
@@ -212,7 +228,7 @@ class PackageOrderController extends Controller
     }
 
     /**
-     * @param  array{search: string, open_order_id: ?int, package_id: ?int, status: string, from: string, to: string}  $filters
+     * @param  array{search: string, open_order_id: ?int, product_id: string, status: string, from: string, to: string}  $filters
      */
     private function query(array $filters): Builder
     {
@@ -227,8 +243,8 @@ class PackageOrderController extends Controller
             ])
             ->when($openOrderId, fn(Builder $query) => $query->whereKey($openOrderId))
             ->when(
-                !$openOrderId && $filters['package_id'],
-                fn(Builder $query) => $query->where('package_id', $filters['package_id']),
+                !$openOrderId && $filters['product_id'] !== '',
+                fn(Builder $query) => $query->where('product_id', $filters['product_id']),
             )
             ->when(
                 !$openOrderId && $filters['status'] !== '',

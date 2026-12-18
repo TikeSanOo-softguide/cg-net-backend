@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\CgNetProduct;
 use App\Models\CustomerPackage;
 use App\Models\Network;
 use App\Models\Package;
@@ -27,6 +28,22 @@ class CustomerProfileApiTest extends TestCase
             'service_type' => 'CG Router',
             'broadband_account_number' => '12345678',
         ]);
+        CgNetProduct::query()->create([
+            'type' => 'CG',
+            'product_id' => 'cg-product-1',
+            'product_name' => 'Provider package',
+            'product_name_en' => 'Customized package',
+            'product_name_my' => 'Customized package MY',
+            'product_name_zh' => '自定义套餐',
+            'product_price' => 1000,
+            'month_cycle' => 1,
+            'month_cycle_unit' => 'month',
+            'product_line' => 'CG',
+            'product_line_en' => 'Customized line',
+            'product_line_my' => 'Customized line MY',
+            'product_line_zh' => '自定义线路',
+            'product_speed' => '20Mbps',
+        ]);
 
         config([
             'services.cg_api.url' => 'https://provider.test/WalletApp/ServerCommand',
@@ -45,6 +62,9 @@ class CustomerProfileApiTest extends TestCase
                     'account' => '12345678',
                     'name' => 'Profile Customer',
                     'mobile' => '95912345678',
+                    'productID' => 'cg-product-1',
+                    'productName' => 'Provider package',
+                    'productLine' => 'CG',
                 ],
             ]),
         ]);
@@ -56,6 +76,15 @@ class CustomerProfileApiTest extends TestCase
         $response->assertJsonPath('data.account.account', '12345678');
         $response->assertJsonPath('data.account.name', 'Profile Customer');
         $response->assertJsonPath('data.account.mobile', '95912345678');
+        $response->assertJsonPath('data.account.productID', 'cg-product-1');
+        $response->assertJsonPath('data.account.productName', 'Provider package');
+        $response->assertJsonPath('data.account.productLine', 'CG');
+        $response->assertJsonPath('data.account.productNameEn', 'Customized package');
+        $response->assertJsonPath('data.account.productNameMy', 'Customized package MY');
+        $response->assertJsonPath('data.account.productNameZh', '自定义套餐');
+        $response->assertJsonPath('data.account.productLineEn', 'Customized line');
+        $response->assertJsonPath('data.account.productLineMy', 'Customized line MY');
+        $response->assertJsonPath('data.account.productLineZh', '自定义线路');
 
         $response->assertJsonPath('data.broadbandAccount.account_number', '12345678');
         $response->assertJsonPath('data.broadbandAccount.service_type', 'CG Router');

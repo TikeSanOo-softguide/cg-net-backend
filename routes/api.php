@@ -164,6 +164,7 @@ Route::middleware(['auth:sanctum', 'throttle:60,1'])->group(function () {
     });
 
     Route::prefix('failure-reports')->group(function () {
+        Route::get('/types', [FailureReportController::class, 'types']);
         Route::get('/', [FailureReportController::class, 'index']);
         Route::post('/create', [FailureReportController::class, 'store']);
         Route::get('/{failureReport}', [FailureReportController::class, 'show']);
@@ -214,6 +215,9 @@ Route::middleware(['auth:sanctum', 'throttle:60,1'])->group(function () {
         Route::post('/select-option', [ChatFlowController::class, 'selectOption']);
         Route::post('/navigate', [ChatFlowController::class, 'navigate']);
         Route::post('/messages', [ChatFlowController::class, 'sendMessage']);
+        Route::post('/conversations/{conversation}/read', [ChatFlowController::class, 'markRead'])->whereNumber(
+            'conversation',
+        );
         Route::post('/close', [ChatFlowController::class, 'close']);
     });
 });

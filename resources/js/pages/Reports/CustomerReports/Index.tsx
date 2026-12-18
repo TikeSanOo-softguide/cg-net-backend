@@ -6,15 +6,16 @@ import {
     PieChartIcon,
     RotateCcw,
     SlidersHorizontal,
+    TrendingUpIcon,
     Users,
     UserRoundX,
 } from 'lucide-react';
-import { DistributionChart } from '@/components/ui/charts';
+import { BarListChart, DistributionChart, GrowthChart } from '@/components/ui/charts';
 import { BackButton } from '@/components/BackButton';
 import { PageContent } from '@/components/PageContent';
 import { PageHeader } from '@/components/PageHeader';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { DatePicker } from '@/components/ui/date-picker';
 import { FormField } from '@/components/ui/form-field';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -41,13 +42,12 @@ type Props = {
         total_wallet_points: number;
     };
     service_distribution: DistributionItem[];
-    network_distribution: DistributionItem[];
-};
-
-type DonutSegment = {
-    name: string;
-    value: number;
-    color: string;
+    customer_growth: { label: string; customers: number }[];
+    network_distributions: {
+        ftth: NetworkDistributionItem[];
+        cg_net: NetworkDistributionItem[];
+        cg_router: NetworkDistributionItem[];
+    };
 };
 
 type DistributionItem = {
@@ -56,12 +56,18 @@ type DistributionItem = {
     percentage: number;
 };
 
+type NetworkDistributionItem = {
+    name: string;
+    value: number;
+};
+
 export default function CustomerReportsIndex({
     filters: reportFilters,
     years,
     summary,
     service_distribution,
-    network_distribution,
+    customer_growth,
+    network_distributions,
 }: Props) {
     const { t } = useTranslation();
     const returnTo = useReturnTo('/reports');
@@ -141,16 +147,58 @@ export default function CustomerReportsIndex({
                   ? t('customer_report.service_cg')
                   : item.name === 'CG Router'
                     ? t('customer_report.service_cg_router')
-                    : t('customer_report.unknown'),
+                    : ['CG-Net', 'CG_NET', 'CG-NET'].includes(item.name)
+                      ? t('packages.cg_net_catalog.type_cg_net')
+                      : t('customer_report.unknown'),
         value: item.value,
         color: ['#4F46E5', '#14B8A6', '#94A3B8', '#F59E0B'][index % 4],
     }));
-    const networkColors = ['#0EA5E9', '#8B5CF6', '#F59E0B', '#22C55E', '#E11D48', '#64748B'];
-    const networkSegments = network_distribution.map((item, index) => ({
-        name: item.name === 'Unknown' ? t('customer_report.unknown') : item.name,
-        value: item.value,
-        color: networkColors[index % networkColors.length],
+    const serviceTypeBars = serviceSegments.map(({ name, value, color }) => ({
+        label: name,
+        value,
+        color,
     }));
+    const networkColors = ['#0EA5E9', '#8B5CF6', '#F59E0B', '#22C55E', '#E11D48', '#64748B'];
+    const networkCharts = [
+        {
+            key: 'ftth',
+            title: t('customer_report.service_ftth'),
+            titleClassName:
+                'inline-flex w-fit max-w-full items-center rounded-md border border-sky-500/25 bg-sky-500/10 px-2 py-1 text-[12px] font-semibold text-sky-700 dark:text-sky-300',
+            distribution: network_distributions.ftth,
+        },
+        {
+            key: 'cg_net',
+            title: t('packages.cg_net_catalog.type_cg_net'),
+            titleClassName:
+                'inline-flex w-fit max-w-full items-center rounded-md border border-violet-500/25 bg-violet-500/10 px-2 py-1 text-[12px] font-semibold text-violet-700 dark:text-violet-300',
+            distribution: network_distributions.cg_net,
+        },
+        {
+            key: 'cg_router',
+            title: t('customer_report.service_cg_router'),
+            titleClassName:
+                'inline-flex w-fit max-w-full items-center rounded-md border border-emerald-500/25 bg-emerald-500/10 px-2 py-1 text-[12px] font-semibold text-emerald-700 dark:text-emerald-300',
+            distribution: network_distributions.cg_router,
+        },
+    ].map(({ key, title, titleClassName, distribution }) => {
+        const activeDistribution = distribution.filter((item) => item.value > 0);
+
+        return {
+            key,
+            title,
+            titleClassName,
+            total: activeDistribution.reduce((sum, item) => sum + item.value, 0),
+            data: activeDistribution.map((item, index) => ({
+                name: item.name,
+                value: item.value,
+                color: networkColors[index % networkColors.length],
+            })),
+        };
+    });
+    const latestGrowth = customer_growth.at(-1)?.customers ?? 0;
+    const previousGrowth = customer_growth.at(-2)?.customers ?? 0;
+    const growthChange = previousGrowth > 0 ? ((latestGrowth - previousGrowth) / previousGrowth) * 100 : null;
 
     return (
         <>
@@ -230,7 +278,7 @@ export default function CustomerReportsIndex({
                                             />
                                         </FormField>
                                         <FormField
-                                            label={t('common.end_date')}
+                                            label={t('common.due_date')}
                                             htmlFor="customer-report-to"
                                             icon={CalendarDays}
                                             error={dateError}
@@ -316,22 +364,63 @@ export default function CustomerReportsIndex({
                         total={summary.total_users}
                         totalLabel={t('customer_report.total_users')}
                     />
-                    <DistributionChart
-                        data={serviceSegments}
-                        title={t('customer_report.service_type_distribution')}
-                        description={t('customer_report.percentage_distribution')}
-                        total={summary.total_users}
-                        totalLabel={t('customer_report.users')}
-                        icon={<PieChartIcon className="size-3.5" strokeWidth={1.85} />}
-                    />
-                    <DistributionChart
-                        data={networkSegments}
-                        title={t('customer_report.network_type_distribution')}
-                        description={t('customer_report.percentage_distribution')}
-                        total={summary.total_users}
-                        totalLabel={t('customer_report.users')}
-                        icon={<PieChartIcon className="size-3.5" strokeWidth={1.85} />}
-                    />
+                    <div className="grid gap-3 lg:col-span-2 md:grid-cols-2">
+                        <BarListChart
+                            data={serviceTypeBars}
+                            title={t('customer_report.service_type_distribution')}
+                            description={t('customer_report.percentage_distribution')}
+                            total={summary.total_users}
+                            totalLabel={t('customer_report.users')}
+                            showPercentage
+                            colorPalette={['#4F46E5', '#14B8A6', '#94A3B8', '#F59E0B']}
+                            icon={<PieChartIcon className="size-3.5" strokeWidth={1.85} />}
+                        />
+                        <GrowthChart
+                            data={customer_growth.map((point) => ({
+                                date: point.label,
+                                customers: point.customers,
+                            }))}
+                            title={t('customer_report.customer_growth_title')}
+                            description={t('customer_report.customer_growth_description')}
+                            icon={<TrendingUpIcon className="size-3.5" strokeWidth={1.85} />}
+                            barDataKey="customers"
+                            lineDataKey="customers"
+                            barLabel={t('customer_report.new_customers')}
+                            lineLabel={t('customer_report.customer_growth')}
+                            change={growthChange}
+                        />
+                    </div>
+                </section>
+                <section aria-label={t('customer_report.network_type_distribution')}>
+                    <Card className="gap-0 overflow-hidden border-border/70 py-0 shadow-[0_8px_24px_rgb(23_50_54/0.06)]">
+                        <CardHeader className="flex flex-row items-start gap-2.5 space-y-0 px-4 pb-3 pt-3.5 sm:px-5">
+                            <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-[8px] bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
+                                <PieChartIcon className="size-3.5" strokeWidth={1.85} />
+                            </span>
+                            <div className="min-w-0">
+                                <CardTitle className="text-[14px] font-semibold tracking-tight text-foreground sm:text-[15px]">
+                                    {t('customer_report.network_type_distribution')}
+                                </CardTitle>
+                                <CardDescription className="mt-0.5 text-[11px] leading-4">
+                                    {t('customer_report.network_type_distribution_description')}
+                                </CardDescription>
+                            </div>
+                        </CardHeader>
+                        <CardContent className="grid gap-3 px-3 pb-3 lg:grid-cols-2 xl:grid-cols-3 sm:px-4">
+                            {networkCharts.map(({ key, title, titleClassName, total, data }) => (
+                                <DistributionChart
+                                    key={key}
+                                    data={data}
+                                    title={title}
+                                    titleClassName={titleClassName}
+                                    total={total}
+                                    totalLabel={t('customer_report.users')}
+                                    showPercentage={false}
+                                    className="h-full gap-0 overflow-hidden border-border/70 py-0 shadow-none"
+                                />
+                            ))}
+                        </CardContent>
+                    </Card>
                 </section>
             </PageContent>
         </>

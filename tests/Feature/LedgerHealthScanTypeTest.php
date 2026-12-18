@@ -150,6 +150,7 @@ class LedgerHealthScanTypeTest extends TestCase
                     ->where('snapshots.0.id', $manual->id)
                     ->where('snapshots.0.type', 'manual'),
             );
+
     }
 
     public function test_manual_check_queues_full_scan(): void
@@ -283,8 +284,9 @@ class LedgerHealthScanTypeTest extends TestCase
             'The Manual ledger health check failed. Please review the scan logs for details.',
             $notification->body,
         );
-        $this->assertNull($notification->reference_type);
+        $this->assertSame('ledger_health_snapshot_manual', $notification->reference_type);
         $this->assertNull($notification->reference_id);
+        $this->assertSame('/reports/ledger-health?type=manual', $notification->toDropdownArray()['href']);
         $job->failed(new \RuntimeException('Scan failed.'));
 
         $this->assertSame(1, AdminNotification::query()->count());
@@ -317,8 +319,14 @@ class LedgerHealthScanTypeTest extends TestCase
             ]),
         );
         $this->assertSame(LedgerHealthScanType::Manual, $snapshot->type);
-        $this->assertTrue($snapshot->window_start?->equalTo(Carbon::parse($from, 'Asia/Yangon')->utc()));
-        $this->assertTrue($snapshot->window_end?->equalTo(Carbon::parse($to, 'Asia/Yangon')->utc()));
+        $this->assertSame(
+            Carbon::parse($from, 'Asia/Yangon')->format('Y-m-d H:i:s'),
+            $snapshot->getRawOriginal('window_start'),
+        );
+        $this->assertSame(
+            Carbon::parse($to, 'Asia/Yangon')->format('Y-m-d H:i:s'),
+            $snapshot->getRawOriginal('window_end'),
+        );
 
         Queue::assertPushed(GenerateLedgerHealthSnapshot::class);
     }
@@ -365,8 +373,14 @@ class LedgerHealthScanTypeTest extends TestCase
         $this->assertNotNull($snapshot);
         $this->assertSame(LedgerHealthScanType::Daily, $snapshot->type);
         $this->assertSame('queued', $snapshot->status);
-        $this->assertTrue($snapshot->window_start?->equalTo($expectedStart));
-        $this->assertTrue($snapshot->window_end?->equalTo($expectedEnd));
+        $this->assertSame(
+            $expectedStart->format('Y-m-d H:i:s'),
+            $snapshot->getRawOriginal('window_start'),
+        );
+        $this->assertSame(
+            $expectedEnd->format('Y-m-d H:i:s'),
+            $snapshot->getRawOriginal('window_end'),
+        );
 
         Queue::assertPushed(GenerateLedgerHealthSnapshot::class);
     }

@@ -17,6 +17,7 @@ use App\Events\AdminNotificationCreated;
 use App\Jobs\ReconcileStuckPackageOrdersJob;
 use App\Models\Admin;
 use App\Models\AdminNotification;
+use App\Models\CgNetProduct;
 use App\Models\CustomerPackage;
 use App\Models\LedgerTransaction;
 use App\Models\Network;
@@ -36,6 +37,7 @@ use App\Services\Package\CgNetProductCatalog;
 use App\Services\PackageActivation\FakePackageActivationService;
 use App\Services\PackageActivation\PackageActivationServiceInterface;
 use App\Services\PackageActivation\RealPackageActivationService;
+use App\Support\AppPermissions;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -121,6 +123,85 @@ class PackagePurchaseTest extends TestCase
             );
     }
 
+    public function test_package_order_filter_uses_catalog_product_id_and_localized_label(): void
+    {
+        $admin = Admin::factory()->create();
+        $user = User::factory()->create();
+        $matchingOrder = PackageOrder::query()->create([
+            'user_id' => $user->id,
+            'product_id' => 'catalog-package-1',
+            'status' => PackageOrderStatus::Completed,
+            'snapshot' => ['product_name' => 'Original package'],
+        ]);
+        PackageOrder::query()->create([
+            'user_id' => $user->id,
+            'product_id' => 'catalog-package-2',
+            'status' => PackageOrderStatus::Completed,
+            'snapshot' => ['product_name' => 'Other package'],
+        ]);
+        CgNetProduct::query()->create([
+            'type' => 'CG_NET',
+            'product_id' => 'catalog-package-1',
+            'product_name' => 'Original package',
+            'product_name_en' => 'Localized package',
+            'product_price' => 1000,
+            'month_cycle' => 1,
+            'month_cycle_unit' => 'month',
+            'product_line' => 'Test line',
+            'product_speed' => '100M',
+        ]);
+
+        $this->actingAs($admin, 'web')
+            ->get('/billing/package-orders?product_id=catalog-package-1')
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->component('PackageOrders/Index')
+                    ->where('filters.product_id', 'catalog-package-1')
+                    ->where('orders.data.0.id', $matchingOrder->id)
+                    ->has('orders.data', 1)
+                    ->where('filter_options.packages.0.product_name', 'Original package')
+                    ->where('filter_options.packages.0.product_name_en', 'Localized package'),
+            );
+    }
+
+    public function test_package_order_password_is_returned_only_with_its_permission(): void
+    {
+        RolePermissionSeeder::sync();
+        $admin = Admin::factory()->create();
+        $admin->givePermissionTo(['billing.menu', 'billing.view']);
+        $user = User::factory()->create();
+        $order = PackageOrder::query()->create([
+            'user_id' => $user->id,
+            'status' => PackageOrderStatus::Completed,
+            'activation_password' => '123456',
+            'snapshot' => ['product_name' => 'Test package'],
+        ]);
+
+        $this->actingAs($admin, 'web')
+            ->get('/billing/package-orders')
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->component('PackageOrders/Index')
+                    ->where('canViewPassword', false)
+                    ->where('orders.data.0.id', $order->id)
+                    ->where('orders.data.0.activation_password', null),
+            );
+
+        $admin->givePermissionTo(AppPermissions::PackageOrderViewPassword);
+
+        $this->actingAs($admin, 'web')
+            ->get('/billing/package-orders')
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->component('PackageOrders/Index')
+                    ->where('canViewPassword', true)
+                    ->where('orders.data.0.activation_password', '123456'),
+            );
+    }
+
     public function test_user_can_buy_package_when_wallet_has_enough_balance(): void
     {
         CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-01-15 12:00:00'));
@@ -132,6 +213,24 @@ class PackagePurchaseTest extends TestCase
             $otherUser = User::factory()->create();
             $wallet = $this->wallet($user, 150000);
             $package = $this->makePackage(price: 50000, months: 6);
+            $customizedProduct = CgNetProduct::query()->create([
+                'type' => 'CG_NET',
+                'product_id' => $package->provider_product_id,
+                'product_name' => 'Provider package',
+                'product_name_en' => 'Customized package',
+                'product_name_my' => 'စိတ်ကြိုက်ပက်ကေ့ခ်ျ',
+                'product_name_zh' => '自定义套餐',
+                'product_price' => 50000,
+                'month_cycle' => 6,
+                'month_cycle_unit' => '月',
+                'product_line' => 'test-line',
+                'product_line_en' => 'Customized line',
+                'product_line_my' => 'စိတ်ကြိုက်လိုင်း',
+                'product_line_zh' => '自定义线路',
+                'product_speed' => (string) $this->mbps,
+                'is_active' => true,
+                'is_available' => true,
+            ]);
 
             $response = $this->buy($user, $package, 'pkg-success-01', [
                 'price' => 1,
@@ -157,6 +256,16 @@ class PackagePurchaseTest extends TestCase
                 ->assertJsonPath('data.package.product_price', number_format($package->price, 2, '.', ''))
                 ->assertJsonPath('data.package.product_line', 'test-line')
                 ->assertJsonPath('data.package.product_speed', (string) $this->mbps)
+                ->assertJsonPath('data.package.product_name_en', 'Customized package')
+                ->assertJsonPath('data.package.product_name_my', 'စိတ်ကြိုက်ပက်ကေ့ခ်ျ')
+                ->assertJsonPath('data.package.product_name_zh', '自定义套餐')
+                ->assertJsonPath('data.package.product_line_en', 'Customized line')
+                ->assertJsonPath('data.package.product_line_my', 'စိတ်ကြိုက်လိုင်း')
+                ->assertJsonPath('data.package.product_line_zh', '自定义线路')
+                ->assertJsonMissingPath('data.package.productNameEn')
+                ->assertJsonMissingPath('data.package.display_color')
+                ->assertJsonMissingPath('data.package.is_special')
+                ->assertJsonMissingPath('data.package.sort_order')
                 ->assertJsonPath('data.package.month_cycle', 6)
                 ->assertJsonPath('data.package.month_cycle_unit', '月')
                 ->assertJsonPath('data.package.total_data', '12G');
@@ -178,6 +287,7 @@ class PackagePurchaseTest extends TestCase
             $this->assertSame(50000, $order->snapshot['price']);
             $this->assertSame(6, $order->snapshot['term_months']);
             $this->assertSame('12G', $order->snapshot['total_data']);
+            $this->assertSame('Provider package ' . $package->provider_product_id, $order->snapshot['product_name']);
             $this->assertNotNull($order->ledger_transaction_id);
             $this->assertSame('2026-01-15 12:00:00', $order->completed_at?->format('Y-m-d H:i:s'));
 
@@ -189,6 +299,16 @@ class PackagePurchaseTest extends TestCase
             $this->assertTrue(
                 app(TransactionIdGenerator::class)->matches($debit->transaction_no, TransactionIdPrefix::BuyPackage),
             );
+
+            $customizedProduct->update(['is_active' => false]);
+            $this->buy($user, $package, 'pkg-success-01')
+                ->assertOk()
+                ->assertJsonPath('data.package.product_name_en', 'Customized package')
+                ->assertJsonPath('data.package.product_line_en', 'Customized line')
+                ->assertJsonMissingPath('data.package.display_color')
+                ->assertJsonMissingPath('data.package.is_special')
+                ->assertJsonMissingPath('data.package.sort_order');
+            $this->assertEquals(100000, $wallet->fresh()->balance);
             $this->assertSame('260115', substr($debit->transaction_no, 3, 6));
             $this->assertTrue(app(OrderNumberGenerator::class)->matches($order->order_no));
             $this->assertSame('ORD2601150000001', $order->order_no);
@@ -724,7 +844,7 @@ class PackagePurchaseTest extends TestCase
         $this->assertSame(2, PackageOrder::query()->where('status', PackageOrderStatus::Failed)->count());
     }
 
-    public function test_code_1_completes_activation_while_code_2_and_http_uncertainty_stay_pending(): void
+    public function test_code_1_and_code_2_are_rejected_while_http_uncertainty_stays_pending(): void
     {
         Queue::fake();
         $this->app->instance(PackageActivationServiceInterface::class, app(RealPackageActivationService::class));
@@ -744,16 +864,29 @@ class PackagePurchaseTest extends TestCase
 
         $firstPackage = $this->makePackage(price: 10000, months: 1);
         $this->buy($user, $firstPackage, 'provider-pending-1')
-            ->assertOk()
-            ->assertJsonPath('data.status', PackageOrderStatus::Completed->value);
+            ->assertStatus(502)
+            ->assertJsonPath('data.status', PackageOrderStatus::Failed->value);
+        $initialFailure = PackageOrder::query()->firstOrFail();
+        $this->assertSame(1, $initialFailure->activation_result_code);
+        $this->assertSame('initial', $initialFailure->external_response['attempt']);
+        $this->assertSame('rejected', $initialFailure->external_response['outcome']);
 
         foreach ([2, 3, 4, 5] as $index) {
             $package = $this->makePackage(price: 10000, months: $index);
-            $response = $this->buy($user, $package, 'provider-pending-' . $index)
-                ->assertStatus(202)
-                ->assertJsonPath('data.status', PackageOrderStatus::Processing->value);
+            $response = $this->buy($user, $package, 'provider-pending-' . $index);
 
-            $this->assertArrayNotHasKey('credentials', $response->json('data'));
+            if ($index === 2) {
+                $response->assertStatus(502)->assertJsonPath('data.status', PackageOrderStatus::Failed->value);
+                $rejectedOrder = PackageOrder::query()->latest('id')->firstOrFail();
+                $this->assertSame(2, $rejectedOrder->activation_result_code);
+                $this->assertSame('rejected', $rejectedOrder->external_response['outcome']);
+            } else {
+                $response
+                    ->assertStatus(202)
+                    ->assertJsonPath('data.status', PackageOrderStatus::Processing->value);
+
+                $this->assertArrayNotHasKey('credentials', $response->json('data'));
+            }
         }
 
         $this->buyRaw(
@@ -763,15 +896,15 @@ class PackagePurchaseTest extends TestCase
             ],
             'provider-pending-1',
         )
-            ->assertOk()
-            ->assertJsonPath('data.status', PackageOrderStatus::Completed->value);
+            ->assertStatus(502)
+            ->assertJsonPath('data.status', PackageOrderStatus::Failed->value);
 
         $wallet->refresh();
-        $this->assertEquals(50000, $wallet->balance);
-        $this->assertDatabaseCount('customer_packages', 1);
-        $this->assertDatabaseCount('ledger_transactions', 5);
-        $this->assertSame(4, PackageOrder::query()->where('status', PackageOrderStatus::Processing)->count());
-        $this->assertSame(1, PackageOrder::query()->where('status', PackageOrderStatus::Completed)->count());
+        $this->assertEquals(70000, $wallet->balance);
+        $this->assertDatabaseCount('customer_packages', 0);
+        $this->assertDatabaseCount('ledger_transactions', 7);
+        $this->assertSame(3, PackageOrder::query()->where('status', PackageOrderStatus::Processing)->count());
+        $this->assertSame(2, PackageOrder::query()->where('status', PackageOrderStatus::Failed)->count());
         Queue::assertPushed(ReconcileStuckPackageOrdersJob::class);
         Http::assertSentCount(6);
     }
@@ -849,8 +982,11 @@ class PackagePurchaseTest extends TestCase
         $this->assertSame(PackageOrderStatus::Completed, $order->status);
         $this->assertSame($orderNo, $order->order_no);
         $this->assertSame(1, $order->activation_result_code);
+        $this->assertSame('reconciliation_retry', $order->external_response['attempt']);
+        $this->assertSame('success', $order->external_response['outcome']);
         $this->assertSame(
             [
+                'attempt' => 'reconciliation_retry',
                 'outcome' => 'success',
                 'http_status' => 200,
                 'payload' => ['ErrCode' => 1, 'Message' => 'This order has been opened.'],
@@ -881,8 +1017,8 @@ class PackagePurchaseTest extends TestCase
         Http::fake([
             'provider.test/WalletApp/ServerCommand/GetTokenAPI*' => Http::response($this->cgnetToken()),
             'provider.test/WalletApp/ServerCommand/ActivateCGNETAccountAPI' => Http::response([
-                'ErrCode' => 2,
-                'Message' => 'This account already exists.',
+                'ErrCode' => 99,
+                'Message' => 'The provider returned an unrecognized result.',
             ]),
         ]);
 
@@ -1139,13 +1275,42 @@ class PackagePurchaseTest extends TestCase
         $package = $this->makePackage(price: 10000, months: 1);
         $this->buy($user, $package, 'credentials-owner-1')->assertOk();
         $customerPackage = CustomerPackage::query()->firstOrFail();
+        $customizedProduct = CgNetProduct::query()->create([
+            'type' => 'CG_NET',
+            'product_id' => $package->provider_product_id,
+            'product_name' => 'Provider package',
+            'product_name_en' => 'Customized package',
+            'product_name_my' => 'စိတ်ကြိုက်ပက်ကေ့ခ်ျ',
+            'product_name_zh' => '自定义套餐',
+            'product_price' => 10000,
+            'month_cycle' => 1,
+            'month_cycle_unit' => '月',
+            'product_line' => 'custom-base-line',
+            'product_line_en' => 'Customized line',
+            'product_line_my' => null,
+            'product_line_zh' => null,
+            'product_speed' => (string) $this->mbps,
+            'is_active' => false,
+            'is_available' => true,
+        ]);
 
         $profile = $this->withToken($user->createToken('profile')->plainTextToken, 'Bearer')
             ->getJson('/api/customer/profile')
             ->assertOk();
+        $profile
+            ->assertJsonPath('data.packages.0.details.network_name.en', 'Customized line')
+            ->assertJsonPath('data.packages.0.details.network_name.zh', 'custom-base-line')
+            ->assertJsonPath('data.packages.0.details.network_name.my', 'custom-base-line')
+            ->assertJsonPath('data.packages.0.details.package_name.en', 'Customized package')
+            ->assertJsonPath('data.packages.0.details.package_name.zh', '自定义套餐')
+            ->assertJsonPath('data.packages.0.details.package_name.my', 'စိတ်ကြိုက်ပက်ကေ့ခ်ျ');
         $this->assertArrayNotHasKey('username', $profile->json('data.packages.0'));
         $this->assertArrayNotHasKey('password', $profile->json('data.packages.0'));
 
+        $customizedProduct->update([
+            'product_line_my' => 'စိတ်ကြိုက်လိုင်း',
+            'product_line_zh' => '自定义线路',
+        ]);
         Auth::forgetGuards();
         $this->withToken($otherUser->createToken('other')->plainTextToken, 'Bearer')
             ->getJson('/api/customer/packages/' . $customerPackage->id . '/credentials')
@@ -1160,8 +1325,19 @@ class PackagePurchaseTest extends TestCase
             ->assertJsonPath('data.package.product_name', 'Provider package ' . $package->provider_product_id)
             ->assertJsonPath('data.package.product_line', 'test-line')
             ->assertJsonPath('data.package.product_speed', (string) $this->mbps)
+            ->assertJsonPath('data.package.product_name_en', 'Customized package')
+            ->assertJsonPath('data.package.product_name_my', 'စိတ်ကြိုက်ပက်ကေ့ခ်ျ')
+            ->assertJsonPath('data.package.product_name_zh', '自定义套餐')
+            ->assertJsonPath('data.package.product_line_en', 'Customized line')
+            ->assertJsonPath('data.package.product_line_my', 'စိတ်ကြိုက်လိုင်း')
+            ->assertJsonPath('data.package.product_line_zh', '自定义线路')
+            ->assertJsonMissingPath('data.package.productNameEn')
+            ->assertJsonMissingPath('data.package.display_color')
+            ->assertJsonMissingPath('data.package.is_special')
+            ->assertJsonMissingPath('data.package.sort_order')
             ->assertJsonPath('data.package.month_cycle', 1)
             ->assertJsonPath('data.package.month_cycle_unit', '月')
+            ->assertJsonPath('data.package.total_data', '12G')
             ->assertJsonPath('data.credentials.account', $customerPackage->username)
             ->assertJsonPath('data.credentials.password', $customerPackage->password);
     }

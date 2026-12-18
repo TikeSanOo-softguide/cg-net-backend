@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Enums\ActivityLogEvent;
 use App\Enums\ActivityLogName;
+use App\Enums\FinancialSummaryScanType;
 use App\Events\FinancialSummaryFinished;
 use App\Models\Admin;
 use App\Models\FinancialSummarySnapshot;
@@ -33,14 +34,16 @@ class GenerateFinancialSummarySnapshot implements ShouldQueue
     {
         $snapshot = FinancialSummarySnapshot::query()->find($this->snapshotId);
 
-        if (!$snapshot || $snapshot->status !== 'queued') {
+        if (! $snapshot || $snapshot->status !== 'queued') {
             return;
         }
 
         $snapshot->update(['status' => 'running']);
 
         try {
-            $results = $summary->generate();
+            $results = $snapshot->type === FinancialSummaryScanType::Range
+                ? $summary->generate($snapshot->window_start, $snapshot->window_end)
+                : $summary->generate();
         } catch (Throwable $exception) {
             $snapshot->update([
                 'status' => 'failed',
@@ -93,7 +96,7 @@ class GenerateFinancialSummarySnapshot implements ShouldQueue
     private function notifyAdmins(FinancialSummarySnapshot $snapshot, bool $completed): void
     {
         try {
-            FinancialSummaryFinished::dispatch($snapshot->id, $completed);
+            FinancialSummaryFinished::dispatch($snapshot->id, $snapshot->type, $completed);
         } catch (Throwable $exception) {
             Log::error('Failed to notify admins about a financial summary.', [
                 'snapshot_id' => $snapshot->id,
@@ -110,7 +113,7 @@ class GenerateFinancialSummarySnapshot implements ShouldQueue
         }
 
         $admin = Admin::query()->find($snapshot->requested_by);
-        if (!$admin) {
+        if (! $admin) {
             return;
         }
 
@@ -120,6 +123,9 @@ class GenerateFinancialSummarySnapshot implements ShouldQueue
             ->event(ActivityLogEvent::from($snapshot->status)->value)
             ->withProperties([
                 'status' => $snapshot->status,
+                'type' => $snapshot->type->value,
+                'window_start' => $snapshot->window_start?->toISOString(),
+                'window_end' => $snapshot->window_end?->toISOString(),
                 'checked_at' => $snapshot->checked_at?->toISOString(),
             ])
             ->log('financial_summary_generated');

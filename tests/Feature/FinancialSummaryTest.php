@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\FinancialSummaryScanType;
 use App\Enums\LedgerAccountCode;
 use App\Enums\LedgerTransactionStatus;
 use App\Enums\LedgerTransactionType;
@@ -19,6 +20,8 @@ use App\Services\Ledger\LedgerPoster;
 use App\Services\Reports\FinancialSummaryService;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -46,35 +49,51 @@ class FinancialSummaryTest extends TestCase
 
         $notification = AdminNotification::query()->sole();
         $this->assertSame('Financial Summary Completed', $notification->title);
-        $this->assertSame('The financial summary report completed successfully.', $notification->body);
+        $this->assertSame('The Full financial summary report completed successfully.', $notification->body);
         $this->assertSame('normal', $notification->severity);
         $this->assertSame('financial_summary_snapshot', $notification->reference_type);
         $this->assertSame($snapshot->id, $notification->reference_id);
         $this->assertSame(
-            '/reports/financial-summary?snapshot=' . $snapshot->id,
+            '/reports/financial-summary?snapshot='.$snapshot->id,
             $notification->toDropdownArray()['href'],
         );
         Event::assertDispatched(AdminNotificationCreated::class);
 
         $this->actingAs($admin, 'web')
-            ->get('/reports/financial-summary?snapshot=' . $snapshot->id)
-            ->assertInertia(fn(Assert $page) => $page->where('snapshots.0.notification_unread', true));
+            ->get('/reports/financial-summary?snapshot='.$snapshot->id)
+            ->assertInertia(
+                fn (Assert $page) => $page
+                    ->where('scanType', FinancialSummaryScanType::Full->value)
+                    ->where('snapshotId', $snapshot->id)
+                    ->where('snapshots.0.notification_unread', true),
+            );
 
         $this->actingAs($admin, 'web')
-            ->putJson('/dashboard/notifications/reference/financial_summary_snapshot/' . $snapshot->id . '/read')
+            ->putJson('/dashboard/notifications/reference/financial_summary_snapshot/'.$snapshot->id.'/read')
             ->assertOk()
             ->assertJson(['marked_read' => 1]);
     }
 
     public function test_failed_summary_notifies_admin_without_duplicate_on_failed_callback(): void
     {
-        $this->createReportAdmin();
+        $admin = $this->createReportAdmin();
         Event::fake([AdminNotificationCreated::class]);
+        $windowStart = Carbon::parse('2026-01-01 00:00:00', config('app.timezone'));
+        $windowEnd = Carbon::parse('2026-01-02 00:00:00', config('app.timezone'));
         $snapshot = FinancialSummarySnapshot::query()->create([
+            'type' => FinancialSummaryScanType::Range,
+            'window_start' => $windowStart,
+            'window_end' => $windowEnd,
             'status' => 'queued',
         ]);
         $summary = \Mockery::mock(FinancialSummaryService::class);
-        $summary->shouldReceive('generate')->once()->andThrow(new \RuntimeException('Summary failed.'));
+        $summary->shouldReceive('generate')
+            ->once()
+            ->withArgs(
+                fn (?Carbon $from, ?Carbon $to): bool => $from?->equalTo($windowStart)
+                    && $to?->equalTo($windowEnd),
+            )
+            ->andThrow(new \RuntimeException('Summary failed.'));
         $job = new GenerateFinancialSummarySnapshot($snapshot->id);
 
         try {
@@ -91,11 +110,23 @@ class FinancialSummaryTest extends TestCase
         $this->assertSame('Financial Summary Failed', $notification->title);
         $this->assertSame('alert', $notification->severity);
         $this->assertSame(
-            'The financial summary report failed. Please review the report logs for details.',
+            'The Range financial summary report failed. Please review the report logs for details.',
             $notification->body,
         );
-        $this->assertNull($notification->reference_type);
-        $this->assertNull($notification->reference_id);
+        $this->assertSame('financial_summary_snapshot', $notification->reference_type);
+        $this->assertSame($snapshot->id, $notification->reference_id);
+        $this->assertSame(
+            '/reports/financial-summary?snapshot='.$snapshot->id,
+            $notification->toDropdownArray()['href'],
+        );
+        $this->actingAs($admin, 'web')
+            ->get('/reports/financial-summary?snapshot='.$snapshot->id)
+            ->assertInertia(
+                fn (Assert $page) => $page
+                    ->where('scanType', FinancialSummaryScanType::Range->value)
+                    ->where('snapshot', null)
+                    ->where('run.status', 'failed'),
+            );
         $job->failed(new \RuntimeException('Summary failed.'));
 
         $this->assertSame(1, AdminNotification::query()->count());
@@ -111,29 +142,167 @@ class FinancialSummaryTest extends TestCase
             ->get('/reports/financial-summary')
             ->assertOk()
             ->assertInertia(
-                fn(Assert $page) => $page
+                fn (Assert $page) => $page
                     ->component('Reports/FinancialSummary/Index')
                     ->where('snapshot', null)
                     ->where('run', null),
             );
 
-        $response = $this->actingAs($admin, 'web')->post('/reports/financial-summary/check');
+        $response = $this->actingAs($admin, 'web')->post('/reports/financial-summary/check', [
+            'type' => FinancialSummaryScanType::Full->value,
+        ]);
         $snapshot = FinancialSummarySnapshot::query()->sole();
 
-        $response->assertRedirect(route('reports.financial-summary.index', ['snapshot' => $snapshot->id]));
+        $response->assertRedirect(
+            route('reports.financial-summary.index', [
+                'type' => FinancialSummaryScanType::Full->value,
+                'snapshot' => $snapshot->id,
+            ]),
+        );
         $this->assertSame('queued', $snapshot->status);
 
         Queue::assertPushed(
             GenerateFinancialSummarySnapshot::class,
-            fn(GenerateFinancialSummarySnapshot $job): bool => $job->snapshotId === $snapshot->id,
+            fn (GenerateFinancialSummarySnapshot $job): bool => $job->snapshotId === $snapshot->id,
         );
 
         $this->actingAs($admin, 'web')
-            ->post('/reports/financial-summary/check')
-            ->assertRedirect(route('reports.financial-summary.index', ['snapshot' => $snapshot->id]));
+            ->post('/reports/financial-summary/check', ['type' => FinancialSummaryScanType::Full->value])
+            ->assertRedirect(
+                route('reports.financial-summary.index', [
+                    'type' => FinancialSummaryScanType::Full->value,
+                    'snapshot' => $snapshot->id,
+                ]),
+            );
 
         $this->assertSame(1, FinancialSummarySnapshot::query()->count());
         Queue::assertPushed(GenerateFinancialSummarySnapshot::class, 1);
+    }
+
+    public function test_admin_can_queue_a_range_summary_and_ranges_are_limited_to_31_days(): void
+    {
+        Queue::fake();
+        $admin = Admin::factory()->create();
+        $from = '2026-01-01T10:00:00';
+        $to = '2026-01-10T10:00:00';
+
+        $this->actingAs($admin, 'web')
+            ->post('/reports/financial-summary/check', [
+                'type' => FinancialSummaryScanType::Range->value,
+                'from' => $from,
+                'to' => $to,
+            ])
+            ->assertRedirect();
+
+        $snapshot = FinancialSummarySnapshot::query()->sole();
+        $this->assertSame(FinancialSummaryScanType::Range, $snapshot->type);
+        $this->assertTrue(
+            $snapshot->window_start->equalTo(Carbon::parse($from, config('app.timezone'))),
+        );
+        $this->assertTrue(
+            $snapshot->window_end->equalTo(Carbon::parse($to, config('app.timezone'))),
+        );
+        $this->assertSame(
+            Carbon::parse($from, config('app.timezone'))->format('Y-m-d H:i:s'),
+            $snapshot->getRawOriginal('window_start'),
+        );
+        $this->assertSame(
+            Carbon::parse($to, config('app.timezone'))->format('Y-m-d H:i:s'),
+            $snapshot->getRawOriginal('window_end'),
+        );
+        Queue::assertPushed(GenerateFinancialSummarySnapshot::class, 1);
+
+        $this->actingAs($admin, 'web')
+            ->from('/reports/financial-summary')
+            ->post('/reports/financial-summary/check', [
+                'type' => FinancialSummaryScanType::Range->value,
+                'from' => '2026-01-01T10:00:00',
+                'to' => '2026-02-02T10:00:00',
+            ])
+            ->assertSessionHasErrors('to');
+
+        $this->assertSame(1, FinancialSummarySnapshot::query()->count());
+    }
+
+    public function test_range_job_passes_its_window_to_the_summary_service(): void
+    {
+        Event::fake([AdminNotificationCreated::class]);
+        $windowStart = Carbon::parse('2026-01-01 00:00:00', config('app.timezone'));
+        $windowEnd = Carbon::parse('2026-01-31 23:59:59', config('app.timezone'));
+        $snapshot = FinancialSummarySnapshot::query()->create([
+            'type' => FinancialSummaryScanType::Range,
+            'window_start' => $windowStart,
+            'window_end' => $windowEnd,
+            'status' => 'queued',
+        ]);
+        $summary = \Mockery::mock(FinancialSummaryService::class);
+        $summary->shouldReceive('generate')
+            ->once()
+            ->withArgs(
+                fn (?Carbon $start, ?Carbon $end): bool => $start?->equalTo($windowStart)
+                    && $end?->equalTo($windowEnd),
+            )
+            ->andReturn([]);
+
+        (new GenerateFinancialSummarySnapshot($snapshot->id))->handle($summary);
+
+        $this->assertSame('completed', $snapshot->refresh()->status);
+    }
+
+    public function test_range_summary_filters_ledger_totals_to_its_window(): void
+    {
+        config(['app.timezone' => 'Asia/Yangon']);
+
+        $customer = User::factory()->create();
+        $wallet = Wallet::factory()->create(['user_id' => $customer->id, 'balance' => 0]);
+        $poster = app(LedgerPoster::class);
+        $poster->ensureSystemAccounts();
+        $poster->ensureCustomerLiabilityAccount($wallet);
+
+        $atStart = $poster->creditWallet(
+            wallet: $wallet,
+            amount: 10,
+            contraAccount: LedgerAccountCode::CashTopup,
+            type: LedgerTransactionType::Topup,
+            status: LedgerTransactionStatus::Completed,
+            idempotencyKey: 'financial-summary-range-start',
+            actorType: WalletActorType::User,
+            actorId: $customer->id,
+        );
+        $inside = $poster->creditWallet(
+            wallet: $wallet->fresh(),
+            amount: 30,
+            contraAccount: LedgerAccountCode::CashTopup,
+            type: LedgerTransactionType::Topup,
+            status: LedgerTransactionStatus::Completed,
+            idempotencyKey: 'financial-summary-range-inside',
+            actorType: WalletActorType::User,
+            actorId: $customer->id,
+        );
+        $afterEnd = $poster->creditWallet(
+            wallet: $wallet->fresh(),
+            amount: 20,
+            contraAccount: LedgerAccountCode::CashTopup,
+            type: LedgerTransactionType::Topup,
+            status: LedgerTransactionStatus::Completed,
+            idempotencyKey: 'financial-summary-range-after',
+            actorType: WalletActorType::User,
+            actorId: $customer->id,
+        );
+
+        $atStart->forceFill(['created_at' => '2026-01-01 00:00:00'])->save();
+        $inside->forceFill(['created_at' => '2026-01-15 12:00:00'])->save();
+        $afterEnd->forceFill(['created_at' => '2026-02-01 00:00:00'])->save();
+
+        $result = app(FinancialSummaryService::class)->generate(
+            Carbon::parse('2026-01-01 00:00:00', 'Asia/Yangon'),
+            Carbon::parse('2026-01-31 23:59:59', 'Asia/Yangon'),
+        );
+
+        $cashTopup = collect($result['system_money']['accounts'])
+            ->firstWhere('code', LedgerAccountCode::CashTopup->value);
+        $this->assertSame('30.00', $cashTopup['balance']);
+        $this->assertSame('60.00', $result['system_money']['wallet_balance']);
     }
 
     public function test_job_persists_all_time_financial_totals(): void
@@ -265,6 +434,14 @@ class FinancialSummaryTest extends TestCase
             'status' => TopUpCardStatus::Pending,
             'activated_at' => null,
         ]);
+        $softDeletedCard = TopUpCard::factory()->create([
+            'amount' => 100,
+            'status' => TopUpCardStatus::Pending,
+            'activated_at' => null,
+        ]);
+        DB::table('top_up_card')
+            ->where('id', $softDeletedCard->id)
+            ->update(['deleted_at' => now()]);
 
         $snapshot = FinancialSummarySnapshot::query()->create([
             'status' => 'queued',

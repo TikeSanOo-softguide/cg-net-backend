@@ -10,13 +10,16 @@ use App\Models\User;
 use App\Models\Wallet;
 use App\Services\BroarbandAccount\AccountInfoService;
 use App\Services\BroarbandAccount\BroadbandApiException;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * @property array{user: User, wallet: Wallet|null, packages: Collection<int, CustomerPackage>} $resource
+ * @property array{
+ *     user: User,
+ *     wallet: Wallet|null,
+ *     packages: list<array{package: CustomerPackage, customizedNames: array<string, mixed>|null}>
+ * } $resource
  */
 class ProfileResource extends JsonResource
 {
@@ -26,7 +29,7 @@ class ProfileResource extends JsonResource
         $user = $this->resource['user'];
         /** @var Wallet|null $wallet */
         $wallet = $this->resource['wallet'];
-        /** @var Collection<int, CustomerPackage> $packages */
+        /** @var list<array{package: CustomerPackage, customizedNames: array<string, mixed>|null}> $packages */
         $packages = $this->resource['packages'];
         $serviceType = $user->service_type;
         $accountNumber = $user->broadband_account_number;
@@ -42,7 +45,9 @@ class ProfileResource extends JsonResource
 
         return [
             'user' => UserResource::make($user),
-            'account' => $account !== null ? BroadbandAccountResource::make($account) : null,
+            'account' => $account !== null
+                ? new BroadbandAccountResource($account, $serviceType)
+                : null,
             'broadbandAccount' =>
                 $accountNumber !== null
                     ? [
@@ -51,7 +56,7 @@ class ProfileResource extends JsonResource
                     ]
                     : null,
             'wallet' => $wallet ? WalletResource::make($wallet) : null,
-            'packages' => $packages ? CustomerPackageResource::collection($packages) : null,
+            'packages' => CustomerPackageResource::collection($packages),
         ];
     }
 }

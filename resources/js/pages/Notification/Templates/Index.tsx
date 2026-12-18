@@ -3,6 +3,7 @@ import { FileTextIcon, PencilIcon, SaveIcon, XIcon } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 
+import { formActionCancelClass, formActionSubmitClass } from '@/components/FormActionBar';
 import { PageContent } from '@/components/PageContent';
 import { PageHeader } from '@/components/PageHeader';
 import { Accordion } from '@/components/ui/accordion';
@@ -10,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { useCan } from '@/hooks/useCan';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -21,7 +23,13 @@ type NotificationTemplateType =
     | 'ftth_bill_payment_refunded'
     | 'package_order_processing'
     | 'package_order_completed'
-    | 'package_order_refunded';
+    | 'package_order_refunded'
+    | 'installation_application_approved'
+    | 'installation_application_cancelled'
+    | 'failure_report_approved'
+    | 'relocation_approved'
+    | 'change_password_approved'
+    | 'change_plan_approved';
 
 type NotificationTemplate = {
     id: number;
@@ -250,22 +258,37 @@ function NotificationTemplateEditor({ template }: { template: NotificationTempla
                     </p>
                 ) : null}
                 {canUpdate ? (
-                    <div className="flex justify-end border-t border-border/70 pt-4">
+                    <div className="flex justify-end gap-2 border-t border-border/70 pt-4">
                         {isEditing ? (
                             <>
                                 <Button
                                     type="button"
-                                    variant="outline"
+                                    variant="destructive"
                                     size="sm"
+                                    className={formActionCancelClass}
                                     disabled={form.processing}
                                     onClick={reset}
                                 >
                                     <XIcon className="size-4" />
                                     {t('common.cancel')}
                                 </Button>
-                                <Button type="submit" size="sm" className="ml-2" disabled={form.processing}>
-                                    <SaveIcon className="size-4" />
-                                    {form.processing ? t('common.please_wait') : t('common.save')}
+                                <Button
+                                    type="submit"
+                                    size="sm"
+                                    variant="primary"
+                                    className={formActionSubmitClass}
+                                    disabled={form.processing}
+                                >
+                                    <span className="relative inline-flex size-4 shrink-0 items-center justify-center">
+                                        <SaveIcon
+                                            className={form.processing ? 'invisible size-4' : 'size-4'}
+                                            strokeWidth={1.85}
+                                        />
+                                        {form.processing ? (
+                                            <Spinner size="xs" className="absolute size-4 text-current" />
+                                        ) : null}
+                                    </span>
+                                    {t('common.save')}
                                 </Button>
                             </>
                         ) : (

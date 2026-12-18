@@ -3,10 +3,12 @@
 namespace Tests\Feature;
 
 use App\Enums\FailureType;
+use App\Models\CgNetProduct;
 use App\Models\ChangePasswordRequest;
 use App\Models\ChangePlanRequest;
 use App\Models\FailureReport;
 use App\Models\InstallationApplication;
+use App\Models\FailureType as FailureTypeModel;
 use App\Models\Package;
 use App\Models\RelocationRequest;
 use App\Models\User;
@@ -20,11 +22,34 @@ class ServiceRequestApiTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        foreach ([
+            'no_internet',
+            'slow_internet',
+            'unstable_connection',
+            'password_issue',
+            'equipment_failure',
+            'other',
+        ] as $index => $code) {
+            FailureTypeModel::query()->create([
+                'code' => $code,
+                'name_en' => $code,
+                'name_my' => $code,
+                'name_zh' => $code,
+                'sort_order' => $index,
+            ]);
+        }
+    }
+
     public function test_service_request_apis_require_authentication(): void
     {
         foreach (
             [
                 '/api/failure-reports',
+                '/api/failure-reports/types',
                 '/api/change-plan-requests',
                 '/api/change-password-requests',
                 '/api/relocation-requests',
@@ -62,6 +87,27 @@ class ServiceRequestApiTest extends TestCase
 
         $user = User::factory()->create();
         $token = $user->createToken('service-requests')->plainTextToken;
+        CgNetProduct::query()->create([
+            'type' => 'FTTH',
+            'product_id' => '249',
+            'product_name' => '100M office',
+            'product_name_en' => 'Customized 100M office',
+            'product_name_my' => 'စိတ်ကြိုက် 100M office',
+            'product_name_zh' => '自定义 100M office',
+            'product_price' => 2000,
+            'month_cycle' => 1,
+            'month_cycle_unit' => '月',
+            'product_line' => '移动网_办公',
+            'product_line_en' => 'Customized line',
+            'product_line_my' => 'စိတ်ကြိုက်လိုင်း',
+            'product_line_zh' => '自定义线路',
+            'product_speed' => '100M',
+            'display_color' => '#123456',
+            'is_active' => false,
+            'is_special' => true,
+            'is_available' => true,
+            'sort_order' => 1,
+        ]);
         $applicationData = [
             'contact_name' => 'Test Customer',
             'service_type' => 'FTTH',
@@ -99,6 +145,11 @@ class ServiceRequestApiTest extends TestCase
             ->assertJsonPath('data.service_type', 'FTTH')
             ->assertJsonPath('data.ticket_number', 'INT' . now()->format('md') . '0001')
             ->assertJsonPath('data.package_detail.product_id', '249')
+            ->assertJsonPath('data.package_detail.product_name_en', 'Customized 100M office')
+            ->assertJsonPath('data.package_detail.product_line_en', 'Customized line')
+            ->assertJsonMissingPath('data.package_detail.display_color')
+            ->assertJsonMissingPath('data.package_detail.is_special')
+            ->assertJsonMissingPath('data.package_detail.sort_order')
             ->assertJsonPath('data.package_detail.location_source', 'custom')
             ->assertJsonPath('data.package_detail.location_description', 'Pyay Road, Kamayut, Yangon')
             ->assertJsonPath('data.quantity', 2)
@@ -110,12 +161,26 @@ class ServiceRequestApiTest extends TestCase
         Http::assertSentCount(1);
         Http::assertSent(fn($request) => str_contains($request['text'], '📡 NEW BROADBAND INSTALLATION'));
         $application = InstallationApplication::query()->findOrFail($response->json('data.id'));
+        $this->assertArrayNotHasKey('product_name_en', $application->package_detail);
 
-        $this->withToken($token)->getJson('/api/installation-application')->assertOk()->assertJsonCount(1, 'data');
+        $this->withToken($token)
+            ->getJson('/api/installation-application')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.package_detail.product_name_en', 'Customized 100M office')
+            ->assertJsonPath('data.0.package_detail.product_line_en', 'Customized line')
+            ->assertJsonMissingPath('data.0.package_detail.display_color')
+            ->assertJsonMissingPath('data.0.package_detail.is_special')
+            ->assertJsonMissingPath('data.0.package_detail.sort_order');
         $this->withToken($token)
             ->getJson('/api/installation-application/' . $application->id)
             ->assertOk()
-            ->assertJsonPath('data.id', $application->id);
+            ->assertJsonPath('data.id', $application->id)
+            ->assertJsonPath('data.package_detail.product_name_en', 'Customized 100M office')
+            ->assertJsonPath('data.package_detail.product_line_en', 'Customized line')
+            ->assertJsonMissingPath('data.package_detail.display_color')
+            ->assertJsonMissingPath('data.package_detail.is_special')
+            ->assertJsonMissingPath('data.package_detail.sort_order');
 
         $updateResponse = $this->withToken($token)
             ->put(
@@ -139,6 +204,8 @@ class ServiceRequestApiTest extends TestCase
             ->assertJsonPath('level', 'success')
             ->assertJsonPath('data.contact_name', 'Updated Customer')
             ->assertJsonPath('data.address', 'Updated customer address')
+            ->assertJsonPath('data.package_detail.product_name_en', 'Customized 100M office')
+            ->assertJsonPath('data.package_detail.product_line_en', 'Customized line')
             ->assertJsonPath('data.quantity', 3)
             ->assertJsonMissingPath('data.photos');
         $this->assertEqualsWithDelta(96.2, (float) $updateResponse->json('data.longitude'), 0.0000001);
@@ -151,6 +218,8 @@ class ServiceRequestApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('code', 'MSG-REQ-001')
             ->assertJsonPath('level', 'success')
+            ->assertJsonPath('data.package_detail.product_name_en', 'Customized 100M office')
+            ->assertJsonPath('data.package_detail.product_line_en', 'Customized line')
             ->assertJsonPath('data.status', 'cancelled');
         Http::assertSentCount(3);
         Http::assertSent(fn($request) => str_contains($request['text'], '🚫 BROADBAND INSTALLATION CANCELLED'));
@@ -260,12 +329,32 @@ class ServiceRequestApiTest extends TestCase
             ->assertJsonPath('data.service_type', 'CG Router');
     }
 
-    public function test_installation_products_come_from_walletapp_ftth_and_cg_commands(): void
+    public function test_installation_products_use_customized_product_response_shape(): void
     {
         config([
             'services.cg_api.url' => 'https://provider.test/WalletApp/ServerCommand',
             'services.cg_api.client_id' => 'provider-client',
             'services.cg_api.client_secret' => 'provider-secret',
+        ]);
+        CgNetProduct::query()->create([
+            'type' => 'FTTH',
+            'product_id' => '249',
+            'product_name' => 'Provider product',
+            'product_name_en' => 'Customized product',
+            'product_name_my' => 'စိတ်ကြိုက်ပစ္စည်း',
+            'product_name_zh' => '自定义产品',
+            'product_price' => 2000,
+            'month_cycle' => 1,
+            'month_cycle_unit' => '月',
+            'product_line' => 'FTTH',
+            'product_line_en' => 'Customized line',
+            'product_line_my' => 'စိတ်ကြိုက်လိုင်း',
+            'product_line_zh' => '自定义线路',
+            'product_speed' => '100M',
+            'display_color' => '#123456',
+            'is_active' => true,
+            'is_special' => true,
+            'sort_order' => 3,
         ]);
         Http::fake([
             'provider.test/WalletApp/ServerCommand/GetTokenAPI*' => Http::response([
@@ -315,7 +404,17 @@ class ServiceRequestApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.0.productID', '249')
             ->assertJsonPath('data.0.productLine', '移动网_办公')
-            ->assertJsonPath('data.0.installationFee', 500);
+            ->assertJsonPath('data.0.productNameEn', 'Customized product')
+            ->assertJsonPath('data.0.productNameMy', 'စိတ်ကြိုက်ပစ္စည်း')
+            ->assertJsonPath('data.0.productNameZh', '自定义产品')
+            ->assertJsonPath('data.0.productLineEn', 'Customized line')
+            ->assertJsonPath('data.0.productLineMy', 'စိတ်ကြိုက်လိုင်း')
+            ->assertJsonPath('data.0.productLineZh', '自定义线路')
+            ->assertJsonPath('data.0.displayColor', '#123456')
+            ->assertJsonPath('data.0.isSpecial', true)
+            ->assertJsonPath('data.0.sortOrder', 3)
+            ->assertJsonPath('data.0.installationFee', 500)
+            ->assertJsonMissingPath('result');
 
         $this->withToken($token)
             ->getJson('/api/installation-application/products?service_type=CG')
@@ -398,10 +497,7 @@ class ServiceRequestApiTest extends TestCase
         $this->assertTrue($application->captured_at->equalTo(\Illuminate\Support\Carbon::parse($capturedAt)));
 
         $this->withToken($token)
-            ->postJson('/api/installation-application/create', [
-                ...$applicationData,
-                'longitude' => '96.12345678',
-            ])
+            ->postJson('/api/installation-application/create', [...$applicationData, 'longitude' => '96.12345678'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['longitude']);
     }
@@ -426,6 +522,11 @@ class ServiceRequestApiTest extends TestCase
             'contact_name' => 'Test Customer',
             'current_address' => 'Current address',
             'new_address' => 'New address',
+            'latitude' => 16.8661123,
+            'longitude' => 96.1951123,
+            'accuracy' => 12.5,
+            'location_source' => 'custom',
+            'location_description' => 'Near the market gate',
             'preferred_date' => now()->addDays(5)->toDateString(),
             'contact_phone' => '95922345678',
             'details' => 'Please call before the relocation.',
@@ -439,7 +540,11 @@ class ServiceRequestApiTest extends TestCase
             ->assertJsonPath('data.broadband_account_number', $user->broadband_account_number)
             ->assertJsonPath('data.contact_name', 'Test Customer')
             ->assertJsonPath('data.contact_phone', '95922345678')
+            ->assertJsonPath('data.location_source', 'custom')
+            ->assertJsonPath('data.location_description', 'Near the market gate')
             ->assertJsonPath('data.status', 'under_review');
+        $this->assertEqualsWithDelta(16.8661123, (float) $response->json('data.latitude'), 0.0000001);
+        $this->assertEqualsWithDelta(96.1951123, (float) $response->json('data.longitude'), 0.0000001);
         Http::assertSentCount(1);
         $relocationRequest = RelocationRequest::query()->findOrFail($response->json('data.id'));
         $this->assertDatabaseHas('relocation_requests', [
@@ -1278,7 +1383,7 @@ class ServiceRequestApiTest extends TestCase
         $this->assertDatabaseCount('installation_applications', 0);
     }
 
-    public function test_installation_application_requires_latitude_and_longitude(): void
+    public function test_installation_application_allows_missing_latitude_and_longitude(): void
     {
         $user = User::factory()->create();
         $token = $user->createToken('service-requests')->plainTextToken;
@@ -1298,14 +1403,34 @@ class ServiceRequestApiTest extends TestCase
 
         $this->withToken($token)
             ->postJson('/api/installation-application/create', $payload)
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['latitude', 'longitude']);
+            ->assertCreated()
+            ->assertJsonPath('data.latitude', null)
+            ->assertJsonPath('data.longitude', null);
+
+        $this->assertDatabaseCount('installation_applications', 1);
+    }
+
+    public function test_installation_application_requires_longitude_when_latitude_is_present(): void
+    {
+        $user = User::factory()->create();
+        $token = $user->createToken('service-requests')->plainTextToken;
+        $payload = [
+            'contact_name' => 'Test Customer',
+            'service_type' => 'FTTH',
+            'package_detail' => [
+                'product_id' => '249',
+                'product_name' => '100M office',
+                'product_price' => 2000,
+                'installation_fee' => 500,
+                'month_cycle' => 1,
+            ],
+            'address' => 'Customer address',
+            'contact_phone' => '95922345678',
+            'latitude' => 16.8661,
+        ];
 
         $this->withToken($token)
-            ->postJson('/api/installation-application/create', [
-                ...$payload,
-                'latitude' => 16.8661,
-            ])
+            ->postJson('/api/installation-application/create', $payload)
             ->assertUnprocessable()
             ->assertJsonValidationErrors('longitude');
 

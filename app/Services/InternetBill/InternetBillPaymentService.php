@@ -347,7 +347,7 @@ class InternetBillPaymentService
                         'message' => self::RECONCILIATION_DETAILS_CHANGED_MESSAGE,
                     ];
                 } else {
-                    $status = $this->submitRecharge($payment);
+                    $status = $this->submitRecharge($payment, isRetry: true);
                 }
             }
         } catch (ConnectionException | RuntimeException $exception) {
@@ -730,7 +730,7 @@ class InternetBillPaymentService
     /**
      * @return array<string, mixed>
      */
-    protected function submitRecharge(BillPayment $payment): array
+    protected function submitRecharge(BillPayment $payment, bool $isRetry = false): array
     {
         $payload = [
             'OrderNo' => (string) $payment->order_no,
@@ -792,11 +792,22 @@ class InternetBillPaymentService
             ];
         }
 
-        return match ((int) $payload['ErrCode']) {
-            0, 1 => [
+        $result = match ((int) $payload['ErrCode']) {
+            0 => [
                 'outcome' => 'success',
                 'payload' => $payload,
             ],
+            1 => $isRetry
+                ? [
+                    'outcome' => 'success',
+                    'payload' => $payload,
+                ]
+                : [
+                    'outcome' => 'rejected',
+                    'message' => $this->providerMessage($payload, self::RECHARGE_REJECTED_MESSAGE),
+                    'http_status' => $response->status(),
+                    'payload' => $payload,
+                ],
             2, 100, 500 => [
                 'outcome' => 'rejected',
                 'message' => $this->providerMessage($payload, self::RECHARGE_REJECTED_MESSAGE),
@@ -810,6 +821,10 @@ class InternetBillPaymentService
                 'payload' => $payload,
             ],
         };
+
+        $result['attempt'] = $isRetry ? 'reconciliation_retry' : 'initial';
+
+        return $result;
     }
 
     protected function providerMessage(mixed $payload, string $fallback): string
@@ -919,7 +934,7 @@ class InternetBillPaymentService
             'sent_at' => now(),
         ]);
 
-        $this->adminNotificationDelivery->deliver($notification, 'reports.view');
+        $this->adminNotificationDelivery->deliver($notification, 'billing.view');
     }
 
     /**
@@ -1263,10 +1278,8 @@ class InternetBillPaymentService
      * After a confirmed recharge, re-read AccountInfo for the new due date.
      * Payment success is never rolled back if this lookup fails.
      */
-    protected function refreshCompletedAccountSnapshot(
-        LedgerTransaction $transaction,
-        string $accountNumber,
-    ): void {
+    protected function refreshCompletedAccountSnapshot(LedgerTransaction $transaction, string $accountNumber): void
+    {
         $payment = $transaction->billPayment ?? $transaction->billPayment()->first();
         $serviceType = is_string($payment?->service_type) ? $payment->service_type : '';
 

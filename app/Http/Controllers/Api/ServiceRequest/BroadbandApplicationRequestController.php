@@ -12,6 +12,7 @@ use App\Http\Resources\BroadbandApplication\BroadbandApplicationResource;
 use App\Events\ServiceRequestSubmitted;
 use App\Models\InstallationApplication;
 use App\Services\Package\CgNetProductCatalog;
+use App\Services\Package\CustomizedCgNetProductList;
 use App\Services\Telegram\TelegramService;
 use App\Support\ApiMessage;
 use App\Support\GeneratesTicketNumber;
@@ -26,7 +27,11 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 class BroadbandApplicationRequestController extends Controller
 {
-    public function __construct(private TelegramService $telegram, private CgNetProductCatalog $catalog) {}
+    public function __construct(
+        private TelegramService $telegram,
+        private CgNetProductCatalog $catalog,
+        private CustomizedCgNetProductList $customizedProducts,
+    ) {}
 
     public function products(Request $request): JsonResponse
     {
@@ -45,12 +50,20 @@ class BroadbandApplicationRequestController extends Controller
             return response()->json(ApiMessage::attach(MessageCode::PkgCatalogUnavailable), 503);
         }
 
-        return response()->json(['data' => $products]);
+        $customizedProducts = $this->customizedProducts->format($products, $validated['service_type']);
+
+        return response()->json([
+            'data' => $customizedProducts,
+        ]);
     }
 
     public function index(Request $request): AnonymousResourceCollection
     {
         $applications = InstallationApplication::query()->where('user_id', $request->user()->id)->latest()->get();
+
+        $applications->each(fn (InstallationApplication $application): InstallationApplication => $this->customizeStoredPackageDetail(
+            $application,
+        ));
 
         return BroadbandApplicationResource::collection($applications);
     }
@@ -60,6 +73,9 @@ class BroadbandApplicationRequestController extends Controller
         InstallationApplication $installationApplication,
     ): BroadbandApplicationResource {
         $this->ensureOwner($request, $installationApplication);
+
+        $this->customizeStoredPackageDetail($installationApplication);
+
         return new BroadbandApplicationResource($installationApplication);
     }
 
@@ -90,6 +106,7 @@ class BroadbandApplicationRequestController extends Controller
         ServiceRequestSubmitted::dispatch('installation_application', $application->id);
 
         $this->sendTelegramStatusNotification($application, '📡 NEW BROADBAND INSTALLATION');
+        $this->customizeStoredPackageDetail($application);
 
         return (new BroadbandApplicationResource($application))->additional(
             ApiMessage::attach(MessageCode::ReqSubmitted),
@@ -115,6 +132,7 @@ class BroadbandApplicationRequestController extends Controller
         });
 
         $this->sendTelegramStatusNotification($application, '🔄 BROADBAND INSTALLATION UPDATED');
+        $this->customizeStoredPackageDetail($application);
 
         return (new BroadbandApplicationResource($application))->additional(
             ApiMessage::attach(MessageCode::ReqUpdated),
@@ -148,6 +166,7 @@ class BroadbandApplicationRequestController extends Controller
 
         $application = $installationApplication->refresh();
         $this->sendTelegramStatusNotification($application, '🚫 BROADBAND INSTALLATION CANCELLED');
+        $this->customizeStoredPackageDetail($application);
 
         return (new BroadbandApplicationResource($application))->additional(
             ApiMessage::attach(MessageCode::ReqCancelled),
@@ -194,5 +213,26 @@ class BroadbandApplicationRequestController extends Controller
     private function storedServiceType(string $serviceType): string
     {
         return $serviceType === 'CG' ? 'CG Router' : $serviceType;
+    }
+
+    private function customizeStoredPackageDetail(
+        InstallationApplication $application,
+    ): InstallationApplication {
+        $packageDetail = $application->package_detail;
+        if (! is_array($packageDetail)) {
+            return $application;
+        }
+
+        $customizedPackage = $this->customizedProducts->format(
+            [$packageDetail],
+            $application->service_type ?? 'CG_NET',
+            hideInactive: false,
+            camelCase: false,
+            includeDisplayMetadata: false,
+        )[0] ?? $packageDetail;
+
+        $application->setAttribute('response_package_detail', $customizedPackage);
+
+        return $application;
     }
 }

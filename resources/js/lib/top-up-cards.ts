@@ -42,6 +42,8 @@ export type CardHistoryFilters = {
     to: string;
     sort: string;
     direction: 'asc' | 'desc';
+    remaining?: boolean;
+    return_to?: string;
 };
 
 export type BatchRow = {
@@ -67,7 +69,10 @@ export function formatTopUpNumber(value: string | number): string {
 }
 
 export function formatTopUpAmount(value: string | number): string {
-    return `${formatTopUpNumber(value)} ${TOP_UP_CARD_CURRENCY}`;
+    const amount = formatTopUpNumber(value);
+    const displayAmount = amount.includes('.') ? amount.replace(/0+$/, '').replace(/\.$/, '') : amount;
+
+    return `${displayAmount} ${TOP_UP_CARD_CURRENCY}`;
 }
 
 export function formatTopUpPin(value: string | null | undefined): string {

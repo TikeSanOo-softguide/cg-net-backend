@@ -8,6 +8,7 @@ use App\Enums\LedgerTransactionStatus;
 use App\Enums\LedgerTransactionType;
 use App\Enums\PackageOrderStatus;
 use App\Models\BillPayment;
+use App\Models\CgNetProduct;
 use App\Models\LedgerAccount;
 use App\Models\LedgerEntry;
 use App\Models\LedgerTransaction;
@@ -205,6 +206,24 @@ class TransactionHistoryApiTest extends TestCase
                 'total_data' => '12G',
             ],
         ]);
+        CgNetProduct::query()->create([
+            'type' => 'CG_NET',
+            'product_id' => 'pkg-20',
+            'product_name' => 'Home 20',
+            'product_name_en' => 'Customized Home 20',
+            'product_name_my' => 'စိတ်ကြိုက် Home 20',
+            'product_name_zh' => '自定义 Home 20',
+            'product_price' => 50000,
+            'month_cycle' => 1,
+            'month_cycle_unit' => '月',
+            'product_line' => 'CG-NET',
+            'product_line_en' => 'Customized line',
+            'product_line_my' => 'စိတ်ကြိုက်လိုင်း',
+            'product_line_zh' => '自定义线路',
+            'product_speed' => '20Mbps',
+            'is_active' => false,
+            'is_available' => true,
+        ]);
 
         $bill = LedgerTransaction::factory()->for($wallet)->create([
             'type' => LedgerTransactionType::FtthBill,
@@ -245,6 +264,14 @@ class TransactionHistoryApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.package.product_id', 'pkg-20')
             ->assertJsonPath('data.package.product_name', 'Home 20')
+            ->assertJsonPath('data.package.product_name_en', 'Customized Home 20')
+            ->assertJsonPath('data.package.product_name_my', 'စိတ်ကြိုက် Home 20')
+            ->assertJsonPath('data.package.product_name_zh', '自定义 Home 20')
+            ->assertJsonPath('data.package.product_line_en', 'Customized line')
+            ->assertJsonMissingPath('data.package.productNameEn')
+            ->assertJsonMissingPath('data.package.display_color')
+            ->assertJsonMissingPath('data.package.is_special')
+            ->assertJsonMissingPath('data.package.sort_order')
             ->assertJsonPath('data.package.product_speed', '20Mbps')
             ->assertJsonPath('data.package.total_data', '12G')
             ->assertJsonPath('data.title_code', 'MSG-PKG-005');
@@ -270,7 +297,7 @@ class TransactionHistoryApiTest extends TestCase
         $this->getJson('/api/customer/transactions/1')->assertUnauthorized();
     }
 
-    public function test_transaction_history_includes_wifi_package_name(): void
+    public function test_transaction_history_does_not_include_package_details(): void
     {
         $user = User::factory()->create();
         $wallet = Wallet::factory()->for($user)->create();
@@ -283,18 +310,21 @@ class TransactionHistoryApiTest extends TestCase
             'ledger_transaction_id' => $package->id,
             'status' => PackageOrderStatus::Completed,
             'product_id' => 'pkg-20',
+            'product_price' => 50000,
             'snapshot' => [
                 'product_name' => 'Home Fiber 50M',
+                'product_price' => 50000,
+                'product_line' => 'CG-NET',
                 'product_speed' => '50Mbps',
                 'term_cycle' => 30,
                 'term_cycle_unit' => '天',
+                'total_data' => '12G',
             ],
         ]);
-
         $this->withToken($user->createToken('test')->plainTextToken, 'Bearer')
             ->getJson('/api/customer/transactions')
             ->assertOk()
-            ->assertJsonPath('data.0.package.product_name', 'Home Fiber 50M');
+            ->assertJsonMissingPath('data.0.package');
     }
 
     public function test_transaction_summary_returns_month_in_and_out_for_the_wallet(): void

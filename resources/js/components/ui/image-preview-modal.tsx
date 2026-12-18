@@ -47,18 +47,16 @@ export function ImagePreviewModal({
                     src={preview.url}
                     alt={preview.title}
                     className={imageClassName ?? 'absolute inset-0 h-full w-full object-cover'}
-                    style={{ transform: 'scale(1.02)' }}
                 />
-
-                <button
-                    type="button"
-                    onClick={handleClose}
-                    className="absolute right-3 top-3 z-20 rounded-lg bg-black/60 p-2 text-white"
-                    aria-label="Close image preview"
-                >
-                    <XIcon className="size-4" />
-                </button>
             </div>
+            <button
+                type="button"
+                onClick={handleClose}
+                className="absolute right-4 top-4 z-10 rounded-lg bg-black/60 p-2 text-white hover:bg-black/80"
+                aria-label="Close image preview"
+            >
+                <XIcon className="size-5" />
+            </button>
         </div>
     );
 }

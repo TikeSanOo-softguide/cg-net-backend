@@ -515,7 +515,7 @@ export default function LedgerHealthReportIndex({
                             searchPlaceholder={t('ledger_health_report.search_scan_type')}
                             noResultsMessage={t('ledger_health_report.no_scan_type_matches')}
                             className="w-full shrink-0 sm:w-[220px]"
-                            triggerClassName="h-10 text-xs"
+                            triggerClassName="h-10 text-xs leading-[2]"
                             onValueChange={(value) =>
                                 router.get(
                                     '/reports/ledger-health',
@@ -679,7 +679,6 @@ export default function LedgerHealthReportIndex({
                     emptyLabel={t(
                         snapshot ? 'ledger_health_report.no_balance_mismatches' : 'ledger_health_report.run_to_view',
                     )}
-                    numbered={false}
                     showSearch={false}
                     clientPagination
                     clientPageSize={10}
@@ -696,7 +695,6 @@ export default function LedgerHealthReportIndex({
                     emptyLabel={t(
                         snapshot ? 'ledger_health_report.no_missing_entries' : 'ledger_health_report.run_to_view',
                     )}
-                    numbered={false}
                     showSearch={false}
                     clientPagination
                     clientPageSize={10}
@@ -713,7 +711,6 @@ export default function LedgerHealthReportIndex({
                     emptyLabel={t(
                         snapshot ? 'ledger_health_report.no_source_mismatches' : 'ledger_health_report.run_to_view',
                     )}
-                    numbered={false}
                     showSearch={false}
                     clientPagination
                     clientPageSize={10}
