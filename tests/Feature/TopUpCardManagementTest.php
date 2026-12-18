@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\ActivityLogEvent;
 use App\Enums\ActivityLogName;
+use App\Enums\BatchStatus;
 use App\Enums\TopUpCardStatus;
 use App\Jobs\ExportTopUpCardHistoryJob;
 use App\Jobs\ImportGeneratedTopUpCardsJob;
@@ -871,6 +872,40 @@ class TopUpCardManagementTest extends TestCase
             );
     }
 
+    public function test_batch_list_shows_overdue_active_batches_as_expired_immediately(): void
+    {
+        $actor = Admin::factory()->create();
+        $actor->assignRole(AppPermissions::SuperAdmin);
+        $overdueBatch = Batch::factory()->create([
+            'status' => BatchStatus::Active,
+            'expires_at' => today()->subDay(),
+        ]);
+        $activeBatch = Batch::factory()->create([
+            'status' => BatchStatus::Active,
+            'expires_at' => today()->addDay(),
+        ]);
+
+        $this->actingAs($actor, 'web')
+            ->get('/top-up-cards/card-import')
+            ->assertOk()
+            ->assertInertia(
+                fn (Assert $page) => $page
+                    ->where('batchPage.data.0.id', $activeBatch->id)
+                    ->where('batchPage.data.0.status', 'active')
+                    ->where('batchPage.data.1.id', $overdueBatch->id)
+                    ->where('batchPage.data.1.status', 'expired'),
+            );
+
+        $this->get('/top-up-cards/card-import?status=expired')
+            ->assertOk()
+            ->assertInertia(
+                fn (Assert $page) => $page
+                    ->has('batchPage.data', 1)
+                    ->where('batchPage.data.0.id', $overdueBatch->id)
+                    ->where('batchPage.data.0.status', 'expired'),
+            );
+    }
+
     public function test_blocking_batch_only_blocks_pending_and_unredeemed_active_cards(): void
     {
         $actor = Admin::factory()->create();
@@ -1233,6 +1268,17 @@ class TopUpCardManagementTest extends TestCase
         $this->assertNotContains('PIN', $rows[0]);
         $this->assertSame($card->serial_no, $rows[1][0]);
         $this->assertCount(count($rows[0]), $rows[1]);
+
+        $staffOfficer->givePermissionTo(AppPermissions::TopUpCardViewPin);
+        $this->actingAs($staffOfficer, 'web')
+            ->get('/top-up-cards/card-history?batch=all')
+            ->assertOk()
+            ->assertInertia(
+                fn (Assert $page) => $page
+                    ->component('TopUpCards/CardHistory')
+                    ->where('canViewPins', true)
+                    ->where('cards.data.0.pin', $pin),
+            );
     }
 
     public function test_batch_import_page_shows_import_date_for_date_range(): void

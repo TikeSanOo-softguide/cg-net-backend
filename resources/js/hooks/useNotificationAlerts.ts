@@ -1,4 +1,5 @@
 import { useCallback, useEffect } from 'react';
+import { router } from '@inertiajs/react';
 
 const BASE_TITLE = typeof document !== 'undefined' ? document.title : '';
 
@@ -64,7 +65,7 @@ export function useNotificationAlerts(unreadCount: number, enabled: boolean) {
     }, [unreadCount, enabled]);
 
     const notify = useCallback(
-        (title: string, body: string, tag: string) => {
+        (title: string, body: string, tag: string, href?: string) => {
             if (!enabled) return;
 
             if (unlocked) {
@@ -83,6 +84,9 @@ export function useNotificationAlerts(unreadCount: number, enabled: boolean) {
                 });
                 notification.onclick = () => {
                     window.focus();
+                    if (href?.startsWith('/') && !href.startsWith('//')) {
+                        router.visit(href);
+                    }
                     notification.close();
                 };
             }

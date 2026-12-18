@@ -113,7 +113,7 @@
     },
     "financial_summary_report": {
         "activated_cards": "Activated card value",
-        "active_cards": "Unused card value",
+        "active_cards": "Remaining card value",
         "already_running": "A financial summary check is already running.",
         "back_to_reports": "Back to reports",
         "blocked_cards": "Blocked card value",
@@ -140,8 +140,8 @@
         "current_wallet_balance": "Current wallet balance",
         "range_scan": "Range scan",
         "scan_types": {
-            "full": "Full",
-            "range": "Range"
+            "full": "Full scan",
+            "range": "Range scan"
         },
         "scan_window": "Scan window",
         "status_queued": "Summary queued",
@@ -228,7 +228,7 @@
         "current_package": "Current Package",
         "current_plan": "Current Package",
         "current_status": "Current Status",
-        "migration": "Change Package migration",
+        "migration": "Change Package Migration",
         "new_plan": "New Package",
         "no_note": "No note provided",
         "note": "Note",
@@ -631,7 +631,7 @@
         "yes": "Yes",
         "address": "Address",
         "due_date": "Due Date",
-        "more_selected": "more selected"
+        "more_selected": "more"
     },
     "csv": {
         "import_errors": {
@@ -665,8 +665,13 @@
         "total_users": "Registered users",
         "total_wallet_points": "Total wallet points",
         "user_status_breakdown": "User status breakdown",
-        "service_type_distribution": "Customer distribution by Service Type",
+        "service_type_distribution": "Current Customer distribution by Service Type",
+        "customer_growth_title": "Year-over-year customer growth",
+        "customer_growth_description": "New customers registered each year",
+        "customer_growth": "Customer growth",
+        "new_customers": "New customers",
         "network_type_distribution": "Customer distribution by Network Type (Line)",
+        "network_type_distribution_description": "Customer counts for each network line.",
         "percentage_distribution": "Percentage-based distribution",
         "service_ftth": "FTTH",
         "service_cg": "CG",
@@ -883,7 +888,9 @@
         "no_breakdown": "No ledger activity for this date.",
         "no_entries": "No ledger entries for this date.",
         "processing_transactions": "Processing transactions",
+        "review_transactions": "Reviewing transactions",
         "recent_entries": "Recent ledger entries",
+        "search_placeholder": "Search transaction no. or customer",
         "transaction_no": "Transaction no",
         "transaction_type": "Transaction type",
         "view_double_entries": "View double entries",
@@ -1568,7 +1575,9 @@
         "show_menu": "Show menu",
         "system_exports": "System Exports",
         "update": "Update",
-        "view": "View"
+        "view": "View",
+        "view_password": "View password",
+        "view_pin": "View PIN"
     },
     "regions": {
         "area_created": "Area created",
@@ -1624,7 +1633,7 @@
         "import_csv": {
             "label": "Import CSV",
             "title": "Import states, regions, and areas",
-            "description": "Use one row per area. Columns: state_name_en, state_name_my, state_name_zh, state_latitude, state_longitude, region_name_en, region_name_my, region_name_zh, region_latitude, region_longitude, area_name_en, area_name_my, area_name_zh, area_latitude, area_longitude.",
+            "description": "Use one row per area.\nColumns: state_name_en, state_name_my, state_name_zh, state_latitude, state_longitude, region_name_en, region_name_my, region_name_zh, region_latitude, region_longitude, area_name_en, area_name_my, area_name_zh, area_latitude, area_longitude.",
             "file": "CSV file (up to 30 MB)",
             "required": "Please select a CSV file.",
             "csv_only": "Please upload a valid CSV file.",
@@ -1688,14 +1697,16 @@
     },
     "failure_types": {
         "add_type": "Add failure type",
-        "bulk_delete_description": "The selected failure types will be deleted.",
+        "bulk_delete_description": "Unused selected types will be deleted. Types used by failure reports will be kept.",
         "bulk_delete_title": "Delete selected failure types?",
         "bulk_deleted": "Selected failure types deleted.",
         "code": "Code",
         "created": "Failure type created.",
-        "delete_description": "This failure type will be deleted.",
+        "delete_description": "This failure type will be deleted unless it is used by a failure report.",
         "delete_title": "Delete this failure type?",
         "deleted": "Failure type deleted.",
+        "in_use": "This failure type cannot be deleted because it is used by existing failure reports.",
+        "bulk_in_use": "Failure types used by existing reports were skipped and could not be deleted.",
         "edit_type": "Edit failure type",
         "empty": "No failure types found.",
         "form_description": "Manage complaint categories shown to customers.",
@@ -2564,7 +2575,7 @@
         "reporting_period": "Reporting Period",
         "reset": "Reset",
         "select_year": "Select year",
-        "sold_cards": "Cards sold",
+        "sold_cards": "Total cards sold",
         "total_cards": "Total top-up cards",
         "total_sales_value": "Total sales value",
         "remaining_card_value": "Remaining card value",
@@ -2638,9 +2649,9 @@
         }
     },
     "type": {
-        "change_password": "Change password",
+        "change_password": "Change Password",
         "change_plan": "Change Package",
-        "failure": "Failure report",
+        "failure": "Failure Report",
         "installation": "Installation",
         "relocation": "Relocation"
     },

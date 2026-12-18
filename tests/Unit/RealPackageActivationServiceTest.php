@@ -102,12 +102,19 @@ class RealPackageActivationServiceTest extends TestCase
         $this->assertSame('reconciliation_retry', $result->externalResponse['attempt']);
         $this->assertSame(1, $result->errorCode);
 
-        foreach ([2, 99] as $errorCode) {
-            $result = $service->activate(new User, new Package, $order);
-            $this->assertFalse($result->success);
-            $this->assertFalse($result->definitiveFailure);
-            $this->assertSame($errorCode, $result->errorCode);
-        }
+        $result = $service->activate(new User, new Package, $order);
+        $this->assertFalse($result->success);
+        $this->assertTrue($result->definitiveFailure);
+        $this->assertSame(2, $result->errorCode);
+        $this->assertSame('rejected', $result->externalResponse['outcome']);
+        $this->assertSame(2, $result->externalResponse['payload']['ErrCode']);
+
+        $result = $service->activate(new User, new Package, $order);
+        $this->assertFalse($result->success);
+        $this->assertFalse($result->definitiveFailure);
+        $this->assertSame(99, $result->errorCode);
+        $this->assertSame('unknown', $result->externalResponse['outcome']);
+        $this->assertSame(99, $result->externalResponse['payload']['ErrCode']);
     }
 
     public function test_http_errors_invalid_json_and_connection_errors_remain_ambiguous(): void

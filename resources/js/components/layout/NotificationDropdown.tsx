@@ -13,6 +13,7 @@ import {
 
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/useTranslation';
+import { adminNotificationHref } from '@/lib/admin-notifications';
 import { navigation, reports } from '@/lib/navigation';
 import { cn, formatTime } from '@/lib/utils';
 import type { AdminNotification, RecentNotification } from '@/types';
@@ -95,14 +96,6 @@ function isServiceRequestReference(
         referenceType !== 'package_order' &&
         Object.hasOwn(requestHrefByType, referenceType)
     );
-}
-
-function isBillPaymentReference(referenceType: AdminNotification['reference_type']): referenceType is 'bill_payment' {
-    return referenceType === 'bill_payment';
-}
-
-function isPackageOrderReference(referenceType: AdminNotification['reference_type']): referenceType is 'package_order' {
-    return referenceType === 'package_order';
 }
 
 const serviceRequestNavigationItems = navigation.flatMap((group) => group.children ?? []);
@@ -366,17 +359,7 @@ export function NotificationDropdown({ unread, requestPermission }: Notification
                                                           className="w-full text-left transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none"
                                                           onClick={() => {
                                                               setOpen(false);
-                                                              const href =
-                                                                  item.reference_id !== null &&
-                                                                  isServiceRequestReference(item.reference_type)
-                                                                      ? `${item.href}?status=all&open_request=${item.reference_id}`
-                                                                      : item.reference_id !== null &&
-                                                                          isBillPaymentReference(item.reference_type)
-                                                                        ? `${item.href}?status=all&payment_id=${item.reference_id}`
-                                                                        : item.reference_id !== null &&
-                                                                            isPackageOrderReference(item.reference_type)
-                                                                          ? `${item.href}?status=all&open_package_order=${item.reference_id}`
-                                                                          : item.href!;
+                                                              const href = adminNotificationHref(item) ?? item.href!;
 
                                                               if (item.read_at === null) {
                                                                   router.put(

@@ -113,7 +113,7 @@
     },
     "financial_summary_report": {
         "activated_cards": "အသက်သွင်းထားသော ကတ်တန်ဖိုး",
-        "active_cards": "မသုံးရသေးသော ကတ်တန်ဖိုး",
+        "active_cards": "ကျန်ရှိသော ကတ်တန်ဖိုး",
         "already_running": "ဘဏ္ဍာရေး အနှစ်ချုပ် စစ်ဆေးမှု လုပ်ဆောင်နေပါသည်။",
         "back_to_reports": "အစီရင်ခံစာများသို့ ပြန်သွားရန်",
         "blocked_cards": "ပိတ်ပင်ထားသော ကတ်တန်ဖိုး",
@@ -140,8 +140,8 @@
         "current_wallet_balance": "လက်ရှိ ပိုက်ဆံအိတ် လက်ကျန်",
         "range_scan": "ကာလအပိုင်းအခြား စစ်ဆေးရန်",
         "scan_types": {
-            "full": "အပြည့်အဝ",
-            "range": "ကာလအပိုင်းအခြား"
+            "full": "အပြည့်အဝ စစ်ဆေးမှု",
+            "range": "ကာလသတ်မှတ် စစ်ဆေးမှု"
         },
         "scan_window": "စစ်ဆေးသည့် ကာလ",
         "status_queued": "အနှစ်ချုပ်ကို တန်းစီထားသည်",
@@ -631,7 +631,7 @@
         "yes": "ဟုတ်သည်",
         "address": "လိပ်စာ",
         "due_date": "ဘေလ်ကုန်ဆုံးရက်",
-        "more_selected": "နောက်ထပ် ရွေးချယ်ထားသည်"
+        "more_selected": "နောက်ထပ်"
     },
     "csv": {
         "import_errors": {
@@ -665,8 +665,13 @@
         "total_users": "မှတ်ပုံတင်ထားသော အသုံးပြုသူများ",
         "total_wallet_points": "ပိုက်ဆံအိတ် ပွိုင့်စုစုပေါင်း",
         "user_status_breakdown": "အသုံးပြုသူ အခြေအနေ အချိုးအစား",
-        "service_type_distribution": "ဝန်ဆောင်မှုအမျိုးအစားအလိုက် သုံးစွဲသူများ ဖြန့်ဝေမှု",
+        "service_type_distribution": "လက်ရှိ သုံးစွဲသူများကို ဝန်ဆောင်မှုအမျိုးအစားအလိုက် ခွဲခြားမှု",
+        "customer_growth_title": "နှစ်ဉ် သုံးစွဲသူ တိုးတက်မှု",
+        "customer_growth_description": "နှစ်စဉ် မှတ်ပုံတင်သည့် အသုံးပြုသူအသစ်များ",
+        "customer_growth": "သုံးစွဲသူတိုးတက်မှု",
+        "new_customers": "အသုံးပြုသူအသစ်များ",
         "network_type_distribution": "ကွန်ရက်အမျိုးအစား (လိုင်း) အလိုက် သုံးစွဲသူများ ဖြန့်ဝေမှု",
+        "network_type_distribution_description": "ကွန်ရက်လိုင်းတစ်ခုစီအလိုက် သုံးစွဲသူအရေအတွက်",
         "percentage_distribution": "ရာခိုင်နှုန်းအခြေပြု ဖြန့်ဝေမှု",
         "service_ftth": "FTTH",
         "service_cg": "CG",
@@ -883,7 +888,9 @@
         "no_breakdown": "ဤရက်စွဲအတွက် လယ်ဂျာ လုပ်ဆောင်မှု မရှိပါ။",
         "no_entries": "ဤရက်စွဲအတွက် လယ်ဂျာ မှတ်တမ်း မရှိပါ။",
         "processing_transactions": "ဆောင်ရွက်ဆဲ လုပ်ဆောင်မှုများ",
+        "review_transactions": "စစ်ဆေးနေသော လုပ်ဆောင်မှုများ",
         "recent_entries": "လတ်တလော လယ်ဂျာ မှတ်တမ်းများ",
+        "search_placeholder": "လုပ်ဆောင်မှုအမှတ် သို့မဟုတ် သုံးစွဲသူကို ရှာရန်",
         "transaction_no": "လုပ်ဆောင်မှု အမှတ်",
         "transaction_type": "လုပ်ဆောင်မှု အမျိုးအစား",
         "view_double_entries": "နှစ်ဖက်စာရင်းကို ကြည့်ရန်",
@@ -1568,7 +1575,9 @@
         "show_menu": "မီနူးကို ပြရန်",
         "system_exports": "စနစ်တင်ပို့မှုများ",
         "update": "ပြင်ရန်",
-        "view": "ကြည့်ရန်"
+        "view": "ကြည့်ရန်",
+        "view_password": "လျှို့ဝှက်နံပါတ်ကို ကြည့်ရန်",
+        "view_pin": "PIN ကို ကြည့်ရန်"
     },
     "regions": {
         "area_created": "ဧရိယာ ဖန်တီးပြီးပါပြီ။",
@@ -1624,7 +1633,7 @@
         "import_csv": {
             "label": "CSV တင်သွင်းရန်",
             "title": "State၊ Region နှင့် Area တင်သွင်းရန်",
-            "description": "Area တစ်ခုလျှင် CSV row တစ်ကြောင်းသုံးပါ။ ကော်လံအစဉ်: state_name_en, state_name_my, state_name_zh, state_latitude, state_longitude, region_name_en, region_name_my, region_name_zh, region_latitude, region_longitude, area_name_en, area_name_my, area_name_zh, area_latitude, area_longitude။",
+            "description": "Area တစ်ခုလျှင် CSV row တစ်ကြောင်းသုံးပါ။\nကော်လံအစဉ်: state_name_en, state_name_my, state_name_zh, state_latitude, state_longitude, region_name_en, region_name_my, region_name_zh, region_latitude, region_longitude, area_name_en, area_name_my, area_name_zh, area_latitude, area_longitude။",
             "file": "CSV ဖိုင် (30 MB အထိ)",
             "required": "CSV ဖိုင်ကို ရွေးပါ။",
             "csv_only": "မှန်ကန်သော CSV ဖိုင်ကို တင်ပါ။",
@@ -1688,14 +1697,16 @@
     },
     "failure_types": {
         "add_type": "ချို့ယွင်းမှု အမျိုးအစား ထည့်ရန်",
-        "bulk_delete_description": "ရွေးချယ်ထားသော ချို့ယွင်းမှု အမျိုးအစားများကို ဖျက်ပါမည်။",
+        "bulk_delete_description": "အသုံးမပြုထားသော ရွေးချယ်ထားသည့်အမျိုးအစားများကို ဖျက်ပါမည်။ ချို့ယွင်းမှုအစီရင်ခံစာများတွင် အသုံးပြုထားသည့်အမျိုးအစားများကို ဆက်လက်ထားရှိပါမည်။",
         "bulk_delete_title": "ရွေးချယ်ထားသော ချို့ယွင်းမှု အမျိုးအစားများကို ဖျက်မလား?",
         "bulk_deleted": "ရွေးချယ်ထားသော ချို့ယွင်းမှု အမျိုးအစားများကို ဖျက်ပြီးပါပြီ။",
         "code": "ကုဒ်",
         "created": "ချို့ယွင်းမှု အမျိုးအစားကို ထည့်သွင်းပြီးပါပြီ။",
-        "delete_description": "ဤချို့ယွင်းမှု အမျိုးအစားကို ဖျက်ပါမည်။",
+        "delete_description": "ချို့ယွင်းမှုအစီရင်ခံစာတွင် အသုံးပြုထားပါက ဤအမျိုးအစားကို ဖျက်၍မရပါ။",
         "delete_title": "ဤချို့ယွင်းမှု အမျိုးအစားကို ဖျက်မလား?",
         "deleted": "ချို့ယွင်းမှု အမျိုးအစားကို ဖျက်ပြီးပါပြီ။",
+        "in_use": "ဤချို့ယွင်းမှုအမျိုးအစားကို ရှိပြီးသား ချို့ယွင်းမှုအစီရင်ခံစာများတွင် အသုံးပြုထားသောကြောင့် ဖျက်၍မရပါ။",
+        "bulk_in_use": "အစီရင်ခံစာများတွင် အသုံးပြုထားသော ချို့ယွင်းမှုအမျိုးအစားများကို ဖျက်မည့်အစား ချန်ထားခဲ့ပါသည်။",
         "edit_type": "ချို့ယွင်းမှု အမျိုးအစား ပြင်ဆင်ရန်",
         "empty": "ချို့ယွင်းမှု အမျိုးအစား မတွေ့ပါ။",
         "form_description": "သုံးစွဲသူများမြင်ရမည့် ပြဿနာအမျိုးအစားများကို စီမံပါ။",

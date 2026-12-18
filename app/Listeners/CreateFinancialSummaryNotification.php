@@ -12,15 +12,16 @@ class CreateFinancialSummaryNotification
 
     public function handle(FinancialSummaryFinished $event): void
     {
+        $scanType = ucfirst($event->type->value);
         $notification = AdminNotification::query()->create([
             'type' => 'other',
             'title' => $event->completed ? 'Financial Summary Completed' : 'Financial Summary Failed',
             'body' => $event->completed
-                ? 'The financial summary report completed successfully.'
-                : 'The financial summary report failed. Please review the report logs for details.',
+                ? "The {$scanType} financial summary report completed successfully."
+                : "The {$scanType} financial summary report failed. Please review the report logs for details.",
             'severity' => $event->completed ? 'normal' : 'alert',
-            'reference_type' => $event->completed ? 'financial_summary_snapshot' : null,
-            'reference_id' => $event->completed ? $event->snapshotId : null,
+            'reference_type' => 'financial_summary_snapshot',
+            'reference_id' => $event->snapshotId,
         ]);
 
         $this->delivery->deliver($notification, 'reports.view');

@@ -36,6 +36,8 @@ class FinancialSummaryService
      *     },
      *     adjustments: array{debits: string, credits: string, net_expense: string}
      * }
+     * @param Carbon|null $windowStart Application-timezone window start.
+     * @param Carbon|null $windowEnd Application-timezone window end.
      */
     public function generate(?Carbon $windowStart = null, ?Carbon $windowEnd = null): array
     {
@@ -231,7 +233,7 @@ class FinancialSummaryService
         ?string $dateColumn = null,
         bool $dateOnly = false,
     ): array {
-        $query = TopUpCard::query()->withTrashed();
+        $query = TopUpCard::query();
         $constraints($query);
         if ($dateColumn !== null) {
             $this->applyWindow($query, $dateColumn, $dateOnly);
@@ -257,9 +259,8 @@ class FinancialSummaryService
         }
 
         if ($dateOnly) {
-            $timezone = (string) config('app.timezone', 'UTC');
-            $start = $this->windowStart->copy()->timezone($timezone)->toDateString();
-            $end = $this->windowEnd->copy()->timezone($timezone)->toDateString();
+            $start = $this->windowStart->toDateString();
+            $end = $this->windowEnd->toDateString();
             $query->whereDate($column, '>=', $start)->whereDate($column, '<=', $end);
 
             return;

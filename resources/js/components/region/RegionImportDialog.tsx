@@ -338,7 +338,7 @@ export function RegionImportDialog({ open, onOpenChange, onImportingChange }: Re
                                         .replace(':areas', preview.areas.toLocaleString())}
                                 </div>
                                 <div className="max-h-64 overflow-auto rounded-[6px] border border-border bg-surface">
-                                    <table className="w-full min-w-[900px] text-left text-sm">
+                                    <table className="w-full min-w-[900px] table-fixed text-left text-sm">
                                         <thead className="sticky top-0 bg-muted text-xs text-muted-foreground">
                                             <tr>
                                                 <th className="px-3 py-2 font-medium">{t('regions.state_name')}</th>
@@ -357,14 +357,18 @@ export function RegionImportDialog({ open, onOpenChange, onImportingChange }: Re
 
                                                         return (
                                                             <td key={type} className="px-3 py-2 align-top">
-                                                                <p className="font-medium text-foreground">
+                                                                <p className="break-words font-medium text-foreground">
                                                                     {location.name_en}
                                                                 </p>
-                                                                <p className="text-xs text-muted-foreground">
-                                                                    MY: {location.name_my} · ZH: {location.name_zh}
+                                                                <p className="break-words text-xs text-muted-foreground">
+                                                                    MY: {location.name_my}
                                                                 </p>
-                                                                <p className="text-xs text-muted-foreground">
-                                                                    {location.latitude}, {location.longitude}
+                                                                <p className="break-words text-xs text-muted-foreground">
+                                                                    ZH: {location.name_zh}
+                                                                </p>
+                                                                <p className="break-words text-xs text-muted-foreground">
+                                                                    {t('regions.latitude')}: {location.latitude},{' '}
+                                                                    {t('regions.longitude')}: {location.longitude}
                                                                 </p>
                                                             </td>
                                                         );

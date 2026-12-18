@@ -28,8 +28,8 @@ class LedgerHealthWindowTest extends TestCase
             '2026-10-01 16:00:00',
             $end->clone()->timezone('Asia/Yangon')->format('Y-m-d H:i:s'),
         );
-        $this->assertTrue($start->isUtc());
-        $this->assertTrue($end->isUtc());
+        $this->assertSame('Asia/Yangon', $start->timezoneName);
+        $this->assertSame('Asia/Yangon', $end->timezoneName);
     }
 
     public function test_default_window_uses_today_4pm_yangon_as_end(): void
@@ -46,5 +46,7 @@ class LedgerHealthWindowTest extends TestCase
             '2026-10-01 16:00:00',
             $end->clone()->timezone('Asia/Yangon')->format('Y-m-d H:i:s'),
         );
+        $this->assertSame('Asia/Yangon', $start->timezoneName);
+        $this->assertSame('Asia/Yangon', $end->timezoneName);
     }
 }

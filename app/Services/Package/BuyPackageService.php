@@ -1097,7 +1097,7 @@ class BuyPackageService
         }
 
         if (
-            in_array($order->activation_result_code, [100, 500], true) &&
+            in_array($order->activation_result_code, [2, 100, 500], true) &&
             $existing->status === LedgerTransactionStatus::Processing
         ) {
             $this->refundDebit($order, $wallet, $user, $existing);

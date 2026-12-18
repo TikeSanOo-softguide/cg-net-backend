@@ -98,6 +98,11 @@ type Props = {
 };
 
 const numberFormat = new Intl.NumberFormat();
+const pointFormat = new Intl.NumberFormat(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+});
+const formatPointValue = (value: number) => `${pointFormat.format(value)} ${TOP_UP_CARD_CURRENCY}`;
 
 type OfficeValueTooltipProps = {
     active?: boolean;
@@ -225,21 +230,18 @@ export default function TopUpReportsIndex({
         {
             key: 'total_cards',
             label: t('top_up_report.total_cards'),
-            value: `${formatTopUpNumber(summary.total_card_value)} ${TOP_UP_CARD_CURRENCY}`,
+            value: formatPointValue(summary.total_card_value),
             count: summary.total_cards,
             icon: TicketPlus,
             detail: t('top_up_cards.card_count_detail').replace(':count', numberFormat.format(summary.total_cards)),
             drilldown: {},
             className: 'border-border/70',
-            iconClassName: 'bg-primary/10 text-primary',
+            iconClassName: 'text-primary',
         },
         {
             key: 'best_selling',
             label: t('top_up_report.best_selling_card_type'),
-            value:
-                summary.best_selling_amount === null
-                    ? '—'
-                    : `${formatTopUpNumber(summary.best_selling_amount)} ${TOP_UP_CARD_CURRENCY}`,
+            value: summary.best_selling_amount === null ? '—' : formatPointValue(summary.best_selling_amount),
             count: summary.best_selling_cards,
             detail:
                 summary.best_selling_cards > 0
@@ -254,12 +256,12 @@ export default function TopUpReportsIndex({
                     : { status: 'used', amount: String(summary.best_selling_amount) },
             icon: TicketPlus,
             className: 'border-border/70',
-            iconClassName: 'bg-primary/10 text-primary',
+            iconClassName: 'text-primary',
         },
         {
             key: 'used_cards',
             label: t('top_up_cards.total_used_card_value_summary'),
-            value: `${formatTopUpNumber(summary.current_inventory_status.used_value)} ${TOP_UP_CARD_CURRENCY}`,
+            value: formatPointValue(summary.current_inventory_status.used_value),
             count: summary.current_inventory_status.used_cards,
             detail: t('top_up_cards.card_count_detail').replace(
                 ':count',
@@ -268,12 +270,12 @@ export default function TopUpReportsIndex({
             drilldown: { status: 'used' },
             icon: CircleCheck,
             className: 'border-amber-500/25',
-            iconClassName: 'bg-amber-500/10 text-amber-600 dark:text-amber-300',
+            iconClassName: 'text-amber-600 dark:text-amber-300',
         },
         {
             key: 'blocked_cards',
             label: t('top_up_cards.total_blocked_card_value_summary'),
-            value: `${formatTopUpNumber(summary.current_inventory_status.blocked_value)} ${TOP_UP_CARD_CURRENCY}`,
+            value: formatPointValue(summary.current_inventory_status.blocked_value),
             count: summary.current_inventory_status.blocked_cards,
             detail: t('top_up_cards.card_count_detail').replace(
                 ':count',
@@ -282,12 +284,12 @@ export default function TopUpReportsIndex({
             drilldown: { status: 'blocked' },
             icon: Ban,
             className: 'border-red-500/25',
-            iconClassName: 'bg-red-500/10 text-red-600 dark:text-red-300',
+            iconClassName: 'text-red-600 dark:text-red-300',
         },
         {
             key: 'expired_cards',
             label: t('top_up_cards.total_expired_card_value_summary'),
-            value: `${formatTopUpNumber(summary.current_inventory_status.expired_value)} ${TOP_UP_CARD_CURRENCY}`,
+            value: formatPointValue(summary.current_inventory_status.expired_value),
             count: summary.current_inventory_status.expired_cards,
             detail: t('top_up_cards.card_count_detail').replace(
                 ':count',
@@ -296,12 +298,12 @@ export default function TopUpReportsIndex({
             drilldown: { status: 'expired' },
             icon: CalendarX,
             className: 'border-orange-500/25',
-            iconClassName: 'bg-orange-500/10 text-orange-600 dark:text-orange-300',
+            iconClassName: 'text-orange-600 dark:text-orange-300',
         },
         {
             key: 'remaining_cards',
             label: t('top_up_cards.total_remaining_card_value_summary'),
-            value: `${formatTopUpNumber(summary.current_inventory_status.remaining_value)} ${TOP_UP_CARD_CURRENCY}`,
+            value: formatPointValue(summary.current_inventory_status.remaining_value),
             count: summary.current_inventory_status.remaining_cards,
             detail: t('top_up_cards.card_count_detail').replace(
                 ':count',
@@ -310,7 +312,7 @@ export default function TopUpReportsIndex({
             drilldown: { status: 'active', remaining: true },
             icon: CreditCard,
             className: 'border-emerald-500/25',
-            iconClassName: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-300',
+            iconClassName: 'text-emerald-600 dark:text-emerald-300',
         },
     ];
     const officeName = (office: { name_en: string | null; name_mm: string | null; name_zh: string | null }) =>
@@ -520,15 +522,15 @@ export default function TopUpReportsIndex({
                         {inventoryStatusCards.map(
                             ({ key, label, value, detail, count, drilldown, icon: Icon, className, iconClassName }) => {
                                 const card = (
-                                    <Card className={`gap-2 py-4 ${className}`}>
-                                        <CardContent className="flex items-start justify-between gap-3">
+                                    <Card className={`h-full min-h-[104px] gap-2 py-3 ${className}`}>
+                                        <CardContent className="flex flex-1 items-start justify-between gap-3">
                                             <div className="min-w-0">
                                                 <p className="text-xs text-muted-foreground">{label}</p>
-                                                <p className="mt-2 break-words font-heading text-xl font-semibold tabular-nums sm:text-2xl">
+                                                <p className="mt-1 break-words font-heading text-lg leading-7 font-semibold tabular-nums sm:text-xl">
                                                     {isLoading ? '—' : value}
                                                 </p>
                                                 {detail ? (
-                                                    <p className="mt-1 text-sm font-semibold text-muted-foreground">
+                                                    <p className="mt-1 text-xs text-muted-foreground">
                                                         {isLoading ? '' : detail}
                                                     </p>
                                                 ) : null}
@@ -546,7 +548,7 @@ export default function TopUpReportsIndex({
                                     <button
                                         key={key}
                                         type="button"
-                                        className="w-full cursor-pointer rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                        className="h-full w-full cursor-pointer rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                         aria-label={`${label}. ${t('top_up_cards.view_cards')}`}
                                         disabled={isLoading}
                                         onClick={() => openCardHistory(drilldown)}
@@ -622,6 +624,7 @@ export default function TopUpReportsIndex({
                             icon={<PieChartIcon className="size-3.5" strokeWidth={1.85} />}
                             total={summary.total_sales_value}
                             totalLabel={TOP_UP_CARD_CURRENCY}
+                            onTotalClick={canViewCardHistory ? () => openCardHistory({ status: 'used' }) : undefined}
                             onSliceClick={
                                 canViewCardHistory
                                     ? (index) => {

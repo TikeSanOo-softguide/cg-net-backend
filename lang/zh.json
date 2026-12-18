@@ -113,7 +113,7 @@
     },
     "financial_summary_report": {
         "activated_cards": "已激活充值卡面值",
-        "active_cards": "未使用充值卡面值",
+        "active_cards": "剩余充值卡面值",
         "already_running": "财务汇总检查正在运行。",
         "back_to_reports": "返回报表",
         "blocked_cards": "已封禁充值卡面值",
@@ -140,8 +140,8 @@
         "current_wallet_balance": "当前钱包余额",
         "range_scan": "范围扫描",
         "scan_types": {
-            "full": "完整",
-            "range": "范围"
+            "full": "完整扫描",
+            "range": "时间范围扫描"
         },
         "scan_window": "扫描范围",
         "status_queued": "汇总已排队",
@@ -631,7 +631,7 @@
         "yes": "是",
         "address": "地址",
         "due_date": "到期日期",
-        "more_selected": "已选择更多"
+        "more_selected": "更多"
     },
     "csv": {
         "import_errors": {
@@ -665,8 +665,13 @@
         "total_users": "APP用户",
         "total_wallet_points": "钱包积分总额",
         "user_status_breakdown": "用户状态分布",
-        "service_type_distribution": "按服务类型划分的客户分布",
+        "service_type_distribution": "当前客户按服务类型分布",
+        "customer_growth_title": "客户年度同比增长",
+        "customer_growth_description": "每年新注册客户数量",
+        "customer_growth": "客户增长",
+        "new_customers": "新客户",
         "network_type_distribution": "按网络类型（线路）划分的客户分布",
+        "network_type_distribution_description": "各网络线路的客户数量",
         "percentage_distribution": "基于百分比的分布",
         "service_ftth": "FTTH",
         "service_cg": "CG",
@@ -883,7 +888,9 @@
         "no_breakdown": "所选日期没有账本活动。",
         "no_entries": "所选日期没有账本记录。",
         "processing_transactions": "处理中交易",
+        "review_transactions": "审核中交易",
         "recent_entries": "最近账本记录",
+        "search_placeholder": "搜索交易编号或客户",
         "transaction_no": "交易编号",
         "transaction_type": "交易类型",
         "view_double_entries": "查看复式分录",
@@ -1568,7 +1575,9 @@
         "show_menu": "显示菜单",
         "system_exports": "系统导出",
         "update": "更新",
-        "view": "查看"
+        "view": "查看",
+        "view_password": "查看密码",
+        "view_pin": "查看 PIN"
     },
     "regions": {
         "area_created": "区域创建成功",
@@ -1624,7 +1633,7 @@
         "import_csv": {
             "label": "导入 CSV",
             "title": "导入州、地区和区域",
-            "description": "每个区域使用一行。列顺序：state_name_en、state_name_my、state_name_zh、state_latitude、state_longitude、region_name_en、region_name_my、region_name_zh、region_latitude、region_longitude、area_name_en、area_name_my、area_name_zh、area_latitude、area_longitude。",
+            "description": "每个区域使用一行。\n列顺序：state_name_en、state_name_my、state_name_zh、state_latitude、state_longitude、region_name_en、region_name_my、region_name_zh、region_latitude、region_longitude、area_name_en、area_name_my、area_name_zh、area_latitude、area_longitude。",
             "file": "CSV 文件（最大 30 MB）",
             "required": "请选择 CSV 文件。",
             "csv_only": "请上传有效的 CSV 文件。",
@@ -1688,14 +1697,16 @@
     },
     "failure_types": {
         "add_type": "添加故障类型",
-        "bulk_delete_description": "选中的故障类型将被删除。",
+        "bulk_delete_description": "将删除所选中未被使用的故障类型。已用于故障报告的类型将保留。",
         "bulk_delete_title": "删除选中的故障类型？",
         "bulk_deleted": "选中的故障类型已删除。",
         "code": "代码",
         "created": "故障类型已创建。",
-        "delete_description": "此故障类型将被删除。",
+        "delete_description": "除非此故障类型已用于故障报告，否则将被删除。",
         "delete_title": "删除此故障类型？",
         "deleted": "故障类型已删除。",
+        "in_use": "此故障类型已用于现有故障报告，无法删除。",
+        "bulk_in_use": "已跳过并保留用于现有故障报告的故障类型。",
         "edit_type": "编辑故障类型",
         "empty": "没有找到故障类型。",
         "form_description": "管理客户可选的故障类别。",
