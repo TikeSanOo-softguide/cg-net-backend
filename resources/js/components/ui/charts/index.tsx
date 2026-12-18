@@ -792,9 +792,7 @@ export function DistributionChart({
                                             <span className="shrink-0 tabular-nums text-muted-foreground">
                                                 ({item.value})
                                                 {showPercentage ? (
-                                                    <b className="ml-1 text-foreground">
-                                                        {percentage.toFixed(1)}%
-                                                    </b>
+                                                    <b className="ml-1 text-foreground">{percentage.toFixed(1)}%</b>
                                                 ) : null}
                                             </span>
                                         </div>
@@ -942,12 +940,12 @@ export function GrowthChart<T extends { date: string }>({
                                     <TrendTooltip
                                         series={[
                                             {
-                                                dataKey: String(barDataKey),
+                                                dataKey: barDataKey,
                                                 label: barLabel,
                                                 color: '#38BDF8',
                                             },
                                             {
-                                                dataKey: String(lineDataKey),
+                                                dataKey: lineDataKey,
                                                 label: lineLabel,
                                                 color: '#0EA5E9',
                                             },
@@ -1066,10 +1064,9 @@ export function BarListChart({
                                         {item.value.toLocaleString()}
                                         {showPercentage ? (
                                             <span className="ml-1">
-                                                {(
-                                                    percentageTotal > 0
-                                                        ? (item.value / percentageTotal) * 100
-                                                        : 0
+                                                {(percentageTotal > 0
+                                                    ? (item.value / percentageTotal) * 100
+                                                    : 0
                                                 ).toFixed(1)}
                                                 %
                                             </span>
