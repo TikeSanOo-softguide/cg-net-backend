@@ -516,13 +516,22 @@ class CustomerReportController extends Controller
 
     private function catalogNetworkName(CgNetProduct $product, string $locale): string
     {
-        $name = match ($locale) {
-            'my' => $product->product_line_my ?: $product->product_line_en ?: $product->product_line,
-            'zh' => $product->product_line_zh ?: $product->product_line_en ?: $product->product_line,
-            default => $product->product_line_en ?: $product->product_line,
-        };
+        $originalName = trim((string) $product->product_line);
+        $localizedName = trim((string) match ($locale) {
+            'my' => $product->product_line_my,
+            'zh' => $product->product_line_zh,
+            default => $product->product_line_en,
+        });
 
-        return trim((string) $name);
+        if ($localizedName === '' || $localizedName === $originalName) {
+            return $originalName !== '' ? $originalName : $localizedName;
+        }
+
+        if ($originalName === '') {
+            return $localizedName;
+        }
+
+        return "{$originalName}({$localizedName})";
     }
 
     /** @return array{0: string, 1: string} */

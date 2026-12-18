@@ -163,24 +163,31 @@ export default function CustomerReportsIndex({
         {
             key: 'ftth',
             title: t('customer_report.service_ftth'),
+            titleClassName:
+                'inline-flex w-fit max-w-full items-center rounded-md border border-sky-500/25 bg-sky-500/10 px-2 py-1 text-[12px] font-semibold text-sky-700 dark:text-sky-300',
             distribution: network_distributions.ftth,
         },
         {
             key: 'cg_net',
             title: t('packages.cg_net_catalog.type_cg_net'),
+            titleClassName:
+                'inline-flex w-fit max-w-full items-center rounded-md border border-violet-500/25 bg-violet-500/10 px-2 py-1 text-[12px] font-semibold text-violet-700 dark:text-violet-300',
             distribution: network_distributions.cg_net,
         },
         {
             key: 'cg_router',
             title: t('customer_report.service_cg_router'),
+            titleClassName:
+                'inline-flex w-fit max-w-full items-center rounded-md border border-emerald-500/25 bg-emerald-500/10 px-2 py-1 text-[12px] font-semibold text-emerald-700 dark:text-emerald-300',
             distribution: network_distributions.cg_router,
         },
-    ].map(({ key, title, distribution }) => {
+    ].map(({ key, title, titleClassName, distribution }) => {
         const activeDistribution = distribution.filter((item) => item.value > 0);
 
         return {
             key,
             title,
+            titleClassName,
             total: activeDistribution.reduce((sum, item) => sum + item.value, 0),
             data: activeDistribution.map((item, index) => ({
                 name: item.name,
@@ -400,15 +407,15 @@ export default function CustomerReportsIndex({
                             </div>
                         </CardHeader>
                         <CardContent className="grid gap-3 px-3 pb-3 lg:grid-cols-2 xl:grid-cols-3 sm:px-4">
-                            {networkCharts.map(({ key, title, total, data }) => (
+                            {networkCharts.map(({ key, title, titleClassName, total, data }) => (
                                 <DistributionChart
                                     key={key}
                                     data={data}
                                     title={title}
+                                    titleClassName={titleClassName}
                                     total={total}
                                     totalLabel={t('customer_report.users')}
                                     showPercentage={false}
-                                    icon={<PieChartIcon className="size-3.5" strokeWidth={1.85} />}
                                     className="h-full gap-0 overflow-hidden border-border/70 py-0 shadow-none"
                                 />
                             ))}
