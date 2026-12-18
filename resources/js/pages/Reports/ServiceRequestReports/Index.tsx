@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import {
+    ArrowDown,
+    ArrowUp,
     BarChart3Icon,
     CalendarDays,
     BookX,
@@ -8,6 +10,7 @@ import {
     CircleCheckBig,
     PackageIcon,
     PieChartIcon,
+    RefreshCcw,
     RotateCcw,
     SlidersHorizontal,
     TrendingUpIcon,
@@ -661,7 +664,7 @@ export default function ServiceRequestReportsIndex({
                                     <FormField
                                         label={t('common.search')}
                                         htmlFor="change-plan-package-search"
-                                        className="w-full sm:w-64"
+                                        className="w-full sm:w-64 mr-4"
                                         labelClassName="text-[13px]"
                                     >
                                         <SearchInput
@@ -742,17 +745,49 @@ export default function ServiceRequestReportsIndex({
                                     </TableHeader>
                                     <TableBody>
                                         {paginatedChangePlanPackages.length > 0 ? (
-                                            paginatedChangePlanPackages.map((row, index) => (
-                                                <TableRow key={`${row.service_type}-${index}`}>
-                                                    <TableCell>{changePlanOffset + index + 1}</TableCell>
-                                                    <TableCell>{serviceTypeLabel(row.service_type)}</TableCell>
-                                                    <TableCell>{packageLabel(row.current_package_detail)}</TableCell>
-                                                    <TableCell>{packageLabel(row.new_package_detail)}</TableCell>
-                                                    <TableCell className="text-right tabular-nums">
-                                                        {numberFormat.format(row.count)}
-                                                    </TableCell>
-                                                </TableRow>
-                                            ))
+                                            paginatedChangePlanPackages.map((row, index) => {
+                                                const currentSpeed = Number(row.current_package_detail?.speed?.mbps);
+                                                const newSpeed = Number(row.new_package_detail?.speed?.mbps);
+                                                const speedChanged =
+                                                    Number.isFinite(currentSpeed) &&
+                                                    Number.isFinite(newSpeed) &&
+                                                    newSpeed !== currentSpeed;
+                                                const SpeedIcon = speedChanged
+                                                    ? newSpeed > currentSpeed
+                                                        ? ArrowUp
+                                                        : ArrowDown
+                                                    : RefreshCcw;
+                                                const speedIconColor = speedChanged
+                                                    ? newSpeed > currentSpeed
+                                                        ? 'text-green-600'
+                                                        : 'text-red-400'
+                                                    : 'text-primary';
+
+                                                return (
+                                                    <TableRow key={`${row.service_type}-${index}`}>
+                                                        <TableCell>{changePlanOffset + index + 1}</TableCell>
+                                                        <TableCell>{serviceTypeLabel(row.service_type)}</TableCell>
+                                                        <TableCell>
+                                                            {packageLabel(row.current_package_detail)}
+                                                        </TableCell>
+                                                        <TableCell>
+                                                            <span className="flex items-center gap-1.5 truncate font-semibold">
+                                                                <SpeedIcon
+                                                                    className={`size-5 ${speedIconColor}`}
+                                                                    strokeWidth={2.5}
+                                                                    aria-hidden="true"
+                                                                />
+                                                                <span className="truncate">
+                                                                    {packageLabel(row.new_package_detail)}
+                                                                </span>
+                                                            </span>
+                                                        </TableCell>
+                                                        <TableCell className="text-right tabular-nums">
+                                                            {numberFormat.format(row.count)}
+                                                        </TableCell>
+                                                    </TableRow>
+                                                );
+                                            })
                                         ) : (
                                             <TableRow>
                                                 <TableCell colSpan={6} className="text-center text-muted-foreground">

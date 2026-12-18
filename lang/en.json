@@ -631,7 +631,7 @@
         "yes": "Yes",
         "address": "Address",
         "due_date": "Due Date",
-        "more_selected": "more selected"
+        "more_selected": "more"
     },
     "csv": {
         "import_errors": {

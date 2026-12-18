@@ -631,7 +631,7 @@
         "yes": "是",
         "address": "地址",
         "due_date": "到期日期",
-        "more_selected": "已选择更多"
+        "more_selected": "更多"
     },
     "csv": {
         "import_errors": {
