@@ -37,6 +37,7 @@ use App\Services\Package\CgNetProductCatalog;
 use App\Services\PackageActivation\FakePackageActivationService;
 use App\Services\PackageActivation\PackageActivationServiceInterface;
 use App\Services\PackageActivation\RealPackageActivationService;
+use App\Support\AppPermissions;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -161,6 +162,43 @@ class PackagePurchaseTest extends TestCase
                     ->has('orders.data', 1)
                     ->where('filter_options.packages.0.product_name', 'Original package')
                     ->where('filter_options.packages.0.product_name_en', 'Localized package'),
+            );
+    }
+
+    public function test_package_order_password_is_returned_only_with_its_permission(): void
+    {
+        RolePermissionSeeder::sync();
+        $admin = Admin::factory()->create();
+        $admin->givePermissionTo(['billing.menu', 'billing.view']);
+        $user = User::factory()->create();
+        $order = PackageOrder::query()->create([
+            'user_id' => $user->id,
+            'status' => PackageOrderStatus::Completed,
+            'activation_password' => '123456',
+            'snapshot' => ['product_name' => 'Test package'],
+        ]);
+
+        $this->actingAs($admin, 'web')
+            ->get('/billing/package-orders')
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->component('PackageOrders/Index')
+                    ->where('canViewPassword', false)
+                    ->where('orders.data.0.id', $order->id)
+                    ->where('orders.data.0.activation_password', null),
+            );
+
+        $admin->givePermissionTo(AppPermissions::PackageOrderViewPassword);
+
+        $this->actingAs($admin, 'web')
+            ->get('/billing/package-orders')
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->component('PackageOrders/Index')
+                    ->where('canViewPassword', true)
+                    ->where('orders.data.0.activation_password', '123456'),
             );
     }
 

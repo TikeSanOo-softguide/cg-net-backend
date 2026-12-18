@@ -30,10 +30,7 @@ class RolePermissionSeeder extends Seeder
     {
         $guard = 'web';
 
-        Permission::query()
-            ->where('guard_name', $guard)
-            ->whereIn('name', self::RETIRED_PERMISSIONS)
-            ->delete();
+        Permission::query()->where('guard_name', $guard)->whereIn('name', self::RETIRED_PERMISSIONS)->delete();
 
         foreach (AppPermissions::names() as $name) {
             Permission::query()->firstOrCreate([
@@ -56,7 +53,12 @@ class RolePermissionSeeder extends Seeder
                     explode('.', $permission->name)[0],
                     ['dashboard', 'customers', 'packages', 'billing', 'top-up-cards', 'regions', 'cms'],
                     true,
-                );
+                ) &&
+                    !in_array(
+                        $permission->name,
+                        [AppPermissions::PackageOrderViewPassword, AppPermissions::TopUpCardViewPin],
+                        true,
+                    );
             }),
         );
 

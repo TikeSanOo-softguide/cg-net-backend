@@ -224,6 +224,13 @@ class StaffManagementTest extends TestCase
             $this->assertDatabaseMissing('permissions', ['name' => $name, 'guard_name' => 'web']);
             $this->assertFalse($role->fresh()->permissions()->where('name', $name)->exists());
         }
+
+        $superAdminRole = Role::query()->where('name', AppPermissions::SuperAdmin)->firstOrFail();
+        $staffOfficerRole = Role::query()->where('name', AppPermissions::StaffOfficer)->firstOrFail();
+        $this->assertTrue($superAdminRole->hasPermissionTo(AppPermissions::PackageOrderViewPassword, 'web'));
+        $this->assertTrue($superAdminRole->hasPermissionTo(AppPermissions::TopUpCardViewPin, 'web'));
+        $this->assertFalse($staffOfficerRole->hasPermissionTo(AppPermissions::PackageOrderViewPassword, 'web'));
+        $this->assertFalse($staffOfficerRole->hasPermissionTo(AppPermissions::TopUpCardViewPin, 'web'));
     }
 
     public function test_staff_create_validates_required_fields(): void

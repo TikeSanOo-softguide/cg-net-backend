@@ -175,7 +175,7 @@ class TopUpCardController extends Controller
     {
         $admin = $request->user();
 
-        return $admin instanceof Admin && $admin->hasRole(AppPermissions::SuperAdmin);
+        return $admin instanceof Admin && $admin->can(AppPermissions::TopUpCardViewPin);
     }
 
     private function latestCompletedImportBatchId(): string

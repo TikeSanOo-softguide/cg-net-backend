@@ -13,6 +13,7 @@ use App\Models\CgNetProduct;
 use App\Models\PackageOrder;
 use App\Services\AdminNotification\AdminNotificationReadStatus;
 use App\Services\Package\BuyPackageService;
+use App\Support\AppPermissions;
 use App\Support\NavigationStack;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -27,6 +28,7 @@ class PackageOrderController extends Controller
     {
         $filters = $this->filters($request);
         $returnTo = $request->query('return_to');
+        $canViewPassword = $request->user()->can(AppPermissions::PackageOrderViewPassword);
 
         $orders = $this->query($filters)->paginate(15)->withQueryString();
 
@@ -35,7 +37,7 @@ class PackageOrderController extends Controller
             'package_order',
             $orders->getCollection()->pluck('id')->all(),
         );
-        $orders->through(function (PackageOrder $order) use ($unreadOrderIds): array {
+        $orders->through(function (PackageOrder $order) use ($unreadOrderIds, $canViewPassword): array {
             $customerPackage = $order->customerPackage;
             $customerPackageData = null;
 
@@ -62,7 +64,7 @@ class PackageOrderController extends Controller
                 'notification_unread' => in_array($order->id, $unreadOrderIds, true),
                 'order_no' => $order->order_no,
                 'cg_net_account' => $order->account,
-                'activation_password' => $order->activation_password,
+                'activation_password' => $canViewPassword ? $order->activation_password : null,
                 'customer' => [
                     'id' => $order->user?->id,
                     'name' => $order->user?->name,
@@ -131,6 +133,7 @@ class PackageOrderController extends Controller
                 ),
             ],
             'open_order_id' => $filters['open_order_id'],
+            'canViewPassword' => $canViewPassword,
             'return_to' => is_string($returnTo) ? NavigationStack::sanitize($returnTo) : null,
         ]);
     }

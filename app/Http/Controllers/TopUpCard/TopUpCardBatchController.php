@@ -168,7 +168,7 @@ class TopUpCardBatchController extends Controller
         }
 
         $batchPage = Batch::query()
-            ->when($batchStatus, fn($query) => $query->where('status', $batchStatus))
+            ->when($batchStatus, fn($query) => $query->whereEffectiveStatus($batchStatus))
             ->when($batch !== '' && is_numeric($batch), fn($query) => $query->whereKey((int) $batch))
             ->when(
                 $request->string('import_from')->toString() !== '',
@@ -187,7 +187,7 @@ class TopUpCardBatchController extends Controller
                     'batch_no' => $batch->batch_no,
                     'total_value' => $batch->total_value,
                     'quantity' => $batch->quantity,
-                    'status' => $batch->status->value,
+                    'status' => $batch->effectiveStatus()->value,
                     'imported_at' => $batch->created_at?->toDateString(),
                     'expires_at' => $batch->expires_at?->toDateString(),
                 ],
@@ -265,7 +265,7 @@ class TopUpCardBatchController extends Controller
     {
         $admin = $request->user();
 
-        return $admin instanceof Admin && $admin->hasRole(AppPermissions::SuperAdmin);
+        return $admin instanceof Admin && $admin->can(AppPermissions::TopUpCardViewPin);
     }
 
     public function blockBatch(Request $request, Batch $batch): RedirectResponse

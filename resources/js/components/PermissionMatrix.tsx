@@ -40,6 +40,8 @@ export const SYSTEM_EXPORT_PERMISSION = 'system.export';
 
 export const PERMISSION_ACTION_META: Record<string, { icon: LucideIcon; danger?: boolean }> = {
     view: { icon: EyeIcon },
+    view_password: { icon: EyeIcon },
+    view_pin: { icon: EyeIcon },
     create: { icon: PlusIcon },
     update: { icon: SquarePenIcon },
     delete: { icon: Trash2Icon, danger: true },

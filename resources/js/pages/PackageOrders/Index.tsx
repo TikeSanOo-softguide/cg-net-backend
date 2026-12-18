@@ -74,6 +74,7 @@ type PackageFilterOption = {
 
 type Props = {
     orders: Paginated<PackageOrder>;
+    canViewPassword: boolean;
     search: string;
     filters: { product_id: string; status: string; from: string; to: string };
     filter_options: {
@@ -111,6 +112,7 @@ function JsonDetails({ title, value }: { title: string; value: Record<string, un
 
 export default function PackageOrdersIndex({
     orders,
+    canViewPassword,
     search: initialSearch,
     filters,
     filter_options,
@@ -547,7 +549,7 @@ export default function PackageOrdersIndex({
                                 <DetailItem
                                     label={t('auth.password')}
                                     value={
-                                        selected.activation_password ? (
+                                        canViewPassword && selected.activation_password ? (
                                             <span className="flex items-center gap-1.5">
                                                 <span className="w-15 shrink-0">
                                                     {showActivationPassword ? selected.activation_password : '••••••'}

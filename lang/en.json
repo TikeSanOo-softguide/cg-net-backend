@@ -113,7 +113,7 @@
     },
     "financial_summary_report": {
         "activated_cards": "Activated card value",
-        "active_cards": "Unused card value",
+        "active_cards": "Remaining card value",
         "already_running": "A financial summary check is already running.",
         "back_to_reports": "Back to reports",
         "blocked_cards": "Blocked card value",
@@ -1573,7 +1573,9 @@
         "show_menu": "Show menu",
         "system_exports": "System Exports",
         "update": "Update",
-        "view": "View"
+        "view": "View",
+        "view_password": "View password",
+        "view_pin": "View PIN"
     },
     "regions": {
         "area_created": "Area created",
@@ -2571,7 +2573,7 @@
         "reporting_period": "Reporting Period",
         "reset": "Reset",
         "select_year": "Select year",
-        "sold_cards": "Cards sold",
+        "sold_cards": "Total cards sold",
         "total_cards": "Total top-up cards",
         "total_sales_value": "Total sales value",
         "remaining_card_value": "Remaining card value",

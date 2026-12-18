@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { BanIcon, CalendarIcon, CircleDotIcon, EyeIcon } from 'lucide-react';
 
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -597,8 +597,25 @@ export function TopUpCardHistoryTable({
                         <div className="space-y-4">
                             <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 text-[13px]">
                                 <div className="space-y-1">
-                                    <dt className="text-muted-foreground">{t('top_up_cards.serial_no')}</dt>
-                                    <dd className="font-mono font-medium text-foreground">{viewing.serial_no}</dd>
+                                    <dt className="text-muted-foreground">{t('top_up_cards.transaction_no')}</dt>
+                                    <dd className="font-medium text-foreground">
+                                        {viewing.transaction_no && can('billing.menu') ? (
+                                            <Link
+                                                href={transactionHref(viewing.transaction_no)}
+                                                className="text-primary underline-offset-4 hover:underline"
+                                            >
+                                                {viewing.transaction_no}
+                                            </Link>
+                                        ) : (
+                                            (viewing.transaction_no ?? '—')
+                                        )}
+                                        {viewing.transaction_no && (
+                                            <CopyValueButton
+                                                value={viewing.transaction_no}
+                                                label={t('top_up_cards.transaction_no')}
+                                            />
+                                        )}
+                                    </dd>
                                 </div>
                                 <div className="space-y-1">
                                     <dt className="text-muted-foreground">{t('top_up_cards.batch_no')}</dt>
@@ -636,22 +653,6 @@ export function TopUpCardHistoryTable({
                                                 {formatTopUpDateTime(viewing.redeemed_at)}
                                             </dd>
                                         </div>
-                                        {viewing.transaction_id ? (
-                                            <div className="space-y-1">
-                                                <dt className="text-muted-foreground">
-                                                    {t('top_up_cards.transaction_no')}
-                                                </dt>
-                                                <dd className="font-medium text-foreground">
-                                                    {viewing.transaction_no ?? '—'}
-                                                    {viewing.transaction_no && (
-                                                        <CopyValueButton
-                                                            value={viewing.transaction_no}
-                                                            label={t('top_up_cards.transaction_no')}
-                                                        />
-                                                    )}
-                                                </dd>
-                                            </div>
-                                        ) : null}
                                     </dl>
                                 </div>
                             </>
@@ -661,4 +662,14 @@ export function TopUpCardHistoryTable({
             </FormDialog>
         </>
     );
+}
+
+function transactionHref(transactionNo: string): string {
+    const query = new URLSearchParams({
+        search: transactionNo,
+        open_transaction: transactionNo,
+        return_to: `${window.location.pathname}${window.location.search}`,
+    });
+
+    return `/billing/transactions?${query.toString()}`;
 }

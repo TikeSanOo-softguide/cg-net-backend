@@ -113,7 +113,7 @@
     },
     "financial_summary_report": {
         "activated_cards": "已激活充值卡面值",
-        "active_cards": "未使用充值卡面值",
+        "active_cards": "剩余充值卡面值",
         "already_running": "财务汇总检查正在运行。",
         "back_to_reports": "返回报表",
         "blocked_cards": "已封禁充值卡面值",
@@ -1573,7 +1573,9 @@
         "show_menu": "显示菜单",
         "system_exports": "系统导出",
         "update": "更新",
-        "view": "查看"
+        "view": "查看",
+        "view_password": "查看密码",
+        "view_pin": "查看 PIN"
     },
     "regions": {
         "area_created": "区域创建成功",
