@@ -7,6 +7,7 @@ import {
     MapPinIcon,
     NavigationIcon,
     PhoneIcon,
+    PinIcon,
     UserIcon,
 } from 'lucide-react';
 
@@ -23,7 +24,9 @@ import { CopyValueButton } from '@/components/CopyValueButton';
 import { REQUEST_STATUS } from '@/lib/CommonNameConst';
 import { formatPhoneInternational } from '@/lib/phone';
 
-type RelocationRequest = {
+const reverseGeocodeCache = new Map<string, string>();
+
+export type RelocationRequest = {
     id: number;
     status: string;
     ticket_number: string | null;
@@ -34,6 +37,9 @@ type RelocationRequest = {
     details?: string | null;
     current_address: string;
     new_address: string;
+    longitude?: string | number | null;
+    latitude?: string | number | null;
+    location_description?: string | null;
     service_type: string | null;
     broadband_account_number: string | null;
     user: {
@@ -73,6 +79,53 @@ function AddressCard({ label, value, accent = false, showCopy = true }: AddressC
     );
 }
 
+function coordinateText(value: string | number | null | undefined): string {
+    if (value === null || value === undefined) {
+        return '';
+    }
+
+    return String(value).trim();
+}
+
+function reverseGeocodeAddress(data: unknown): string | null {
+    if (typeof data !== 'object' || data === null) {
+        return null;
+    }
+
+    const payload = data as { data?: { address?: unknown }; address?: unknown };
+    const address = payload.data?.address ?? payload.address;
+
+    return typeof address === 'string' && address.trim() ? address.trim() : null;
+}
+
+function Field({
+    label,
+    value,
+    copy,
+    copyLabel,
+    mono = false,
+}: {
+    label: string;
+    value: string;
+    copy?: string | null;
+    copyLabel?: string;
+    mono?: boolean;
+}) {
+    const shown = value.trim() || '—';
+
+    return (
+        <div className="min-w-0">
+            <p className="text-[11px] text-muted-foreground">{label}</p>
+            <div className="mt-0.5 flex min-w-0 items-center gap-1">
+                <p className={cn('min-w-0 text-sm font-medium break-words text-foreground', mono && 'font-mono')}>
+                    {shown}
+                </p>
+                {copy && copyLabel ? <CopyValueButton value={copy} label={copyLabel} /> : null}
+            </div>
+        </div>
+    );
+}
+
 export function RelocationRequestDetailDialog({
     open,
     onOpenChange,
@@ -86,16 +139,109 @@ export function RelocationRequestDetailDialog({
     statuses: string[];
     canUpdate: boolean;
 }) {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const nextStatus =
         request?.status === REQUEST_STATUS.UNDER_REVIEW ? REQUEST_STATUS.APPROVED : REQUEST_STATUS.UNDER_REVIEW;
     const { data, setData, patch } = useForm({ status: nextStatus });
     const nextButton = request?.status === REQUEST_STATUS.UNDER_REVIEW ? 'approve' : 'review';
+    const latitudeText = coordinateText(request?.latitude);
+    const longitudeText = coordinateText(request?.longitude);
+    const latitude = latitudeText ? Number(latitudeText) : null;
+    const longitude = longitudeText ? Number(longitudeText) : null;
+    const hasCoordinates =
+        latitude !== null &&
+        longitude !== null &&
+        Number.isFinite(latitude) &&
+        Number.isFinite(longitude) &&
+        latitude >= -90 &&
+        latitude <= 90 &&
+        longitude >= -180 &&
+        longitude <= 180;
+    const storedName = request?.location_description?.trim() || null;
+    const coordinateKey = storedName
+        ? `stored:${request?.id ?? ''}:${storedName}`
+        : hasCoordinates
+          ? `${latitude},${longitude}`
+          : '';
+    const [locationLookup, setLocationLookup] = useState<{
+        coordinateKey: string;
+        status: 'loading' | 'success' | 'error';
+        name?: string;
+    } | null>(null);
+
     useEffect(() => {
         if (request) {
             setData('status', nextStatus);
         }
     }, [request?.id, request?.status, statuses]);
+
+    useEffect(() => {
+        if (!open) {
+            setLocationLookup(null);
+
+            return;
+        }
+
+        if (storedName) {
+            reverseGeocodeCache.set(coordinateKey, storedName);
+            setLocationLookup({ coordinateKey, status: 'success', name: storedName });
+
+            return;
+        }
+
+        if (!hasCoordinates || latitude === null || longitude === null) {
+            setLocationLookup(null);
+
+            return;
+        }
+
+        const cachedName = reverseGeocodeCache.get(coordinateKey);
+        if (cachedName) {
+            setLocationLookup({ coordinateKey, status: 'success', name: cachedName });
+
+            return;
+        }
+
+        const controller = new AbortController();
+        setLocationLookup({ coordinateKey, status: 'loading' });
+
+        void (async () => {
+            try {
+                const url = new URL('/service-requests/installations/reverse-geocode', window.location.origin);
+                url.searchParams.set('latitude', String(latitude));
+                url.searchParams.set('longitude', String(longitude));
+
+                const response = await fetch(url, {
+                    headers: {
+                        Accept: 'application/json',
+                        'Accept-Language': locale,
+                    },
+                    signal: controller.signal,
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Reverse geocoding failed with status ${response.status}`);
+                }
+
+                const name = reverseGeocodeAddress(await response.json());
+                if (!name) {
+                    throw new Error('No location name was returned');
+                }
+
+                reverseGeocodeCache.set(coordinateKey, name);
+                setLocationLookup({ coordinateKey, status: 'success', name });
+            } catch (error) {
+                if (controller.signal.aborted) {
+                    return;
+                }
+
+                console.error('Unable to look up the relocation location.', error);
+                setLocationLookup({ coordinateKey, status: 'error' });
+            }
+        })();
+
+        return () => controller.abort();
+    }, [open, hasCoordinates, latitude, longitude, coordinateKey, locale, storedName]);
 
     if (!request) {
         return null;
@@ -227,6 +373,58 @@ export function RelocationRequestDetailDialog({
                             />
                         </div>
                     </div>
+
+                    <div className="rounded-xl border border-border/60 bg-muted/20 p-4">
+                        <div className="mb-3">
+                            <ServiceRequestSectionHeading
+                                icon={PinIcon}
+                                title={t('broadband_application.location')}
+                            />
+                        </div>
+                        <div className="space-y-3">
+                            <div className="grid gap-3 sm:grid-cols-2">
+                                <Field
+                                    label={t('regions.latitude')}
+                                    value={latitudeText || '—'}
+                                    copy={latitudeText || null}
+                                    copyLabel={t('requests.copy_latitude')}
+                                    mono
+                                />
+                                <Field
+                                    label={t('regions.longitude')}
+                                    value={longitudeText || '—'}
+                                    copy={longitudeText || null}
+                                    copyLabel={t('requests.copy_longitude')}
+                                    mono
+                                />
+                            </div>
+                            {open && (storedName || (hasCoordinates && latitude !== null && longitude !== null)) ? (
+                                <div>
+                                    <p className="text-[11px] text-muted-foreground">
+                                        {t('broadband_application.nearest_location')}
+                                    </p>
+                                    <p className="mt-0.5 text-sm font-medium text-foreground" aria-live="polite">
+                                        {locationLookup?.coordinateKey === coordinateKey &&
+                                        locationLookup.status === 'success'
+                                            ? locationLookup.name
+                                            : locationLookup?.coordinateKey === coordinateKey &&
+                                                locationLookup.status === 'error'
+                                              ? t('broadband_application.location_lookup_error')
+                                              : t('broadband_application.location_lookup_loading')}
+                                    </p>
+                                </div>
+                            ) : null}
+                            {open && hasCoordinates && latitude !== null && longitude !== null ? (
+                                <iframe
+                                    title={t('broadband_application.location_map')}
+                                    className="h-56 w-full rounded-lg border border-border/60"
+                                    loading="lazy"
+                                    src={`https://www.openstreetmap.org/export/embed.html?bbox=${longitude - 0.005}%2C${latitude - 0.005}%2C${longitude + 0.005}%2C${latitude + 0.005}&layer=mapnik&marker=${latitude}%2C${longitude}`}
+                                />
+                            ) : null}
+                        </div>
+                    </div>
+
                     {request.details?.trim() ? (
                         <div className="rounded-xl border border-border/60 bg-muted/20 p-3.5">
                             <div className="mb-2">

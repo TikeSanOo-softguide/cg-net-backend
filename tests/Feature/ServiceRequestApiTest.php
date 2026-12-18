@@ -522,6 +522,11 @@ class ServiceRequestApiTest extends TestCase
             'contact_name' => 'Test Customer',
             'current_address' => 'Current address',
             'new_address' => 'New address',
+            'latitude' => 16.8661123,
+            'longitude' => 96.1951123,
+            'accuracy' => 12.5,
+            'location_source' => 'custom',
+            'location_description' => 'Near the market gate',
             'preferred_date' => now()->addDays(5)->toDateString(),
             'contact_phone' => '95922345678',
             'details' => 'Please call before the relocation.',
@@ -535,7 +540,11 @@ class ServiceRequestApiTest extends TestCase
             ->assertJsonPath('data.broadband_account_number', $user->broadband_account_number)
             ->assertJsonPath('data.contact_name', 'Test Customer')
             ->assertJsonPath('data.contact_phone', '95922345678')
+            ->assertJsonPath('data.location_source', 'custom')
+            ->assertJsonPath('data.location_description', 'Near the market gate')
             ->assertJsonPath('data.status', 'under_review');
+        $this->assertEqualsWithDelta(16.8661123, (float) $response->json('data.latitude'), 0.0000001);
+        $this->assertEqualsWithDelta(96.1951123, (float) $response->json('data.longitude'), 0.0000001);
         Http::assertSentCount(1);
         $relocationRequest = RelocationRequest::query()->findOrFail($response->json('data.id'));
         $this->assertDatabaseHas('relocation_requests', [
@@ -1374,7 +1383,7 @@ class ServiceRequestApiTest extends TestCase
         $this->assertDatabaseCount('installation_applications', 0);
     }
 
-    public function test_installation_application_requires_latitude_and_longitude(): void
+    public function test_installation_application_allows_missing_latitude_and_longitude(): void
     {
         $user = User::factory()->create();
         $token = $user->createToken('service-requests')->plainTextToken;
@@ -1394,11 +1403,34 @@ class ServiceRequestApiTest extends TestCase
 
         $this->withToken($token)
             ->postJson('/api/installation-application/create', $payload)
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['latitude', 'longitude']);
+            ->assertCreated()
+            ->assertJsonPath('data.latitude', null)
+            ->assertJsonPath('data.longitude', null);
+
+        $this->assertDatabaseCount('installation_applications', 1);
+    }
+
+    public function test_installation_application_requires_longitude_when_latitude_is_present(): void
+    {
+        $user = User::factory()->create();
+        $token = $user->createToken('service-requests')->plainTextToken;
+        $payload = [
+            'contact_name' => 'Test Customer',
+            'service_type' => 'FTTH',
+            'package_detail' => [
+                'product_id' => '249',
+                'product_name' => '100M office',
+                'product_price' => 2000,
+                'installation_fee' => 500,
+                'month_cycle' => 1,
+            ],
+            'address' => 'Customer address',
+            'contact_phone' => '95922345678',
+            'latitude' => 16.8661,
+        ];
 
         $this->withToken($token)
-            ->postJson('/api/installation-application/create', [...$payload, 'latitude' => 16.8661])
+            ->postJson('/api/installation-application/create', $payload)
             ->assertUnprocessable()
             ->assertJsonValidationErrors('longitude');
 

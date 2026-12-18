@@ -49,7 +49,7 @@ class RelocationRequestController extends Controller
                 fn($query) => $query->where('status', $status),
             )
             ->when($openRequestId > 0, fn($query) => $query->whereKey($openRequestId))
-            ->orderBy('preferred_date')
+            ->orderByDesc('created_at')
             ->latest('id')
             ->paginate(10)
             ->withQueryString();
