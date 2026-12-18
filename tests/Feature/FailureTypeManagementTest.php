@@ -82,6 +82,75 @@ class FailureTypeManagementTest extends TestCase
         $this->assertSoftDeleted('failure_types', ['id' => $second->id]);
     }
 
+    public function test_failure_type_used_by_a_report_cannot_be_deleted(): void
+    {
+        $admin = Admin::factory()->create();
+        $type = FailureType::query()->create($this->typeAttributes('used_type'));
+        $report = FailureReport::factory()->create([
+            'failure_type' => $type->code,
+            'admin_id' => null,
+        ]);
+        $report->delete();
+
+        $this->actingAs($admin, 'web')
+            ->deleteJson("/service-requests/failure-types/{$type->id}")
+            ->assertUnprocessable()
+            ->assertJsonPath('message', __('failure_types.in_use'));
+
+        $this->assertDatabaseHas('failure_types', [
+            'id' => $type->id,
+            'deleted_at' => null,
+        ]);
+    }
+
+    public function test_bulk_delete_skips_failure_types_used_by_reports(): void
+    {
+        $admin = Admin::factory()->create();
+        $usedType = FailureType::query()->create($this->typeAttributes('used_in_bulk'));
+        $unusedType = FailureType::query()->create($this->typeAttributes('unused_in_bulk'));
+        FailureReport::factory()->create([
+            'failure_type' => $usedType->code,
+            'admin_id' => null,
+        ]);
+
+        $this->actingAs($admin, 'web')
+            ->delete('/service-requests/failure-types/bulk-destroy', [
+                'ids' => [$usedType->id, $unusedType->id],
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success', 'failure_types.bulk_deleted')
+            ->assertSessionMissing('error');
+
+        $this->assertDatabaseHas('failure_types', [
+            'id' => $usedType->id,
+            'deleted_at' => null,
+        ]);
+        $this->assertSoftDeleted('failure_types', ['id' => $unusedType->id]);
+    }
+
+    public function test_bulk_delete_reports_error_when_all_selected_failure_types_are_in_use(): void
+    {
+        $admin = Admin::factory()->create();
+        $type = FailureType::query()->create($this->typeAttributes('all_used'));
+        FailureReport::factory()->create([
+            'failure_type' => $type->code,
+            'admin_id' => null,
+        ]);
+
+        $this->actingAs($admin, 'web')
+            ->delete('/service-requests/failure-types/bulk-destroy', [
+                'ids' => [$type->id],
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('error', 'failure_types.bulk_in_use')
+            ->assertSessionMissing('success');
+
+        $this->assertDatabaseHas('failure_types', [
+            'id' => $type->id,
+            'deleted_at' => null,
+        ]);
+    }
+
     public function test_long_failure_type_name_is_accepted_and_generated_code_fits_column(): void
     {
         $admin = Admin::factory()->create();

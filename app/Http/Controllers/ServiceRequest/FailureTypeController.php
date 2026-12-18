@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\ServiceRequest;
 
 use App\Http\Controllers\Controller;
+use App\Models\FailureReport;
 use App\Models\FailureType;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -144,6 +145,14 @@ class FailureTypeController extends Controller
 
     public function destroy(Request $request, FailureType $failureType): JsonResponse|RedirectResponse
     {
+        if (FailureReport::withTrashed()->where('failure_type', $failureType->code)->exists()) {
+            if ($request->wantsJson()) {
+                return response()->json(['message' => __('failure_types.in_use')], 422);
+            }
+
+            return back()->withErrors(['delete' => 'failure_types.in_use']);
+        }
+
         $failureType->delete();
 
         if ($request->wantsJson()) {
@@ -165,7 +174,7 @@ class FailureTypeController extends Controller
             ],
         ]);
 
-        DB::transaction(function () use ($validated): void {
+        $result = DB::transaction(function () use ($validated): array {
             $failureTypes = FailureType::query()->whereIn('id', $validated['ids'])->lockForUpdate()->get();
 
             if ($failureTypes->count() !== count($validated['ids'])) {
@@ -174,8 +183,23 @@ class FailureTypeController extends Controller
                 ]);
             }
 
-            $failureTypes->each->delete();
+            $inUseCodes = FailureReport::withTrashed()
+                ->whereIn('failure_type', $failureTypes->pluck('code'))
+                ->distinct()
+                ->pluck('failure_type');
+            $deletableTypes = $failureTypes->reject(
+                fn(FailureType $failureType) => $inUseCodes->contains($failureType->code),
+            );
+            $deletableTypes->each->delete();
+
+            return [
+                'deleted_count' => $deletableTypes->count(),
+            ];
         });
+
+        if ($result['deleted_count'] === 0) {
+            return back()->with('error', 'failure_types.bulk_in_use');
+        }
 
         return back()->with('success', 'failure_types.bulk_deleted');
     }
