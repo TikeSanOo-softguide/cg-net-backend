@@ -22,12 +22,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 type ChartHeaderProps = {
     icon?: ReactNode;
     title: string;
+    titleClassName?: string;
     description?: string;
     action?: ReactNode;
     className?: string;
 };
 
-function ChartHeader({ icon, title, description, action, className }: ChartHeaderProps) {
+function ChartHeader({ icon, title, titleClassName, description, action, className }: ChartHeaderProps) {
     return (
         <CardHeader
             className={
@@ -41,7 +42,12 @@ function ChartHeader({ icon, title, description, action, className }: ChartHeade
                     </span>
                 ) : null}
                 <div className="min-w-0">
-                    <CardTitle className="text-[14px] font-semibold tracking-tight text-foreground sm:text-[15px]">
+                    <CardTitle
+                        className={
+                            titleClassName ??
+                            'text-[14px] font-semibold tracking-tight text-foreground sm:text-[15px]'
+                        }
+                    >
                         {title}
                     </CardTitle>
                     {description ? (
@@ -524,6 +530,7 @@ function DonutTooltip({ active, payload, data, initialFade, onActivate, onDeacti
 type DonutChartProps = {
     data: PieSlice[];
     title: string;
+    titleClassName?: string;
     description?: string;
     icon?: ReactNode;
     total?: number;
@@ -535,6 +542,7 @@ type DonutChartProps = {
 export function DonutChart({
     data,
     title,
+    titleClassName,
     description,
     icon,
     total,
@@ -554,6 +562,7 @@ export function DonutChart({
         >
             <ChartHeader
                 title={title}
+                titleClassName={titleClassName}
                 description={description}
                 icon={
                     icon ? (
@@ -662,6 +671,7 @@ export function DonutChart({
 type DistributionChartProps = {
     data: PieSlice[];
     title: string;
+    titleClassName?: string;
     description?: string;
     icon?: ReactNode;
     total?: number;
@@ -677,6 +687,7 @@ type DistributionChartProps = {
 export function DistributionChart({
     data,
     title,
+    titleClassName,
     description,
     icon,
     total,
@@ -699,6 +710,7 @@ export function DistributionChart({
         >
             <ChartHeader
                 title={title}
+                titleClassName={titleClassName}
                 description={description}
                 icon={icon}
                 action={
@@ -1061,16 +1073,20 @@ export function BarListChart({
                                         className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-[5px] px-1.5 text-[10px] font-bold tabular-nums text-white"
                                         style={{ background: barColor }}
                                     >
-                                        {item.value.toLocaleString()}
                                         {showPercentage ? (
-                                            <span className="ml-1">
-                                                {(percentageTotal > 0
-                                                    ? (item.value / percentageTotal) * 100
-                                                    : 0
-                                                ).toFixed(1)}
-                                                %
-                                            </span>
-                                        ) : null}
+                                            <>
+                                                ({item.value.toLocaleString()})
+                                                <span className="ml-1">
+                                                    {(percentageTotal > 0
+                                                        ? (item.value / percentageTotal) * 100
+                                                        : 0
+                                                    ).toFixed(1)}
+                                                    %
+                                                </span>
+                                            </>
+                                        ) : (
+                                            item.value.toLocaleString()
+                                        )}
                                     </span>
                                 </div>
                                 <div

@@ -98,7 +98,7 @@ export function TopBar({ sidebarOpen = false }: TopBarProps) {
                 preserveScroll: true,
                 preserveState: true,
                 replace: true,
-                only: ['locale', 'translations', 'flash'],
+                only: ['locale', 'translations', 'flash', 'network_distributions'],
             },
         );
     };
