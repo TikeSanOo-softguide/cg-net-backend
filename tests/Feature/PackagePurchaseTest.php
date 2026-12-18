@@ -844,7 +844,7 @@ class PackagePurchaseTest extends TestCase
         $this->assertSame(2, PackageOrder::query()->where('status', PackageOrderStatus::Failed)->count());
     }
 
-    public function test_code_1_fails_initial_activation_while_code_2_and_http_uncertainty_stay_pending(): void
+    public function test_code_1_and_code_2_are_rejected_while_http_uncertainty_stays_pending(): void
     {
         Queue::fake();
         $this->app->instance(PackageActivationServiceInterface::class, app(RealPackageActivationService::class));
@@ -873,11 +873,20 @@ class PackagePurchaseTest extends TestCase
 
         foreach ([2, 3, 4, 5] as $index) {
             $package = $this->makePackage(price: 10000, months: $index);
-            $response = $this->buy($user, $package, 'provider-pending-' . $index)
-                ->assertStatus(202)
-                ->assertJsonPath('data.status', PackageOrderStatus::Processing->value);
+            $response = $this->buy($user, $package, 'provider-pending-' . $index);
 
-            $this->assertArrayNotHasKey('credentials', $response->json('data'));
+            if ($index === 2) {
+                $response->assertStatus(502)->assertJsonPath('data.status', PackageOrderStatus::Failed->value);
+                $rejectedOrder = PackageOrder::query()->latest('id')->firstOrFail();
+                $this->assertSame(2, $rejectedOrder->activation_result_code);
+                $this->assertSame('rejected', $rejectedOrder->external_response['outcome']);
+            } else {
+                $response
+                    ->assertStatus(202)
+                    ->assertJsonPath('data.status', PackageOrderStatus::Processing->value);
+
+                $this->assertArrayNotHasKey('credentials', $response->json('data'));
+            }
         }
 
         $this->buyRaw(
@@ -891,11 +900,11 @@ class PackagePurchaseTest extends TestCase
             ->assertJsonPath('data.status', PackageOrderStatus::Failed->value);
 
         $wallet->refresh();
-        $this->assertEquals(60000, $wallet->balance);
+        $this->assertEquals(70000, $wallet->balance);
         $this->assertDatabaseCount('customer_packages', 0);
-        $this->assertDatabaseCount('ledger_transactions', 6);
-        $this->assertSame(4, PackageOrder::query()->where('status', PackageOrderStatus::Processing)->count());
-        $this->assertSame(1, PackageOrder::query()->where('status', PackageOrderStatus::Failed)->count());
+        $this->assertDatabaseCount('ledger_transactions', 7);
+        $this->assertSame(3, PackageOrder::query()->where('status', PackageOrderStatus::Processing)->count());
+        $this->assertSame(2, PackageOrder::query()->where('status', PackageOrderStatus::Failed)->count());
         Queue::assertPushed(ReconcileStuckPackageOrdersJob::class);
         Http::assertSentCount(6);
     }
@@ -1008,8 +1017,8 @@ class PackagePurchaseTest extends TestCase
         Http::fake([
             'provider.test/WalletApp/ServerCommand/GetTokenAPI*' => Http::response($this->cgnetToken()),
             'provider.test/WalletApp/ServerCommand/ActivateCGNETAccountAPI' => Http::response([
-                'ErrCode' => 2,
-                'Message' => 'This account already exists.',
+                'ErrCode' => 99,
+                'Message' => 'The provider returned an unrecognized result.',
             ]),
         ]);
 

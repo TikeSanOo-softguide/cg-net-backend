@@ -59,10 +59,14 @@ class AdminNotification extends Model
                 'failure_report' => '/service-requests/failures',
                 'relocation_request' => '/service-requests/relocations',
                 'chat_conversation' => '/support/conversations?conversation=' . $this->reference_id,
-                'ledger_health_snapshot_full' => '/reports/ledger-health?type=full&snapshot=' . $this->reference_id,
-                'ledger_health_snapshot_daily' => '/reports/ledger-health?type=daily&snapshot=' . $this->reference_id,
-                'ledger_health_snapshot_manual' => '/reports/ledger-health?type=manual&snapshot=' . $this->reference_id,
-                'financial_summary_snapshot' => '/reports/financial-summary?snapshot=' . $this->reference_id,
+                'ledger_health_snapshot_full' => '/reports/ledger-health?type=full'
+                    .($this->reference_id ? '&snapshot='.$this->reference_id : ''),
+                'ledger_health_snapshot_daily' => '/reports/ledger-health?type=daily'
+                    .($this->reference_id ? '&snapshot='.$this->reference_id : ''),
+                'ledger_health_snapshot_manual' => '/reports/ledger-health?type=manual'
+                    .($this->reference_id ? '&snapshot='.$this->reference_id : ''),
+                'financial_summary_snapshot' => '/reports/financial-summary'
+                    .($this->reference_id ? '?snapshot='.$this->reference_id : ''),
                 'bill_payment' => '/billing/bill-payments',
                 'package_order' => '/billing/package-orders',
                 default => null,

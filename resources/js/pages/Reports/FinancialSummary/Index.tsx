@@ -372,7 +372,7 @@ export default function FinancialSummaryIndex({
                             placeholder={t('financial_summary_report.select_scan_type')}
                             noResultsMessage={t('financial_summary_report.no_scan_type_matches')}
                             className="w-full shrink-0 sm:w-[220px]"
-                            triggerClassName="h-10 text-xs"
+                            triggerClassName="h-10 text-xs leading-[2]"
                             onValueChange={(value) =>
                                 router.get(
                                     '/reports/financial-summary',

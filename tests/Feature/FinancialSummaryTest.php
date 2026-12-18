@@ -49,7 +49,7 @@ class FinancialSummaryTest extends TestCase
 
         $notification = AdminNotification::query()->sole();
         $this->assertSame('Financial Summary Completed', $notification->title);
-        $this->assertSame('The financial summary report completed successfully.', $notification->body);
+        $this->assertSame('The Full financial summary report completed successfully.', $notification->body);
         $this->assertSame('normal', $notification->severity);
         $this->assertSame('financial_summary_snapshot', $notification->reference_type);
         $this->assertSame($snapshot->id, $notification->reference_id);
@@ -76,13 +76,24 @@ class FinancialSummaryTest extends TestCase
 
     public function test_failed_summary_notifies_admin_without_duplicate_on_failed_callback(): void
     {
-        $this->createReportAdmin();
+        $admin = $this->createReportAdmin();
         Event::fake([AdminNotificationCreated::class]);
+        $windowStart = Carbon::parse('2026-01-01 00:00:00', config('app.timezone'));
+        $windowEnd = Carbon::parse('2026-01-02 00:00:00', config('app.timezone'));
         $snapshot = FinancialSummarySnapshot::query()->create([
+            'type' => FinancialSummaryScanType::Range,
+            'window_start' => $windowStart,
+            'window_end' => $windowEnd,
             'status' => 'queued',
         ]);
         $summary = \Mockery::mock(FinancialSummaryService::class);
-        $summary->shouldReceive('generate')->once()->andThrow(new \RuntimeException('Summary failed.'));
+        $summary->shouldReceive('generate')
+            ->once()
+            ->withArgs(
+                fn (?Carbon $from, ?Carbon $to): bool => $from?->equalTo($windowStart)
+                    && $to?->equalTo($windowEnd),
+            )
+            ->andThrow(new \RuntimeException('Summary failed.'));
         $job = new GenerateFinancialSummarySnapshot($snapshot->id);
 
         try {
@@ -99,11 +110,23 @@ class FinancialSummaryTest extends TestCase
         $this->assertSame('Financial Summary Failed', $notification->title);
         $this->assertSame('alert', $notification->severity);
         $this->assertSame(
-            'The financial summary report failed. Please review the report logs for details.',
+            'The Range financial summary report failed. Please review the report logs for details.',
             $notification->body,
         );
-        $this->assertNull($notification->reference_type);
-        $this->assertNull($notification->reference_id);
+        $this->assertSame('financial_summary_snapshot', $notification->reference_type);
+        $this->assertSame($snapshot->id, $notification->reference_id);
+        $this->assertSame(
+            '/reports/financial-summary?snapshot='.$snapshot->id,
+            $notification->toDropdownArray()['href'],
+        );
+        $this->actingAs($admin, 'web')
+            ->get('/reports/financial-summary?snapshot='.$snapshot->id)
+            ->assertInertia(
+                fn (Assert $page) => $page
+                    ->where('scanType', FinancialSummaryScanType::Range->value)
+                    ->where('snapshot', null)
+                    ->where('run.status', 'failed'),
+            );
         $job->failed(new \RuntimeException('Summary failed.'));
 
         $this->assertSame(1, AdminNotification::query()->count());
@@ -174,10 +197,18 @@ class FinancialSummaryTest extends TestCase
         $snapshot = FinancialSummarySnapshot::query()->sole();
         $this->assertSame(FinancialSummaryScanType::Range, $snapshot->type);
         $this->assertTrue(
-            $snapshot->window_start->equalTo(Carbon::parse($from, config('app.timezone'))->utc()),
+            $snapshot->window_start->equalTo(Carbon::parse($from, config('app.timezone'))),
         );
         $this->assertTrue(
-            $snapshot->window_end->equalTo(Carbon::parse($to, config('app.timezone'))->utc()),
+            $snapshot->window_end->equalTo(Carbon::parse($to, config('app.timezone'))),
+        );
+        $this->assertSame(
+            Carbon::parse($from, config('app.timezone'))->format('Y-m-d H:i:s'),
+            $snapshot->getRawOriginal('window_start'),
+        );
+        $this->assertSame(
+            Carbon::parse($to, config('app.timezone'))->format('Y-m-d H:i:s'),
+            $snapshot->getRawOriginal('window_end'),
         );
         Queue::assertPushed(GenerateFinancialSummarySnapshot::class, 1);
 
@@ -196,8 +227,8 @@ class FinancialSummaryTest extends TestCase
     public function test_range_job_passes_its_window_to_the_summary_service(): void
     {
         Event::fake([AdminNotificationCreated::class]);
-        $windowStart = Carbon::parse('2026-01-01T00:00:00Z');
-        $windowEnd = Carbon::parse('2026-01-31T23:59:59Z');
+        $windowStart = Carbon::parse('2026-01-01 00:00:00', config('app.timezone'));
+        $windowEnd = Carbon::parse('2026-01-31 23:59:59', config('app.timezone'));
         $snapshot = FinancialSummarySnapshot::query()->create([
             'type' => FinancialSummaryScanType::Range,
             'window_start' => $windowStart,
@@ -220,6 +251,8 @@ class FinancialSummaryTest extends TestCase
 
     public function test_range_summary_filters_ledger_totals_to_its_window(): void
     {
+        config(['app.timezone' => 'Asia/Yangon']);
+
         $customer = User::factory()->create();
         $wallet = Wallet::factory()->create(['user_id' => $customer->id, 'balance' => 0]);
         $poster = app(LedgerPoster::class);
@@ -262,8 +295,8 @@ class FinancialSummaryTest extends TestCase
         $afterEnd->forceFill(['created_at' => '2026-02-01 00:00:00'])->save();
 
         $result = app(FinancialSummaryService::class)->generate(
-            Carbon::parse('2026-01-01 00:00:00', 'UTC'),
-            Carbon::parse('2026-01-31 23:59:59', 'UTC'),
+            Carbon::parse('2026-01-01 00:00:00', 'Asia/Yangon'),
+            Carbon::parse('2026-01-31 23:59:59', 'Asia/Yangon'),
         );
 
         $cashTopup = collect($result['system_money']['accounts'])

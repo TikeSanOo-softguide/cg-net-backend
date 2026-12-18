@@ -96,7 +96,7 @@ class GenerateFinancialSummarySnapshot implements ShouldQueue
     private function notifyAdmins(FinancialSummarySnapshot $snapshot, bool $completed): void
     {
         try {
-            FinancialSummaryFinished::dispatch($snapshot->id, $completed);
+            FinancialSummaryFinished::dispatch($snapshot->id, $snapshot->type, $completed);
         } catch (Throwable $exception) {
             Log::error('Failed to notify admins about a financial summary.', [
                 'snapshot_id' => $snapshot->id,

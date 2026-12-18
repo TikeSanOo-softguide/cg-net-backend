@@ -115,8 +115,8 @@ class FinancialSummaryController extends Controller
         $windowEnd = null;
         if ($scanType === FinancialSummaryScanType::Range) {
             $timezone = (string) config('app.timezone', 'UTC');
-            $windowStart = Carbon::parse($request->string('from')->toString(), $timezone)->utc();
-            $windowEnd = Carbon::parse($request->string('to')->toString(), $timezone)->utc();
+            $windowStart = Carbon::parse($request->string('from')->toString(), $timezone);
+            $windowEnd = Carbon::parse($request->string('to')->toString(), $timezone);
         }
 
         $snapshot = FinancialSummarySnapshot::query()->create([

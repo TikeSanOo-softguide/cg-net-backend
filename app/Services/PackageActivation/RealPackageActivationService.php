@@ -18,8 +18,7 @@ class RealPackageActivationService implements PackageActivationServiceInterface
         Package $package,
         PackageOrder $packageOrder,
         bool $isRetry = false,
-    ): PackageActivationResult
-    {
+    ): PackageActivationResult {
         // TEMP: force processing so the app can be tested. Remove after the test.
         // return PackageActivationResult::pending('The provider did not confirm the activation.');
 
@@ -112,7 +111,7 @@ class RealPackageActivationService implements PackageActivationServiceInterface
             'outcome' => match ($payload['ErrCode']) {
                 0 => 'success',
                 1 => $isRetry ? 'success' : 'rejected',
-                100, 500 => 'rejected',
+                2, 100, 500 => 'rejected',
                 default => 'unknown',
             },
             'http_status' => $response->status(),
@@ -121,22 +120,18 @@ class RealPackageActivationService implements PackageActivationServiceInterface
 
         return match ($payload['ErrCode']) {
             0 => PackageActivationResult::success($account, $password, externalResponse: $externalResponse),
+            1 => $isRetry
+                ? PackageActivationResult::success($account, $password, 1, $externalResponse)
+                : PackageActivationResult::failed($payload['Message'], 1, $externalResponse),
+            2 => PackageActivationResult::failed(
+                'The provider reports that this account already exists.',
+                2,
+                $externalResponse,
+            ),
             100 => PackageActivationResult::failed('The provider rejected the product ID.', 100, $externalResponse),
             500 => PackageActivationResult::failed(
                 'The provider rejected the activation request.',
                 500,
-                $externalResponse,
-            ),
-            1 => $isRetry
-                ? PackageActivationResult::success($account, $password, 1, $externalResponse)
-                : PackageActivationResult::failed(
-                    $payload['Message'],
-                    1,
-                    $externalResponse,
-                ),
-            2 => PackageActivationResult::pending(
-                'The provider reports that this account already exists.',
-                2,
                 $externalResponse,
             ),
             default => PackageActivationResult::pending(

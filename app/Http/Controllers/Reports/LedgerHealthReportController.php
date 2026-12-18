@@ -118,8 +118,8 @@ class LedgerHealthReportController extends Controller
 
         if ($scanType === LedgerHealthScanType::Manual) {
             $timezone = (string) config('app.timezone', 'UTC');
-            $windowStart = Carbon::parse($request->string('from')->toString(), $timezone)->utc();
-            $windowEnd = Carbon::parse($request->string('to')->toString(), $timezone)->utc();
+            $windowStart = Carbon::parse($request->string('from')->toString(), $timezone);
+            $windowEnd = Carbon::parse($request->string('to')->toString(), $timezone);
         }
 
         $snapshot = LedgerHealthSnapshot::query()->create([

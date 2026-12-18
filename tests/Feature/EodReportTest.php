@@ -7,6 +7,7 @@ use App\Enums\LedgerTransactionStatus;
 use App\Enums\LedgerTransactionType;
 use App\Models\Admin;
 use App\Models\LedgerTransaction;
+use App\Models\User;
 use App\Models\Wallet;
 use App\Services\Ledger\LedgerPoster;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -68,6 +69,15 @@ class EodReportTest extends TestCase
             'updated_at' => '2026-09-30 13:00:00',
         ]);
 
+        LedgerTransaction::factory()->create([
+            'wallet_id' => $wallet->id,
+            'status' => LedgerTransactionStatus::Review,
+            'type' => LedgerTransactionType::WifiPackage,
+            'amount' => 100,
+            'created_at' => '2026-09-30 14:00:00',
+            'updated_at' => '2026-09-30 14:00:00',
+        ]);
+
         foreach (
             [
                 [$credit, '2026-09-30 09:00:00'],
@@ -92,8 +102,19 @@ class EodReportTest extends TestCase
                     ->where('summary.net', 1250)
                     ->where('summary.completed_transactions', 3)
                     ->where('summary.processing_transactions', 1)
+                    ->where('summary.review_transactions', 1)
                     ->where('summary.failed_transactions', 1)
-                    ->has('breakdown', 3)
+                    ->has('breakdown', 5)
+                    ->where('breakdown.0.type', LedgerTransactionType::FtthBill->value)
+                    ->where('breakdown.1.type', LedgerTransactionType::CgBill->value)
+                    ->where('breakdown.1.entries', 0)
+                    ->where('breakdown.1.credits', 0)
+                    ->where('breakdown.1.debits', 0)
+                    ->where('breakdown.2.type', LedgerTransactionType::WifiPackage->value)
+                    ->where('breakdown.2.entries', 0)
+                    ->where('breakdown.3.type', LedgerTransactionType::Refund->value)
+                    ->where('breakdown.3.entries', 0)
+                    ->where('breakdown.4.type', LedgerTransactionType::Adjustment->value)
                     ->has('entries.data', 3)
                     ->has('entries.data.0.ledger_entries', 2)
                     ->where('entries.data.0.ledger_entries.0.line_no', 1)
@@ -147,6 +168,77 @@ class EodReportTest extends TestCase
                     ->where('entries.total', 16)
                     ->where('entries.current_page', 2)
                     ->has('entries.data', 1),
+            );
+    }
+
+    public function test_eod_entries_can_be_searched_by_transaction_or_customer_and_filtered(): void
+    {
+        $admin = Admin::factory()->create();
+        $user = User::factory()->create(['name' => 'EOD Search Customer']);
+        $wallet = Wallet::factory()->create(['user_id' => $user->id, 'balance' => 0]);
+        $poster = app(LedgerPoster::class);
+        $poster->ensureSystemAccounts();
+        $poster->ensureCustomerLiabilityAccount($wallet);
+
+        $credit = $poster->creditWallet(
+            wallet: $wallet->fresh(),
+            amount: 100,
+            contraAccount: LedgerAccountCode::CashTopup,
+            type: LedgerTransactionType::Topup,
+            status: LedgerTransactionStatus::Completed,
+            idempotencyKey: 'eod-search-credit',
+        );
+        $debit = $poster->debitWallet(
+            wallet: $wallet->fresh(),
+            amount: 40,
+            contraAccount: LedgerAccountCode::InternetServiceRevenue,
+            type: LedgerTransactionType::FtthBill,
+            status: LedgerTransactionStatus::Completed,
+            idempotencyKey: 'eod-search-debit',
+        );
+
+        foreach ([$credit, $debit] as $transaction) {
+            $transaction->forceFill([
+                'created_at' => '2026-09-30 10:00:00',
+                'updated_at' => '2026-09-30 10:00:00',
+            ])->save();
+            $transaction->entries()->update(['created_at' => '2026-09-30 10:00:00']);
+        }
+
+        $this->actingAs($admin, 'web')
+            ->get('/reports/eod?'.http_build_query([
+                'date' => '2026-09-30',
+                'search' => $credit->transaction_no,
+            ]))
+            ->assertOk()
+            ->assertInertia(
+                fn (Assert $page) => $page
+                    ->where('filters.search', $credit->transaction_no)
+                    ->where('entries.total', 1)
+                    ->where('entries.data.0.transaction_no', $credit->transaction_no),
+            );
+
+        $this->actingAs($admin, 'web')
+            ->get('/reports/eod?'.http_build_query([
+                'date' => '2026-09-30',
+                'search' => 'EOD Search Customer',
+            ]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('entries.total', 2));
+
+        $this->actingAs($admin, 'web')
+            ->get('/reports/eod?'.http_build_query([
+                'date' => '2026-09-30',
+                'type' => LedgerTransactionType::FtthBill->value,
+                'direction' => 'debit',
+            ]))
+            ->assertOk()
+            ->assertInertia(
+                fn (Assert $page) => $page
+                    ->where('filters.type', LedgerTransactionType::FtthBill->value)
+                    ->where('filters.direction', 'debit')
+                    ->where('entries.total', 1)
+                    ->where('entries.data.0.transaction_no', $debit->transaction_no),
             );
     }
 }
