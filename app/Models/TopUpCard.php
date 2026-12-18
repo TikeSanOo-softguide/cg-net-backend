@@ -6,6 +6,7 @@ use App\Enums\TopUpCardStatus;
 use Database\Factories\TopUpCardFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -56,6 +57,47 @@ class TopUpCard extends Model
             'redeemed_at' => 'datetime',
             'status' => TopUpCardStatus::class,
         ];
+    }
+
+    public function effectiveStatus(): TopUpCardStatus
+    {
+        if (
+            in_array($this->status, [TopUpCardStatus::Active, TopUpCardStatus::Pending], true) &&
+            $this->expires_at?->lt(today())
+        ) {
+            return TopUpCardStatus::Expired;
+        }
+
+        return $this->status;
+    }
+
+    /**
+     * @param  Builder<TopUpCard>  $query
+     * @return Builder<TopUpCard>
+     */
+    public function scopeWhereEffectiveStatus(Builder $query, TopUpCardStatus $status): Builder
+    {
+        if ($status === TopUpCardStatus::Expired) {
+            return $query->where(function (Builder $query): void {
+                $query
+                    ->where('status', TopUpCardStatus::Expired)
+                    ->orWhere(function (Builder $query): void {
+                        $query
+                            ->whereIn('status', [TopUpCardStatus::Active, TopUpCardStatus::Pending])
+                            ->whereDate('expires_at', '<', today());
+                    });
+            });
+        }
+
+        if (in_array($status, [TopUpCardStatus::Active, TopUpCardStatus::Pending], true)) {
+            return $query
+                ->where('status', $status)
+                ->where(function (Builder $query): void {
+                    $query->whereNull('expires_at')->orWhereDate('expires_at', '>=', today());
+                });
+        }
+
+        return $query->where('status', $status);
     }
 
     public function batch(): BelongsTo

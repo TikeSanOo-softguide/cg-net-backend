@@ -14,16 +14,16 @@ class OfficeFactory extends Factory
 
     public function definition(): array
     {
-        static $codes = [];
+        $codes = range(10, 99);
+        shuffle($codes);
 
-        for ($attempt = 0; $attempt < 100; $attempt++) {
-            $cd = str_pad((string) fake()->numberBetween(10, 99), 2, '0', STR_PAD_LEFT);
+        foreach ($codes as $code) {
+            $cd = str_pad((string) $code, 2, '0', STR_PAD_LEFT);
 
-            if (isset($codes[$cd]) || Office::query()->where('cd', $cd)->exists()) {
+            if (Office::query()->where('cd', $cd)->whereNull('deleted_at')->exists()) {
                 continue;
             }
 
-            $codes[$cd] = true;
             $name = fake()->company().' Office';
             $address = fake()->streetAddress();
 
@@ -39,6 +39,6 @@ class OfficeFactory extends Factory
             ];
         }
 
-        throw new \RuntimeException('Unable to generate a unique office code.');
+        throw new \RuntimeException('Unable to generate an office code: all codes are assigned.');
     }
 }

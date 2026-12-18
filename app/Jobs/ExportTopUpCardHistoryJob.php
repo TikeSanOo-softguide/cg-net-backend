@@ -24,7 +24,7 @@ class ExportTopUpCardHistoryJob implements ShouldQueue
     public int $timeout = 540;
 
     /**
-     * @param  array{search: string, status: string, amount: string, office: string, batch: string, from: string, to: string, sort: string, direction: string}  $filters
+     * @param  array{search: string, status: string, amount: string, office: string, batch: string, from: string, to: string, sort: string, direction: string, remaining?: bool, return_to?: string}  $filters
      */
     public function __construct(
         public readonly string $exportId,

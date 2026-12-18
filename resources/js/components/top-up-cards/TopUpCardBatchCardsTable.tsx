@@ -25,7 +25,6 @@ export type TopUpCardBatchCard = {
     pin: string | null;
     amount: number | string;
     status: string;
-    generate_date: string | null;
     activated_at: string | null;
     expires_at: string | null;
     redeemed_at: string | null;
@@ -296,11 +295,6 @@ export function TopUpCardBatchCardsTable({
                     cell: (row) => (
                         <StatusBadge status={row.status} translationPrefix="top_up_cards.statuses" />
                     ),
-                },
-                {
-                    id: 'generate_date',
-                    header: t('top_up_cards.generate_date'),
-                    cell: (row) => formatDate(row.generate_date) ?? '—',
                 },
                 {
                     id: 'activated_at',

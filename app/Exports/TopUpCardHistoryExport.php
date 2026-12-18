@@ -52,7 +52,7 @@ class TopUpCardHistoryExport
                     : []
             ),
             $card->amount,
-            $card->status->value,
+            $card->effectiveStatus()->value,
             $card->batch?->batch_no ?? '',
             $card->office?->localizedName() ?? '',
             $card->activated_at?->toDateString() ?? '',
