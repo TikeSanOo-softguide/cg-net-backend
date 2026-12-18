@@ -630,7 +630,8 @@
         "view_all_transactions": "View all transactions",
         "yes": "Yes",
         "address": "Address",
-        "due_date": "Due Date"
+        "due_date": "Due Date",
+        "more_selected": "more selected"
     },
     "csv": {
         "import_errors": {
@@ -1802,13 +1803,42 @@
             "load": "Unable to load service request reports.",
             "network": "A network error prevented the report from loading."
         },
+        "failure_types": {
+            "description": "Failure reports grouped by failure type",
+            "empty": "No failure types are configured.",
+            "title": "Failure Types"
+        },
+        "installation_packages": {
+            "description": "Installation requests grouped by selected package",
+            "title": "Requested Installation Packages",
+            "tooltip": {
+                "count": "Count",
+                "package_name": "Package Name",
+                "total": "Total",
+                "total_quantity": "Total quantity",
+                "total_requests": "Total requests"
+            }
+        },
+        "change_plan_packages": {
+            "current_package": "Current Package",
+            "current_package_filter_placeholder": "Select current packages",
+            "current_service_type": "Current Service Type",
+            "description": "Change package requests grouped by service type and package combination",
+            "empty": "No change package requests for the selected filters.",
+            "new_package": "New Package",
+            "new_package_filter_placeholder": "Select new packages",
+            "no": "No.",
+            "request_count": "Request Count",
+            "request_package_service_type": "Request Package Service Type",
+            "title": "Change Package Requests"
+        },
         "filters": {
             "all_request_types": "All request types",
             "all_statuses": "All statuses",
             "date_range": "Date range",
             "end_date": "End date",
             "period": "Reporting period",
-            "request_type": "Request type",
+            "request_type": "Request Type",
             "select_year": "Select year",
             "start_date": "Start date",
             "status": "Status",
@@ -1816,15 +1846,6 @@
             "yearly": "Yearly"
         },
         "loading_chart": "Loading chart",
-        "resolution": {
-            "average": "Avg. Resolution",
-            "description": "Average time from request creation to its latest finalized status update",
-            "empty": "No resolution data for the selected filters.",
-            "loading": "Loading resolution analysis",
-            "request_type": "Request Type",
-            "title": "Resolution Analysis",
-            "total": "Total"
-        },
         "statuses": {
             "description": "Requests grouped by current status",
             "empty": "No request status data for the selected filters.",
@@ -1832,12 +1853,14 @@
         },
         "summary": {
             "completed_note": "Approved requests",
-            "completed_requests": "Completed Requests",
             "no_requests": "No requests in this period",
             "pending_note": "Currently under review",
-            "pending_requests": "Pending Requests",
             "total_note": "Requests in this period",
-            "total_requests": "Total Requests"
+            "cancelled_note": "Requests that have been cancelled"
+        },
+        "service_types": {
+            "description": "Requests grouped by service type recorded on each request",
+            "title": "Service Types"
         },
         "types": {
             "change_password": "Change Password",
@@ -2538,7 +2561,7 @@
         "office_value_breakdown_description": "Top denomination, sales, and remaining inventory value",
         "redeemed": "Redeemed",
         "remaining_cards": "Remaining cards",
-        "reporting_period": "Reporting period",
+        "reporting_period": "Reporting Period",
         "reset": "Reset",
         "select_year": "Select year",
         "sold_cards": "Cards sold",

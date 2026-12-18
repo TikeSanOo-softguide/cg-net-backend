@@ -7,8 +7,11 @@ use App\Http\Controllers\Controller;
 use App\Models\ChangePasswordRequest;
 use App\Models\ChangePlanRequest;
 use App\Models\FailureReport;
+use App\Models\FailureType;
 use App\Models\InstallationApplication;
 use App\Models\RelocationRequest;
+use App\Services\Package\CgNetProductCatalog;
+use App\Support\FailureTypeCode;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -46,7 +49,7 @@ class ServiceRequestController extends Controller
         ],
     ];
 
-    public function index(Request $request): Response
+    public function index(Request $request, CgNetProductCatalog $productCatalog): Response
     {
         $availableStatuses = $this->availableStatuses();
         $filters = $request->validate([
@@ -77,16 +80,66 @@ class ServiceRequestController extends Controller
             }
 
             $model = $definition['model'];
+            $columns = ['created_at', 'status', 'service_type'];
+            if ($type === 'failure_report') {
+                $columns[] = 'failure_type';
+            }
+            if ($type === 'installation_application') {
+                $columns[] = 'package_detail';
+                $columns[] = 'quantity';
+            }
+            if ($type === 'change_plan') {
+                $columns[] = 'broadband_account_number';
+                $columns[] = 'current_package_detail';
+                $columns[] = 'new_package_detail';
+            }
+
             $rows = $model
                 ::query()
                 ->whereBetween('created_at', [$start, $end])
                 ->when($filters['status'] ?? null, fn($query, string $status) => $query->where('status', $status))
-                ->get(['created_at', 'status'])
+                ->get($columns)
                 ->map(function ($row) use ($type): array {
+                    $currentPackageDetail = $type === 'change_plan' ? $row->current_package_detail : null;
+                    $newPackageDetail = $type === 'change_plan' ? $row->new_package_detail : null;
+                    $serviceType = trim((string) $row->service_type);
+                    $serviceType = in_array($serviceType, ['CG', 'CG Router'], true)
+                        ? 'CG Router'
+                        : ($serviceType ?:
+                        'Unknown');
+                    $packageSummary = static fn($detail): ?array => $detail === null
+                        ? null
+                        : [
+                            'network_name' => data_get($detail, 'network_name'),
+                            'speed' => data_get($detail, 'speed'),
+                            'term' => data_get($detail, 'term'),
+                        ];
+
                     return [
                         'type' => $type,
                         'created_at' => $row->created_at,
                         'status' => $row->status->value,
+                        'service_type' => $serviceType,
+                        'failure_type' =>
+                            $type === 'failure_report' ? FailureTypeCode::canonical((string) $row->failure_type) : null,
+                        'package_name' =>
+                            $type === 'installation_application'
+                                ? (trim((string) data_get($row->package_detail, 'product_name')) ?:
+                                'Unknown')
+                                : null,
+                        'package_product_id' =>
+                            $type === 'installation_application'
+                                ? (trim((string) data_get($row->package_detail, 'product_id')) ?:
+                                null)
+                                : null,
+                        'package_speed' =>
+                            $type === 'installation_application'
+                                ? (trim((string) data_get($row->package_detail, 'product_speed')) ?:
+                                null)
+                                : null,
+                        'quantity' => $type === 'installation_application' ? (int) ($row->quantity ?? 0) : 0,
+                        'current_package_detail' => $packageSummary($currentPackageDetail),
+                        'new_package_detail' => $packageSummary($newPackageDetail),
                     ];
                 });
 
@@ -97,6 +150,7 @@ class ServiceRequestController extends Controller
         // Pending requests have not left under_review; approved requests are the existing completed outcome.
         $pendingCount = $requests->where('status', 'under_review')->count();
         $completedCount = $requests->where('status', 'approved')->count();
+        $cancelledCount = $requests->where('status', 'cancelled')->count();
 
         // Type totals group the same filtered rows by their source model; keeping every type makes zero-counts explicit.
         $requestTypes = collect(self::REQUEST_TYPES)
@@ -108,6 +162,106 @@ class ServiceRequestController extends Controller
                 ],
             )
             ->values();
+
+        $serviceTypes = $requests
+            ->countBy('service_type')
+            ->map(
+                fn(int $count, string $serviceType) => [
+                    'service_type' => $serviceType,
+                    'count' => $count,
+                ],
+            )
+            ->sortByDesc('count')
+            ->values();
+
+        $failureTypes = collect();
+        if (($filters['type'] ?? null) === 'failure_report') {
+            $failureCounts = $requests->where('type', 'failure_report')->countBy('failure_type');
+            $failureTypes = FailureType::withTrashed()
+                ->ordered()
+                ->get(['code', 'name_en', 'name_my', 'name_zh'])
+                ->map(
+                    fn(FailureType $failureType) => [
+                        'type' => $failureType->code,
+                        'name_en' => $failureType->name_en,
+                        'name_my' => $failureType->name_my,
+                        'name_zh' => $failureType->name_zh,
+                        'count' => $failureCounts->get(FailureTypeCode::canonical($failureType->code), 0),
+                    ],
+                )
+                ->values();
+        }
+
+        $installationPackages = collect();
+        if (($filters['type'] ?? null) === 'installation_application') {
+            $installationRequests = $requests
+                ->where('type', 'installation_application')
+                ->map(function (array $row): array {
+                    $catalogType = match ($row['service_type']) {
+                        'FTTH' => 'FTTH',
+                        'CG', 'CG Router' => 'CG Router',
+                        default => null,
+                    };
+
+                    return [...$row, 'catalog_type' => $catalogType];
+                });
+            $catalogTypes = $installationRequests
+                ->filter(fn(array $row): bool => $row['package_product_id'] !== null && $row['catalog_type'] !== null)
+                ->pluck('catalog_type')
+                ->unique();
+            $catalogs = $catalogTypes->mapWithKeys(
+                fn(string $catalogType): array => [
+                    $catalogType => collect($productCatalog->productsForServiceType($catalogType))->keyBy('productID'),
+                ],
+            );
+
+            $installationPackages = $installationRequests
+                ->map(function (array $row) use ($catalogs): array {
+                    $product =
+                        $row['package_product_id'] !== null && $row['catalog_type'] !== null
+                            ? $catalogs->get($row['catalog_type'])?->get($row['package_product_id'])
+                            : null;
+
+                    return [
+                        'name' => $product['productName'] ?? $row['package_name'],
+                        'speed' => $product['productSpeed'] ?? $row['package_speed'],
+                        'count' => 1,
+                        'quantity' => $row['quantity'],
+                    ];
+                })
+                ->groupBy(fn(array $row): string => json_encode([$row['name'], $row['speed']], JSON_THROW_ON_ERROR))
+                ->map(
+                    fn(Collection $group) => [
+                        'name' => $group->first()['name'],
+                        'speed' => $group->first()['speed'],
+                        'count' => $group->count(),
+                        'quantity' => $group->sum('quantity'),
+                    ],
+                )
+                ->sortByDesc('count')
+                ->values();
+        }
+
+        $changePlanPackages =
+            ($filters['type'] ?? null) === 'change_plan'
+                ? $requests
+                    ->groupBy(
+                        fn(array $row) => json_encode(
+                            [$row['service_type'], $row['current_package_detail'], $row['new_package_detail']],
+                            JSON_THROW_ON_ERROR,
+                        ),
+                    )
+                    ->map(
+                        fn(Collection $group) => [
+                            'service_type' => $group->first()['service_type'],
+                            'current_package_detail' => $group->first()['current_package_detail'],
+                            'new_package_detail' => $group->first()['new_package_detail'],
+                            'count' => $group->count(),
+                        ],
+                    )
+                    ->sortByDesc('count')
+                    ->values()
+                : collect();
 
         // Status totals use the union of statuses declared by the five request models' enums, not a guessed list.
         $requestStatuses = collect($availableStatuses)
@@ -140,9 +294,14 @@ class ServiceRequestController extends Controller
                 'total_requests' => $requests->count(),
                 'pending_requests' => $pendingCount,
                 'completed_requests' => $completedCount,
+                'cancelled_requests' => $cancelledCount,
             ],
             'request_volume' => $this->requestVolume($requests, $start, $end, $mode),
             'request_types' => $requestTypes,
+            'service_types' => $serviceTypes,
+            'failure_types' => $failureTypes,
+            'installation_packages' => $installationPackages,
+            'change_plan_packages' => $changePlanPackages,
             'request_statuses' => $requestStatuses,
         ]);
     }

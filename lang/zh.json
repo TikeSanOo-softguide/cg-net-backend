@@ -630,7 +630,8 @@
         "view_all_transactions": "查看所有交易",
         "yes": "是",
         "address": "地址",
-        "due_date": "到期日期"
+        "due_date": "到期日期",
+        "more_selected": "已选择更多"
     },
     "csv": {
         "import_errors": {
@@ -1802,6 +1803,35 @@
             "load": "无法加载服务工单报告。",
             "network": "网络错误导致报告无法加载。"
         },
+        "failure_types": {
+            "description": "按故障类型统计报修申请",
+            "empty": "尚未配置故障类型。",
+            "title": "故障类型"
+        },
+        "installation_packages": {
+            "description": "按所选套餐统计安装申请",
+            "title": "申请安装的套餐",
+            "tooltip": {
+                "count": "数量",
+                "package_name": "套餐名称",
+                "total": "总计",
+                "total_quantity": "总数量",
+                "total_requests": "申请总数"
+            }
+        },
+        "change_plan_packages": {
+            "current_package": "当前套餐",
+            "current_package_filter_placeholder": "选择当前套餐",
+            "current_service_type": "当前服务类型",
+            "description": "按服务类型和套餐组合统计套餐变更申请",
+            "empty": "所选筛选条件没有套餐变更申请。",
+            "new_package": "新套餐",
+            "new_package_filter_placeholder": "选择新套餐",
+            "no": "序号",
+            "request_count": "申请数量",
+            "request_package_service_type": "申请套餐类型",
+            "title": "套餐变更申请"
+        },
         "filters": {
             "all_request_types": "所有工单类型",
             "all_statuses": "所有状态",
@@ -1816,15 +1846,6 @@
             "yearly": "按年"
         },
         "loading_chart": "正在加载图表",
-        "resolution": {
-            "average": "平均处理时长",
-            "description": "从工单创建到最近一次最终状态更新的平均时长",
-            "empty": "所选筛选条件没有处理数据。",
-            "loading": "正在加载处理分析",
-            "request_type": "工单类型",
-            "title": "处理分析",
-            "total": "总数"
-        },
         "statuses": {
             "description": "按当前状态分组的工单",
             "empty": "所选筛选条件没有状态数据。",
@@ -1832,12 +1853,14 @@
         },
         "summary": {
             "completed_note": "已批准的工单",
-            "completed_requests": "已完成工单",
             "no_requests": "此周期内没有工单",
             "pending_note": "当前审核中",
-            "pending_requests": "待处理工单",
             "total_note": "此周期内的工单",
-            "total_requests": "工单总数"
+            "cancelled_note": "已取消的申请"
+        },
+        "service_types": {
+            "description": "按各请求表中记录的服务类型统计工单",
+            "title": "服务类型"
         },
         "types": {
             "change_password": "密码变更",
