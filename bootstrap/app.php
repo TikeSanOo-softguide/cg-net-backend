@@ -1,38 +1,39 @@
 <?php
 
 use App\Enums\SecurityLogEvent;
+use App\Exceptions\ApiMessageException;
+use App\Http\Middleware\EnsureAdminIsActive;
+use App\Http\Middleware\EnsureCustomerAccountIsActive;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SetLocale;
+use App\Services\SecurityLog\SecurityLogService;
 use App\Support\AdminHome;
+use App\Support\ApiAuthErrorResponse;
+use App\Support\ApiFrameworkErrorResponse;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Laravel\Fortify\Fortify;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
 use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
 use Symfony\Component\HttpFoundation\Response;
-use App\Services\SecurityLog\SecurityLogService;
-
-use App\Exceptions\ApiMessageException;
-use App\Support\ApiAuthErrorResponse;
-use App\Support\ApiFrameworkErrorResponse;
-use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Auth\AuthenticationException;
-use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
+
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
-        web: __DIR__ . '/../routes/web.php',
-        api: __DIR__ . '/../routes/api.php',
-        commands: __DIR__ . '/../routes/console.php',
-        channels: __DIR__ . '/../routes/channels.php',
+        web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php',
+        commands: __DIR__.'/../routes/console.php',
+        channels: __DIR__.'/../routes/channels.php',
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        // $middleware->trustProxies(at: env('TRUSTED_PROXIES', '*'));
         $middleware->web(append: [SetLocale::class, HandleInertiaRequests::class]);
         $middleware->statefulApi();
 
@@ -40,14 +41,15 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => RoleMiddleware::class,
             'permission' => PermissionMiddleware::class,
             'role_or_permission' => RoleOrPermissionMiddleware::class,
-            'admin.active' => \App\Http\Middleware\EnsureAdminIsActive::class,
+            'admin.active' => EnsureAdminIsActive::class,
+            'customer.active' => EnsureCustomerAccountIsActive::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->shouldRenderJsonWhen(fn(Request $request) => $request->is('api/*') || $request->expectsJson());
+        $exceptions->shouldRenderJsonWhen(fn (Request $request) => $request->is('api/*') || $request->expectsJson());
 
         $exceptions->render(function (ApiMessageException $exception, Request $request) {
-            if (!$request->is('api/*')) {
+            if (! $request->is('api/*')) {
                 return null;
             }
 
@@ -59,7 +61,7 @@ return Application::configure(basePath: dirname(__DIR__))
         });
 
         $exceptions->render(function (AuthenticationException $exception, Request $request) {
-            if (!ApiAuthErrorResponse::shouldHandleAuthentication($request, $exception)) {
+            if (! ApiAuthErrorResponse::shouldHandleAuthentication($request, $exception)) {
                 return null;
             }
 
@@ -71,7 +73,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
             $isStorageUrl = $request->is('storage/*') || str_contains($request->path(), 'storage/');
 
-            if (in_array($statusCode, [401, 403], true) && !$isStorageUrl) {
+            if (in_array($statusCode, [401, 403], true) && ! $isStorageUrl) {
                 app(SecurityLogService::class)->record(
                     event: SecurityLogEvent::UnauthorizedAccess,
                     actor: $request->user(),
@@ -102,7 +104,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 $exception instanceof AuthorizationException ||
                 ($exception instanceof HttpException && $exception->getStatusCode() === 403);
 
-            if ($isForbidden && $request->user() && !$request->is('api/*') && !$request->expectsJson()) {
+            if ($isForbidden && $request->user() && ! $request->is('api/*') && ! $request->expectsJson()) {
                 $home = AdminHome::path($request->user());
 
                 if ($home !== '/login' && $request->path() !== ltrim($home, '/')) {
@@ -110,7 +112,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 }
             }
 
-            if ($response->getStatusCode() === 404 && !$request->is('api/*') && !$request->expectsJson()) {
+            if ($response->getStatusCode() === 404 && ! $request->is('api/*') && ! $request->expectsJson()) {
                 Inertia::share(app(HandleInertiaRequests::class)->share($request));
 
                 return Inertia::render('Errors/NotFound')->toResponse($request)->setStatusCode(404);

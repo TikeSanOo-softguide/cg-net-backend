@@ -1,4 +1,41 @@
 {
+    "account_deletion": {
+        "body": "验证手机号后，登录会立即停用。姓名、手机号、地址、聊天内容和设备令牌等个人资料将被匿名化或删除。钱包、充值、账单和套餐购买记录在财务或运营记录必须保留时，可去除原始标识后保存。在法律与会计要求确认之前，此处不会公布保存期限。",
+        "challenge_invalid": "此验证已失效或过期，请重新获取验证码。",
+        "code_digits": "验证码必须是 6 位数字。",
+        "code_required": "请输入验证码。",
+        "completed_at": "完成时间",
+        "confirm": "我理解这将永久删除我的 Chen Guang 账户。",
+        "confirm_accepted": "请确认您要永久删除此账户。",
+        "delete": "删除账户",
+        "description": "无需打开应用，即可申请永久删除您的 Chen Guang / Chen Guang 客户账户。",
+        "generic_notice": "如果该手机号存在 Chen Guang 账户，删除请求已处理。",
+        "otp_invalid": "验证码无效或已过期。",
+        "otp_send_failed": "无法发送验证码，请稍后重试。",
+        "phone": "手机号",
+        "phone_required": "请输入手机号。",
+        "phone_unsupported": "不支持此手机号。",
+        "reference": "参考编号",
+        "requested_at": "申请时间",
+        "send_code": "发送验证码",
+        "status": "状态",
+        "status_completed": "已完成",
+        "status_completed_message": "账户删除已完成。登录已停用，个人资料已被删除或匿名化。",
+        "status_failed": "失败",
+        "status_failed_message": "账户删除尚未完成。请携带参考编号联系支持人员。",
+        "status_not_found": "找不到该参考编号对应的删除请求。",
+        "status_pending": "待处理",
+        "status_pending_message": "删除请求已受理。正在移除个人资料，登录已停用。",
+        "status_processing": "处理中",
+        "status_processing_message": "正在删除账户。登录已停用。",
+        "status_title": "删除请求状态",
+        "submitted": "删除请求已受理。如需协助，请保存此参考编号。",
+        "support": "支持",
+        "support_empty": "请通过 Chen Guang 公布的 Chen Guang 支持电话联系我们。",
+        "title": "Chen Guang 账户删除",
+        "too_many_requests": "尝试次数过多，请稍后再试。",
+        "verification_code": "验证码"
+    },
     "activity_logs": {
         "additional_filters": "更多筛选",
         "admin": "管理员",
@@ -811,7 +848,7 @@
     },
     "dashboard": {
         "active_broadband_accounts": "活跃宽带账户",
-        "active_packages": "未到期CG-NET网卡数",
+        "active_packages": "未到期Chen Guang网卡数",
         "bulk_delete_description": "这些请求将从仪表盘列表中移除。",
         "bulk_delete_failed": "无法删除所选服务请求。",
         "bulk_delete_partial": "部分所选服务请求无法删除。",
@@ -857,7 +894,7 @@
         "type": "类型",
         "users": "用户",
         "welcome_back": "欢迎回来",
-        "wifi_package_orders": "CG-NET 网卡购买订单"
+        "wifi_package_orders": "Chen Guang 网卡购买订单"
     },
     "eod_report": {
         "account": "总账科目",
@@ -1093,7 +1130,7 @@
         "notification_templates_description": "编辑可重复使用的多语言通知内容。",
         "notifications": "通知",
         "package_management": "软件包",
-        "package_orders": "CG-NET 网卡订单",
+        "package_orders": "Chen Guang 网卡订单",
         "package_orders_description": "查看客户购买的网卡记录",
         "packages": "套餐",
         "packages_description": "搜索、筛选并管理互联网套餐。",
@@ -1322,9 +1359,9 @@
                 "relocation_approved": "移机申请已批准",
                 "change_password_approved": "WiFi 密码申请已批准",
                 "change_plan_approved": "套餐变更已批准",
-                "package_order_completed": "CG-NET 套餐购买成功",
-                "package_order_processing": "CG-NET 套餐购买处理中",
-                "package_order_refunded": "CG-NET 套餐购买已退款"
+                "package_order_completed": "Chen Guang 套餐购买成功",
+                "package_order_processing": "Chen Guang 套餐购买处理中",
+                "package_order_refunded": "Chen Guang 套餐购买已退款"
             },
             "updated": "通知模板已更新。",
             "validation": {
@@ -1343,7 +1380,7 @@
     "package_orders": {
         "activation_result_code": "激活结果代码",
         "completed_at": "完成时间",
-        "cg_net_account": "CG-NET账户",
+        "cg_net_account": "Chen Guang账户",
         "expires_at": "到期时间",
         "external_response": "外部服务响应",
         "failure_reason": "失败 / 对账备注",
@@ -2645,7 +2682,7 @@
             "ftth_bill": "FTTH 续费订单",
             "refund": "退款",
             "topup": "充值",
-            "wifi_package": "CG-NET 网卡购买订单"
+            "wifi_package": "Chen Guang 网卡购买订单"
         }
     },
     "type": {

@@ -48,11 +48,10 @@ class LoginController extends Controller
 
                 return $result;
             });
-        } catch (ValidationException | HttpExceptionInterface $e) {
+        } catch (ValidationException|HttpExceptionInterface $e) {
             $reason = match (true) {
                 $e instanceof HttpExceptionInterface && $e->getStatusCode() === 429 => 'Too many login attempts',
-                $e instanceof HttpExceptionInterface && $e->getStatusCode() === 409
-                    => 'Account already has an active session',
+                $e instanceof HttpExceptionInterface && $e->getStatusCode() === 409 => 'Account already has an active session',
                 default => 'Invalid credentials or inactive account',
             };
 
@@ -109,13 +108,13 @@ class LoginController extends Controller
         $hasActiveToken =
             $user
                 ?->tokens()
-                ->where(fn($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+                ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
                 ->exists() ?? false;
 
-        $isBound = $hasActiveToken && $boundDeviceId !== null && !$isReviewer;
+        $isBound = $hasActiveToken && $boundDeviceId !== null && ! $isReviewer;
         $sameDevice = $isBound && hash_equals($boundDeviceId, $request->validated('device_id'));
 
-        $showAlert = $hasActiveToken && !$sameDevice && !$isReviewer;
+        $showAlert = $hasActiveToken && ! $sameDevice && ! $isReviewer;
         $payload = [
             'show_alert' => $showAlert,
             'device_name' => $showAlert ? $this->signedInDeviceName($user) : null,
@@ -124,11 +123,14 @@ class LoginController extends Controller
         if ($user !== null && $user->status == UserStatus::Deactivated) {
             return response()->json(ApiMessage::attach(MessageCode::UserDeactivated, $payload), 403);
         }
+        if ($user !== null && $user->status == UserStatus::Deleted) {
+            return response()->json(ApiMessage::attach(MessageCode::UserDeleted, $payload), 403);
+        }
         if ($user !== null && $user->status == UserStatus::Suspended) {
             return response()->json(ApiMessage::attach(MessageCode::UserSuspended, $payload), 403);
         }
 
-        if ($isBound && !$sameDevice) {
+        if ($isBound && ! $sameDevice) {
             return response()->json(ApiMessage::attach(MessageCode::AuthAlreadySignedIn, $payload), 403);
         }
 

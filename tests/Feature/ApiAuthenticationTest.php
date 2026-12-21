@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\UserStatus;
+use App\Enums\WalletStatus;
 use App\Models\SecurityLog;
 use App\Models\User;
 use App\Models\UserLog;
@@ -11,6 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\PersonalAccessToken;
 use Tests\TestCase;
 
@@ -71,7 +73,7 @@ class ApiAuthenticationTest extends TestCase
         $this->assertDatabaseHas('ledger_accounts', [
             'wallet_id' => $user->wallet->id,
             'type' => 'liability',
-            'code' => 'CUST-' . $user->wallet->id,
+            'code' => 'CUST-'.$user->wallet->id,
         ]);
     }
 
@@ -168,7 +170,7 @@ class ApiAuthenticationTest extends TestCase
         ]);
         $wallet = $user->wallet()->create([
             'balance' => 0,
-            'status' => \App\Enums\WalletStatus::Active,
+            'status' => WalletStatus::Active,
             'version' => 0,
             'created_by' => $user->id,
         ]);
@@ -223,8 +225,8 @@ class ApiAuthenticationTest extends TestCase
         config()->set('auth_api.reviewer_login.enabled', true);
         config()->set('auth_api.reviewer_login.phone', self::PHONE);
         $user = User::factory()->create(['phone' => self::PHONE, 'password' => '123456']);
-        RateLimiter::hit('auth:otp:security:request:' . hash('sha256', self::PHONE), 3600);
-        RateLimiter::hit('otp:resend:' . hash('sha256', self::PHONE), 60);
+        RateLimiter::hit('auth:otp:security:request:'.hash('sha256', self::PHONE), 3600);
+        RateLimiter::hit('otp:resend:'.hash('sha256', self::PHONE), 60);
 
         $request = $this->postJson('/api/auth/otp/request', ['phone' => '+95922345678'])
             ->assertAccepted()
@@ -261,8 +263,8 @@ class ApiAuthenticationTest extends TestCase
         config()->set('auth_api.reviewer_login.phone', self::PHONE);
         config()->set('otp.rate_limits.login.max_attempts', 1);
         $user = User::factory()->create(['phone' => self::PHONE, 'password' => '123456']);
-        RateLimiter::hit('auth:login:user:' . hash('sha256', self::PHONE), 60);
-        RateLimiter::hit('auth:login:user:' . hash('sha256', self::PHONE), 60);
+        RateLimiter::hit('auth:login:user:'.hash('sha256', self::PHONE), 60);
+        RateLimiter::hit('auth:login:user:'.hash('sha256', self::PHONE), 60);
         $request = $this->postJson('/api/auth/otp/request', ['phone' => self::PHONE])->assertAccepted();
 
         $this->postJson('/api/auth/login', [
@@ -279,7 +281,7 @@ class ApiAuthenticationTest extends TestCase
         config()->set('otp.rate_limits.login_ip.max_attempts', 1);
         User::factory()->create(['phone' => self::PHONE, 'password' => '123456']);
         $request = $this->postJson('/api/auth/otp/request', ['phone' => self::PHONE])->assertAccepted();
-        $ipKey = 'auth:login:ip:' . hash('sha256', '127.0.0.1');
+        $ipKey = 'auth:login:ip:'.hash('sha256', '127.0.0.1');
         RateLimiter::hit($ipKey, 60);
         RateLimiter::hit($ipKey, 60);
 
@@ -573,8 +575,17 @@ class ApiAuthenticationTest extends TestCase
         $user->createToken('flutter');
         $user->deviceTokens()->create(['token' => 'device-token', 'platform' => 'android']);
 
+        $otp = $this->actingAs($user, 'sanctum')
+            ->postJson('/api/customer/deactivate/otp', ['password' => '123456'])
+            ->assertAccepted()
+            ->json();
+
         $this->actingAs($user, 'sanctum')
-            ->postJson('/api/customer/deactivate', ['password' => '123456'])
+            ->postJson('/api/customer/deactivate', [
+                'password' => '123456',
+                'challenge_id' => $otp['challenge_id'],
+                'code' => $otp['debug_otp'],
+            ])
             ->assertOk()
             ->assertJsonPath('message', 'Account deactivated successfully.');
 
@@ -588,7 +599,7 @@ class ApiAuthenticationTest extends TestCase
         $user = User::factory()->create(['password' => '123456']);
 
         $this->actingAs($user, 'sanctum')
-            ->postJson('/api/customer/deactivate', ['password' => '654321'])
+            ->postJson('/api/customer/deactivate/otp', ['password' => '654321'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('password');
 
@@ -883,7 +894,7 @@ class ApiAuthenticationTest extends TestCase
     public function test_expired_otp_challenge_cannot_be_verified(): void
     {
         $challenge = $this->requestOtp('+95922345678');
-        Cache::forget('auth:otp:challenge:' . hash('sha256', $challenge['challenge_id']));
+        Cache::forget('auth:otp:challenge:'.hash('sha256', $challenge['challenge_id']));
 
         $this->postJson('/api/auth/otp/verify', [
             'challenge_id' => $challenge['challenge_id'],
@@ -995,7 +1006,7 @@ class ApiAuthenticationTest extends TestCase
     {
         foreach (range(1, 3) as $sent) {
             $this->requestOtp('+95922345678');
-            RateLimiter::clear('otp:resend:' . hash('sha256', self::PHONE));
+            RateLimiter::clear('otp:resend:'.hash('sha256', self::PHONE));
         }
 
         $this->postJson('/api/auth/otp/request', ['phone' => '+95922345678'])
@@ -1014,7 +1025,7 @@ class ApiAuthenticationTest extends TestCase
 
             if ($attempt < 4) {
                 $response->assertAccepted();
-                RateLimiter::clear('otp:resend:' . hash('sha256', $user->phone));
+                RateLimiter::clear('otp:resend:'.hash('sha256', $user->phone));
             } else {
                 $response->assertTooManyRequests();
             }
@@ -1032,7 +1043,7 @@ class ApiAuthenticationTest extends TestCase
     {
         // Unknown POST paths answer 404 or 405 (the web fallback route is GET-only); never a success.
         foreach (['request-otp', 'verify-otp', 'complete'] as $path) {
-            $status = $this->postJson('/api/auth/register/' . $path, ['phone' => '+95922345678'])->getStatusCode();
+            $status = $this->postJson('/api/auth/register/'.$path, ['phone' => '+95922345678'])->getStatusCode();
 
             $this->assertContains($status, [404, 405]);
         }
@@ -1041,9 +1052,9 @@ class ApiAuthenticationTest extends TestCase
     public function test_mock_provider_does_not_expose_code_in_production(): void
     {
         config()->set('otp.mock.expose_code', true);
-        app()->detectEnvironment(fn() => 'production');
+        app()->detectEnvironment(fn () => 'production');
 
-        $provider = new MockOtpProvider();
+        $provider = new MockOtpProvider;
         $challenge = $provider->send('+95922345678');
 
         $this->assertNull($challenge->debugCode);
@@ -1076,7 +1087,7 @@ class ApiAuthenticationTest extends TestCase
             ->json();
     }
 
-    private function registerNewUser(): \Illuminate\Testing\TestResponse
+    private function registerNewUser(): TestResponse
     {
         $verify = $this->verifyOtpFor('+95922345678');
 

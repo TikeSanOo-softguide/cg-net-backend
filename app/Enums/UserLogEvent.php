@@ -27,11 +27,13 @@ enum UserLogEvent: string
     case UpdateChangePlanRequest = 'update_change_plan_request';
     case CancelChangePlanRequest = 'cancel_change_plan_request';
     case DeleteChangePlanRequest = 'delete_change_plan_request';
+    case AccountDeletionRequested = 'account_deletion_requested';
+    case AccountDeletionCompleted = 'account_deletion_completed';
 
     /** @return list<string> */
     public static function values(): array
     {
-        $values = array_map(static fn(self $event): string => $event->value, self::cases());
+        $values = array_map(static fn (self $event): string => $event->value, self::cases());
         sort($values, SORT_STRING);
 
         return $values;

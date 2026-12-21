@@ -9,12 +9,13 @@ use App\Http\Controllers\Api\Category\CategoryController;
 use App\Http\Controllers\Api\ChatFlow\ChatFlowController;
 use App\Http\Controllers\Api\Contact\ContactController;
 use App\Http\Controllers\Api\Contact\SocialLinkController;
+use App\Http\Controllers\Api\Customer\AccountDeletionController;
 use App\Http\Controllers\Api\Customer\ProfileController;
 use App\Http\Controllers\Api\DeviceToken\DeviceTokenController;
-use App\Http\Controllers\Api\InternetBill\InternetBillController;
 use App\Http\Controllers\Api\Gallery\GalleryController;
 use App\Http\Controllers\Api\Geocoding\ForwardGeocodeController;
 use App\Http\Controllers\Api\Geocoding\ReverseGeocodeController;
+use App\Http\Controllers\Api\InternetBill\InternetBillController;
 use App\Http\Controllers\Api\News\NewsController;
 use App\Http\Controllers\Api\Notification\AnnouncementController;
 use App\Http\Controllers\Api\Notification\InboxController;
@@ -99,7 +100,7 @@ Route::prefix('general-settings')->group(function () {
     Route::get('/support-contact', [GeneralSettingController::class, 'supportContact']);
 });
 
-Route::middleware(['auth:sanctum', 'throttle:60,1'])->group(function () {
+Route::middleware(['auth:sanctum', 'customer.active', 'throttle:60,1'])->group(function () {
     Route::post('/auth/logout', [LoginController::class, 'logout']);
 
     Route::prefix('customer')->group(function () {
@@ -108,7 +109,10 @@ Route::middleware(['auth:sanctum', 'throttle:60,1'])->group(function () {
         Route::patch('/profile', [ProfileController::class, 'update']);
         Route::get('/notification-preferences', [ProfileController::class, 'getNotificationPreferences']);
         Route::patch('/notification-preferences', [ProfileController::class, 'updateNotificationPreferences']);
+        Route::post('/deactivate/otp', [ProfileController::class, 'requestDeactivateOtp']);
         Route::post('/deactivate', [ProfileController::class, 'deactivate']);
+        Route::post('/delete/otp', [AccountDeletionController::class, 'requestOtp']);
+        Route::post('/delete', [AccountDeletionController::class, 'destroy']);
         Route::get('/packages', [ProfileController::class, 'packageIds']);
         Route::get('/packages/{customerPackageId}/credentials', [
             ProfileController::class,
@@ -225,5 +229,5 @@ Route::middleware(['auth:sanctum', 'throttle:60,1'])->group(function () {
 Broadcast::routes(['middleware' => ['auth:web,sanctum']]);
 
 if (app()->isLocal()) {
-    require __DIR__ . '/dev.php';
+    require __DIR__.'/dev.php';
 }

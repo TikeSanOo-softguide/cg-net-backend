@@ -16,6 +16,7 @@ return [
     'middleware' => ['web', 'auth:web'],
     'waits' => [
         'redis:default' => 60,
+        'redis:account-deletion' => 60,
         'redis:top-up-cards' => 60,
         'redis:reports' => 120,
     ],
@@ -70,6 +71,15 @@ return [
             'timeout' => 540,
             'memory' => 256,
         ],
+        'supervisor-account-deletion' => [
+            'connection' => 'redis',
+            'queue' => ['account-deletion'],
+            'balance' => 'simple',
+            'processes' => 1,
+            'tries' => 5,
+            'timeout' => 120,
+            'memory' => 128,
+        ],
     ],
     'environments' => [
         'production' => [
@@ -111,6 +121,15 @@ return [
                 'timeout' => 540,
                 'memory' => 256,
             ],
+            'supervisor-account-deletion' => [
+                'connection' => 'redis',
+                'queue' => ['account-deletion'],
+                'balance' => 'simple',
+                'processes' => 1,
+                'tries' => 5,
+                'timeout' => 120,
+                'memory' => 128,
+            ],
         ],
         'local' => [
             'supervisor-top-up-cards' => [
@@ -148,6 +167,15 @@ return [
                 'tries' => 1,
                 'timeout' => 540,
                 'memory' => 256,
+            ],
+            'supervisor-account-deletion' => [
+                'connection' => 'redis',
+                'queue' => ['account-deletion'],
+                'balance' => 'simple',
+                'processes' => 1,
+                'tries' => 5,
+                'timeout' => 120,
+                'memory' => 128,
             ],
         ],
     ],

@@ -18,6 +18,8 @@ class DeactivateAccountRequest extends FormRequest
     {
         return [
             'password' => ['required', 'string', 'regex:/^\d{6}$/'],
+            'challenge_id' => ['required', 'string', 'size:64'],
+            'code' => ['required', 'digits:6'],
         ];
     }
 }

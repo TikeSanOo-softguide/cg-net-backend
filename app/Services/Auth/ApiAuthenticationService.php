@@ -28,7 +28,9 @@ use Illuminate\Support\Facades\RateLimiter;
 final class ApiAuthenticationService
 {
     public const STEP_PASSWORD = 'password';
+
     public const STEP_REGISTER = 'register';
+
     public const STEP_AUTHENTICATED = 'authenticated';
 
     private const RESTRICTED_USER_STATUSES = [UserStatus::Suspended];
@@ -59,7 +61,7 @@ final class ApiAuthenticationService
 
     public function requestReviewerVerificationToken(string $phone): ?string
     {
-        if (!$this->isReviewerPhone($phone)) {
+        if (! $this->isReviewerPhone($phone)) {
             return null;
         }
 
@@ -99,6 +101,10 @@ final class ApiAuthenticationService
             ];
         }
 
+        if ($user->status === UserStatus::Deleted) {
+            throw new ApiMessageException(MessageCode::UserDeleted, 403);
+        }
+
         if (config('auth_api.require_password_on_login', true)) {
             return ['next_step' => self::STEP_PASSWORD, 'verification_token' => $verificationToken];
         }
@@ -133,7 +139,7 @@ final class ApiAuthenticationService
     {
         return $this->otp->consumeVerificationToken(
             $verificationToken,
-            fn(string $phone): array => $this->loginWithPassword($phone, $password, $ip, $deviceId),
+            fn (string $phone): array => $this->loginWithPassword($phone, $password, $ip, $deviceId),
             (int) config('auth_api.max_password_attempts', 5),
         );
     }
@@ -146,7 +152,7 @@ final class ApiAuthenticationService
                 return DB::transaction(function () use ($phone, $data): array {
                     $existingUser = User::withTrashed()->where('phone', $phone)->first();
 
-                    if ($existingUser && !$existingUser->trashed()) {
+                    if ($existingUser && ! $existingUser->trashed()) {
                         throw new ApiMessageException(MessageCode::AuthRegistrationInUse);
                     }
 
@@ -165,8 +171,8 @@ final class ApiAuthenticationService
     /** @return array{user: User, token: string, expires_at: CarbonInterface} */
     private function loginWithPassword(string $phone, string $password, string $ip, string $deviceId): array
     {
-        $accountKey = 'auth:login:user:' . hash('sha256', $phone);
-        $ipKey = 'auth:login:ip:' . hash('sha256', $ip);
+        $accountKey = 'auth:login:user:'.hash('sha256', $phone);
+        $ipKey = 'auth:login:ip:'.hash('sha256', $ip);
         $accountMaxAttempts = (int) config('otp.rate_limits.login.max_attempts');
         $ipMaxAttempts = (int) config('otp.rate_limits.login_ip.max_attempts', $accountMaxAttempts);
         $decaySeconds = (int) config('otp.rate_limits.login.decay_seconds');
@@ -174,7 +180,7 @@ final class ApiAuthenticationService
         $isReviewer = $this->isReviewerPhone($phone);
 
         if (
-            (!$isReviewer && RateLimiter::tooManyAttempts($accountKey, $accountMaxAttempts)) ||
+            (! $isReviewer && RateLimiter::tooManyAttempts($accountKey, $accountMaxAttempts)) ||
             RateLimiter::tooManyAttempts($ipKey, $ipMaxAttempts)
         ) {
             throw new ApiMessageException(MessageCode::AuthLoginTooManyAttempts, 429, [
@@ -186,7 +192,7 @@ final class ApiAuthenticationService
             ]);
         }
 
-        if (!$isReviewer) {
+        if (! $isReviewer) {
             RateLimiter::hit($accountKey, $decaySeconds);
         }
         RateLimiter::hit($ipKey, $ipDecaySeconds);
@@ -194,12 +200,16 @@ final class ApiAuthenticationService
         $session = DB::transaction(function () use ($phone, $password, $deviceId): array {
             $user = User::query()->where('phone', $phone)->lockForUpdate()->first();
 
-            if (!$user || !Hash::check($password, $user->getAuthPassword())) {
-                throw new InvalidCredentialsException();
+            if (! $user || ! Hash::check($password, $user->getAuthPassword())) {
+                throw new InvalidCredentialsException;
             }
 
             if ($user->status === UserStatus::Deactivated) {
                 throw new ApiMessageException(MessageCode::UserDeactivated, 403);
+            }
+
+            if ($user->status === UserStatus::Deleted) {
+                throw new ApiMessageException(MessageCode::UserDeleted, 403);
             }
 
             if ($user->status === UserStatus::Suspended) {
@@ -207,7 +217,7 @@ final class ApiAuthenticationService
             }
 
             if ($user->status !== UserStatus::Active) {
-                throw new InvalidCredentialsException();
+                throw new InvalidCredentialsException;
             }
 
             $this->assertDeviceAllowed($user, $deviceId);
@@ -215,7 +225,7 @@ final class ApiAuthenticationService
             return $this->openSession($user);
         });
 
-        if (!$isReviewer) {
+        if (! $isReviewer) {
             RateLimiter::clear($accountKey);
         }
         RateLimiter::clear($ipKey);
@@ -231,16 +241,16 @@ final class ApiAuthenticationService
 
         $hasActiveToken = $user
             ->tokens()
-            ->where(fn($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+            ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
             ->exists();
 
-        if (!$hasActiveToken) {
+        if (! $hasActiveToken) {
             return;
         }
 
         $boundDeviceId = UserLog::latestAuthenticationEventFor($user)?->deviceId();
 
-        if ($boundDeviceId !== null && !hash_equals($boundDeviceId, $deviceId)) {
+        if ($boundDeviceId !== null && ! hash_equals($boundDeviceId, $deviceId)) {
             throw new ApiMessageException(MessageCode::AuthAlreadySignedIn, 403);
         }
     }
@@ -259,7 +269,7 @@ final class ApiAuthenticationService
     private function openSession(?User $user): array
     {
         if ($user === null || $user->status !== UserStatus::Active) {
-            throw new InvalidCredentialsException();
+            throw new InvalidCredentialsException;
         }
 
         $user->tokens()->delete();
@@ -275,6 +285,10 @@ final class ApiAuthenticationService
     private function restoreExistingUser(User $existingUser, array $data): array
     {
         $wallet = $existingUser->wallet()->withTrashed()->first();
+
+        if ($existingUser->deletion_status !== null || $existingUser->status === UserStatus::Deleted) {
+            throw new ApiMessageException(MessageCode::UserDeleted, 403);
+        }
 
         if ($this->isRestrictedForReRegistration($existingUser, $wallet)) {
             throw new ApiMessageException(MessageCode::AuthAccountRestricted);

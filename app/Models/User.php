@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\AccountDeletionStatus;
 use App\Enums\NotificationCategory;
 use App\Enums\UserStatus;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -30,6 +31,11 @@ use LogicException;
         'system_enabled',
         'promotion_enabled',
         'general_enabled',
+        'deletion_status',
+        'deletion_requested_at',
+        'deletion_completed_at',
+        'deletion_reference',
+        'deletion_failure_reason',
     ]),
 ]
 #[Hidden(['password', 'remember_token'])]
@@ -40,11 +46,20 @@ class User extends Authenticatable
 
     protected static function booted(): void
     {
-        static::deleting(function (): never {
-            throw new LogicException('Customer accounts cannot be deleted. Suspend the account instead.');
+        static::deleting(function (User $user): void {
+            if ($user->isForceDeleting()) {
+                throw new LogicException('Customer accounts cannot be force deleted.');
+            }
+
+            if (
+                $user->status !== UserStatus::Deleted ||
+                $user->deletion_status !== AccountDeletionStatus::Completed
+            ) {
+                throw new LogicException('Customer accounts can only be soft-deleted after account deletion completes.');
+            }
         });
         static::forceDeleting(function (): never {
-            throw new LogicException('Customer accounts cannot be deleted. Suspend the account instead.');
+            throw new LogicException('Customer accounts cannot be force deleted.');
         });
 
         // API tokens live on a long sliding window, so account changes that should
@@ -52,7 +67,7 @@ class User extends Authenticatable
         static::updated(function (User $user): void {
             if (
                 $user->wasChanged('status') &&
-                in_array($user->status, [UserStatus::Suspended, UserStatus::Deactivated], true)
+                in_array($user->status, [UserStatus::Suspended, UserStatus::Deactivated, UserStatus::Deleted], true)
             ) {
                 $user->revokeSessions();
 
@@ -95,7 +110,7 @@ class User extends Authenticatable
      */
     protected function phone(): Attribute
     {
-        return Attribute::make(set: fn(?string $value): ?string => $value === null ? null : ltrim($value, '+'));
+        return Attribute::make(set: fn (?string $value): ?string => $value === null ? null : ltrim($value, '+'));
     }
 
     protected function casts(): array
@@ -103,6 +118,9 @@ class User extends Authenticatable
         return [
             'password' => 'hashed',
             'status' => UserStatus::class,
+            'deletion_status' => AccountDeletionStatus::class,
+            'deletion_requested_at' => 'datetime',
+            'deletion_completed_at' => 'datetime',
             'announcements_enabled' => 'boolean',
             'system_enabled' => 'boolean',
             'promotion_enabled' => 'boolean',

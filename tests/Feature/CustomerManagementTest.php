@@ -22,11 +22,12 @@ use App\Support\AppPermissions;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Inertia\Testing\AssertableInertia as Assert;
 use LogicException;
 use Maatwebsite\Excel\Facades\Excel;
-use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
@@ -60,7 +61,7 @@ class CustomerManagementTest extends TestCase
             ->get('/customers?search=Aung&sort=name&direction=asc')
             ->assertOk()
             ->assertInertia(
-                fn(Assert $page) => $page
+                fn (Assert $page) => $page
                     ->component('Customer/Index')
                     ->where('filters.search', 'Aung')
                     ->where('filters.sort', 'name')
@@ -75,7 +76,7 @@ class CustomerManagementTest extends TestCase
             ->get('/customers?status=suspended')
             ->assertOk()
             ->assertInertia(
-                fn(Assert $page) => $page
+                fn (Assert $page) => $page
                     ->where('filters.status', 'suspended')
                     ->has('customers.data', 1)
                     ->where('customers.data.0.status', 'suspended')
@@ -87,7 +88,7 @@ class CustomerManagementTest extends TestCase
             ->get('/customers?search=12345678')
             ->assertOk()
             ->assertInertia(
-                fn(Assert $page) => $page
+                fn (Assert $page) => $page
                     ->where('filters.search', '12345678')
                     ->has('customers.data', 1)
                     ->where('customers.data.0.id', $match->id)
@@ -115,7 +116,7 @@ class CustomerManagementTest extends TestCase
             ->get('/customers?service_type=FTTH')
             ->assertOk()
             ->assertInertia(
-                fn(Assert $page) => $page
+                fn (Assert $page) => $page
                     ->where('filters.service_type', 'FTTH')
                     ->has('customers.data', 1)
                     ->where('customers.data.0.id', $ftth->id),
@@ -125,7 +126,7 @@ class CustomerManagementTest extends TestCase
             ->get('/customers?service_type=CG')
             ->assertOk()
             ->assertInertia(
-                fn(Assert $page) => $page
+                fn (Assert $page) => $page
                     ->where('filters.service_type', 'CG')
                     ->has('customers.data', 1)
                     ->where('customers.data.0.id', $cg->id),
@@ -170,10 +171,10 @@ class CustomerManagementTest extends TestCase
         LedgerTransaction::factory()->create(['wallet_id' => $wallet->id, 'amount' => 5000]);
 
         $this->actingAs($admin, 'web')
-            ->get('/customers/' . $customer->id)
+            ->get('/customers/'.$customer->id)
             ->assertOk()
             ->assertInertia(
-                fn(Assert $page) => $page
+                fn (Assert $page) => $page
                     ->component('Customer/Show')
                     ->where('customer.id', $customer->id)
                     ->where('customer.name', $customer->name)
@@ -205,9 +206,9 @@ class CustomerManagementTest extends TestCase
         $customer->deviceTokens()->create(['token' => 'device-token', 'platform' => 'android']);
 
         $this->actingAs($admin, 'web')
-            ->from('/customers/' . $customer->id)
-            ->delete('/customers/' . $customer->id . '/session')
-            ->assertRedirect('/customers/' . $customer->id)
+            ->from('/customers/'.$customer->id)
+            ->delete('/customers/'.$customer->id.'/session')
+            ->assertRedirect('/customers/'.$customer->id)
             ->assertSessionHas('success', 'customers.session_removed');
 
         $this->assertDatabaseMissing('personal_access_tokens', [
@@ -235,7 +236,7 @@ class CustomerManagementTest extends TestCase
 
         $this->actingAs($admin, 'web')
             ->withHeader('Accept', 'application/json')
-            ->delete('/customers/' . $customer->id . '/session')
+            ->delete('/customers/'.$customer->id.'/session')
             ->assertForbidden();
 
         $this->assertDatabaseHas('personal_access_tokens', [
@@ -247,7 +248,7 @@ class CustomerManagementTest extends TestCase
     public function test_customer_detail_remains_available_when_broadband_service_cannot_be_reached(): void
     {
         $this->configureCgApi();
-        Http::fake(fn() => throw new ConnectionException('DNS lookup failed.'));
+        Http::fake(fn () => throw new ConnectionException('DNS lookup failed.'));
 
         $admin = Admin::factory()->create();
         $customer = User::factory()->create([
@@ -256,10 +257,10 @@ class CustomerManagementTest extends TestCase
         ]);
 
         $this->actingAs($admin, 'web')
-            ->get('/customers/' . $customer->id)
+            ->get('/customers/'.$customer->id)
             ->assertOk()
             ->assertInertia(
-                fn(Assert $page) => $page
+                fn (Assert $page) => $page
                     ->component('Customer/Show')
                     ->where('accountBinding.account_number', null)
                     ->where('accountBinding.address', null),
@@ -292,10 +293,10 @@ class CustomerManagementTest extends TestCase
         );
 
         $this->actingAs($admin, 'web')
-            ->get('/customers/' . $customer->id)
+            ->get('/customers/'.$customer->id)
             ->assertOk()
             ->assertInertia(
-                fn(Assert $page) => $page
+                fn (Assert $page) => $page
                     ->where('wallet.transaction_overview.adjustment.credit.count', 1)
                     ->where('wallet.transaction_overview.adjustment.credit.amount', '500.00')
                     ->where('wallet.transaction_overview.adjustment.debit.count', 1)
@@ -311,10 +312,10 @@ class CustomerManagementTest extends TestCase
         $customer = User::factory()->create(['broadband_account_number' => 'CG12345678']);
 
         $this->actingAs($admin, 'web')
-            ->get('/customers/' . $customer->id . '?transactions=all')
+            ->get('/customers/'.$customer->id.'?transactions=all')
             ->assertOk()
             ->assertInertia(
-                fn(Assert $page) => $page
+                fn (Assert $page) => $page
                     ->component('Customer/Show')
                     ->where('customer.id', $customer->id)
                     ->where('accountBinding', null)
@@ -341,7 +342,7 @@ class CustomerManagementTest extends TestCase
         Excel::fake();
 
         $this->actingAs($admin, 'web')
-            ->get('/customers/' . $customer->id . '/transactions/export?customer_id=' . $otherCustomer->id)
+            ->get('/customers/'.$customer->id.'/transactions/export?customer_id='.$otherCustomer->id)
             ->assertOk();
 
         Excel::assertDownloaded('customer_transactions.xlsx', function ($export) use ($customerTransaction): bool {
@@ -360,7 +361,7 @@ class CustomerManagementTest extends TestCase
         $customer = User::factory()->create();
 
         $this->actingAs($admin, 'web')
-            ->get('/customers/' . $customer->id . '/transactions/export')
+            ->get('/customers/'.$customer->id.'/transactions/export')
             ->assertRedirect();
     }
 
@@ -370,7 +371,7 @@ class CustomerManagementTest extends TestCase
         $customer = User::factory()->create(['status' => UserStatus::Active]);
 
         $this->actingAs($admin, 'web')
-            ->patch('/customers/' . $customer->id . '/status', ['status' => 'suspended'])
+            ->patch('/customers/'.$customer->id.'/status', ['status' => 'suspended'])
             ->assertRedirect();
 
         $this->assertSame(UserStatus::Suspended, $customer->fresh()->status);
@@ -381,7 +382,7 @@ class CustomerManagementTest extends TestCase
         ]);
 
         $this->actingAs($admin, 'web')
-            ->patch('/customers/' . $customer->id . '/status', ['status' => 'active'])
+            ->patch('/customers/'.$customer->id.'/status', ['status' => 'active'])
             ->assertRedirect();
 
         $this->assertSame(UserStatus::Active, $customer->fresh()->status);
@@ -393,7 +394,7 @@ class CustomerManagementTest extends TestCase
         $customer = User::factory()->create(['status' => UserStatus::Deactivated]);
 
         $this->actingAs($admin, 'web')
-            ->patch('/customers/' . $customer->id . '/status', ['status' => 'active'])
+            ->patch('/customers/'.$customer->id.'/status', ['status' => 'active'])
             ->assertRedirect();
 
         $this->assertSame(UserStatus::Active, $customer->fresh()->status);
@@ -410,7 +411,7 @@ class CustomerManagementTest extends TestCase
         $customer = User::factory()->create(['status' => UserStatus::Active]);
 
         $this->actingAs($admin, 'web')
-            ->patch('/customers/' . $customer->id . '/status', ['status' => 'deactivated'])
+            ->patch('/customers/'.$customer->id.'/status', ['status' => 'deactivated'])
             ->assertSessionHasErrors('status');
 
         $this->assertSame(UserStatus::Active, $customer->fresh()->status);
@@ -422,12 +423,12 @@ class CustomerManagementTest extends TestCase
         $customer = User::factory()->create(['status' => UserStatus::Deactivated]);
 
         $this->actingAs($admin, 'web')
-            ->put('/customers/' . $customer->id, [
+            ->put('/customers/'.$customer->id, [
                 'name' => 'Updated Customer',
                 'phone' => $customer->phone,
                 'status' => 'deactivated',
             ])
-            ->assertRedirect('/customers/' . $customer->id);
+            ->assertRedirect('/customers/'.$customer->id);
 
         $this->assertSame('Updated Customer', $customer->fresh()->name);
         $this->assertSame(UserStatus::Deactivated, $customer->fresh()->status);
@@ -441,7 +442,7 @@ class CustomerManagementTest extends TestCase
         $customer->deviceTokens()->create(['token' => 'device-token', 'platform' => 'android']);
 
         $this->actingAs($admin, 'web')
-            ->patch('/customers/' . $customer->id . '/status', ['status' => 'suspended'])
+            ->patch('/customers/'.$customer->id.'/status', ['status' => 'suspended'])
             ->assertRedirect();
 
         $this->assertDatabaseCount('personal_access_tokens', 0);
@@ -456,7 +457,7 @@ class CustomerManagementTest extends TestCase
         $customer = User::factory()->create();
 
         $this->actingAs($admin, 'web')
-            ->post('/customers/' . $customer->id . '/account', [
+            ->post('/customers/'.$customer->id.'/account', [
                 'service_type' => 'CG',
                 'account_number' => '99999999',
             ])
@@ -470,15 +471,15 @@ class CustomerManagementTest extends TestCase
         ]);
 
         $this->actingAs($admin, 'web')
-            ->get('/customers/' . $customer->id)
+            ->get('/customers/'.$customer->id)
             ->assertInertia(
-                fn(Assert $page) => $page
+                fn (Assert $page) => $page
                     ->where('accountBinding.account_number', '99999999')
                     ->where('accountBinding.service_type', 'CG Router'),
             );
 
         $this->actingAs($admin, 'web')
-            ->delete('/customers/' . $customer->id . '/accounts')
+            ->delete('/customers/'.$customer->id.'/accounts')
             ->assertRedirect();
 
         $this->assertNull($customer->fresh()->broadband_account_number);
@@ -499,7 +500,7 @@ class CustomerManagementTest extends TestCase
         ]);
 
         $this->actingAs($admin, 'web')
-            ->post('/customers/' . $customer->id . '/account', [
+            ->post('/customers/'.$customer->id.'/account', [
                 'service_type' => 'CG',
                 'account_number' => '88888888',
             ])
@@ -520,7 +521,7 @@ class CustomerManagementTest extends TestCase
         ]);
 
         $this->actingAs($admin, 'web')
-            ->post('/customers/' . $customer->id . '/account', [
+            ->post('/customers/'.$customer->id.'/account', [
                 'service_type' => 'CG',
                 'account_number' => '99999999',
             ])
@@ -537,7 +538,7 @@ class CustomerManagementTest extends TestCase
         $customer = User::factory()->create(['broadband_account_number' => 'CG88888888']);
 
         $this->actingAs($admin, 'web')
-            ->delete('/customers/' . $customer->id . '/accounts')
+            ->delete('/customers/'.$customer->id.'/accounts')
             ->assertRedirect();
 
         $this->assertNull($customer->fresh()->broadband_account_number);
@@ -562,7 +563,7 @@ class CustomerManagementTest extends TestCase
         $customer = User::query()->where('phone', '95921112222')->first();
 
         $this->assertNotNull($customer);
-        $response->assertRedirect('/customers/' . $customer->id);
+        $response->assertRedirect('/customers/'.$customer->id);
         $this->assertDatabaseHas('users', [
             'name' => 'Hla Hla',
             'phone' => '95921112222',
@@ -595,7 +596,7 @@ class CustomerManagementTest extends TestCase
 
         $this->assertNotNull($customer);
         $this->assertSame('X', $customer->name);
-        $response->assertRedirect('/customers/' . $customer->id);
+        $response->assertRedirect('/customers/'.$customer->id);
     }
 
     public function test_create_rejects_duplicate_phone_numbers(): void
@@ -643,16 +644,16 @@ class CustomerManagementTest extends TestCase
         ]);
 
         $this->actingAs($admin, 'web')
-            ->get('/customers/' . $customer->id . '/edit')
-            ->assertRedirect('/customers/' . $customer->id);
+            ->get('/customers/'.$customer->id.'/edit')
+            ->assertRedirect('/customers/'.$customer->id);
 
         $this->actingAs($admin, 'web')
-            ->put('/customers/' . $customer->id, [
+            ->put('/customers/'.$customer->id, [
                 'name' => 'New Name',
                 'phone' => '+95955556666',
                 'status' => 'suspended',
             ])
-            ->assertRedirect('/customers/' . $customer->id);
+            ->assertRedirect('/customers/'.$customer->id);
 
         $this->assertDatabaseHas('users', [
             'id' => $customer->id,
@@ -677,20 +678,20 @@ class CustomerManagementTest extends TestCase
         $customer->deviceTokens()->create(['token' => 'device-token', 'platform' => 'android']);
 
         $this->actingAs($admin, 'web')
-            ->put('/customers/' . $customer->id, [
+            ->put('/customers/'.$customer->id, [
                 'name' => $customer->name,
                 'phone' => '+95955556666',
                 'status' => 'active',
                 'password' => '654321',
                 'password_confirmation' => '654321',
             ])
-            ->assertRedirect('/customers/' . $customer->id);
+            ->assertRedirect('/customers/'.$customer->id);
 
         $this->assertTrue(Hash::check('654321', $customer->fresh()->password));
         $this->assertDatabaseCount('personal_access_tokens', 0);
         $this->assertDatabaseCount('device_tokens', 0);
 
-        $log = \Illuminate\Support\Facades\DB::table('activity_log')
+        $log = DB::table('activity_log')
             ->where('description', 'customer_updated')
             ->where('subject_id', $customer->id)
             ->first();
@@ -713,16 +714,16 @@ class CustomerManagementTest extends TestCase
         $customer->createToken('flutter');
 
         $this->actingAs($admin, 'web')
-            ->put('/customers/' . $customer->id, [
+            ->put('/customers/'.$customer->id, [
                 'name' => 'Renamed Customer',
                 'phone' => '+95955556666',
                 'status' => 'active',
             ])
-            ->assertRedirect('/customers/' . $customer->id);
+            ->assertRedirect('/customers/'.$customer->id);
 
         $this->assertDatabaseCount('personal_access_tokens', 1);
 
-        $log = \Illuminate\Support\Facades\DB::table('activity_log')
+        $log = DB::table('activity_log')
             ->where('description', 'customer_updated')
             ->where('subject_id', $customer->id)
             ->first();
@@ -737,7 +738,7 @@ class CustomerManagementTest extends TestCase
 
         $this->actingAs($admin, 'web')
             ->from('/customers')
-            ->delete('/customers/' . $customer->id)
+            ->delete('/customers/'.$customer->id)
             ->assertRedirect();
 
         $this->assertNotSoftDeleted($customer);
@@ -766,14 +767,14 @@ class CustomerManagementTest extends TestCase
             $customer->delete();
             $this->fail('Soft deletion should be prohibited.');
         } catch (LogicException $exception) {
-            $this->assertStringContainsString('cannot be deleted', $exception->getMessage());
+            $this->assertStringContainsString('can only be soft-deleted after account deletion completes', $exception->getMessage());
         }
 
         try {
             $customer->forceDelete();
             $this->fail('Hard deletion should be prohibited.');
         } catch (LogicException $exception) {
-            $this->assertStringContainsString('cannot be deleted', $exception->getMessage());
+            $this->assertStringContainsString('cannot be force deleted', $exception->getMessage());
         }
 
         $this->assertDatabaseHas('users', ['id' => $customer->id, 'deleted_at' => null]);
@@ -791,15 +792,14 @@ class CustomerManagementTest extends TestCase
                 PackageOrder::class,
                 TopUpCard::class,
                 Wallet::class,
-            ]
-            as $recordType
+            ] as $recordType
         ) {
-            $record = new $recordType();
+            $record = new $recordType;
             $record->exists = true;
 
             try {
                 $record->delete();
-                $this->fail($recordType . ' deletion should be prohibited.');
+                $this->fail($recordType.' deletion should be prohibited.');
             } catch (LogicException $exception) {
                 $this->assertStringContainsString('cannot be deleted', $exception->getMessage());
             }
@@ -807,7 +807,7 @@ class CustomerManagementTest extends TestCase
             if (method_exists($record, 'forceDelete')) {
                 try {
                     $record->forceDelete();
-                    $this->fail($recordType . ' hard deletion should be prohibited.');
+                    $this->fail($recordType.' hard deletion should be prohibited.');
                 } catch (LogicException $exception) {
                     $this->assertStringContainsString('cannot be deleted', $exception->getMessage());
                 }

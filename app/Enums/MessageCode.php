@@ -96,6 +96,8 @@ enum MessageCode: string
     case UserPasswordIncorrect = 'MSG-USER-002';
     case UserDeactivated = 'MSG-USER-003';
     case UserSuspended = 'MSG-USER-004';
+    case UserDeleted = 'MSG-USER-005';
+    case UserDeletionRequested = 'MSG-USER-006';
 
     case FtthWalletNotFound = 'MSG-FTTH-001';
     case FtthWalletInactive = 'MSG-FTTH-002';
@@ -170,6 +172,7 @@ enum MessageCode: string
             self::ReqSubmitted,
             self::ReqUpdated,
             self::UserDeactivated,
+            self::UserDeletionRequested,
             self::FtthPendingSlip,
             self::FtthPaidSlips,
             self::FtthPaid,
@@ -258,6 +261,8 @@ enum MessageCode: string
             self::UserPasswordIncorrect => 'The provided password is incorrect.',
             self::UserDeactivated => 'Account deactivated successfully.',
             self::UserSuspended => 'Account suspended successfully.',
+            self::UserDeleted => 'This account has been deleted.',
+            self::UserDeletionRequested => 'Login has been disabled. Account deletion has started.',
             self::FtthWalletNotFound => 'Wallet not found.',
             self::FtthWalletInactive => 'Wallet is not active.',
             self::FtthInsufficientBalance => 'Insufficient wallet balance.',

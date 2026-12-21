@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Controllers\AccountDeletion\PublicAccountDeletionController;
 use App\Http\Controllers\ActivityLog\ActivityLogController;
 use App\Http\Controllers\AdminNotification\AdminNotificationController;
+use App\Http\Controllers\Api\Geocoding\ReverseGeocodeController;
 use App\Http\Controllers\BillPayment\BillPaymentController;
 use App\Http\Controllers\BillPayment\TransactionController;
 use App\Http\Controllers\Cms\BannerController;
@@ -36,7 +38,6 @@ use App\Http\Controllers\Reports\EodReportController;
 use App\Http\Controllers\Reports\FinancialSummaryController;
 use App\Http\Controllers\Reports\LedgerHealthReportController;
 use App\Http\Controllers\Reports\ReportController;
-use App\Http\Controllers\Api\Geocoding\ReverseGeocodeController;
 use App\Http\Controllers\ServiceRequest\BroadbandApplicationRequestController;
 use App\Http\Controllers\ServiceRequest\ChangePasswordRequestController;
 use App\Http\Controllers\ServiceRequest\ChangePlanRequestController;
@@ -67,8 +68,19 @@ use Inertia\Inertia;
 
 Route::post('/locale/{lang}', LocaleController::class)->name('locale.update');
 
+Route::get('/account-deletion', [PublicAccountDeletionController::class, 'show'])->name('account-deletion');
+Route::post('/account-deletion/otp', [PublicAccountDeletionController::class, 'requestOtp'])
+    ->middleware('throttle:10,1')
+    ->name('account-deletion.otp');
+Route::post('/account-deletion', [PublicAccountDeletionController::class, 'submit'])
+    ->middleware('throttle:10,1')
+    ->name('account-deletion.submit');
+Route::get('/account-deletion/status/{reference}', [PublicAccountDeletionController::class, 'status'])
+    ->whereUuid('reference')
+    ->name('account-deletion.status');
+
 Route::middleware(['auth:web', 'admin.active'])->group(function () {
-    Route::get('/', fn(Request $request) => redirect()->to(AdminHome::path($request->user())))->name('home');
+    Route::get('/', fn (Request $request) => redirect()->to(AdminHome::path($request->user())))->name('home');
     Route::prefix('dashboard')->group(function (): void {
         Route::get('/', DashboardController::class)->middleware('can:dashboard.menu')->name('dashboard');
         Route::get('/notifications', [AdminNotificationController::class, 'index'])
@@ -121,7 +133,7 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
         ->middleware('can:customers.delete')
         ->name('customers.destroy');
     Route::get('/customers/{customer}/transactions/export', [TransactionController::class, 'exportCustomer'])
-        ->middleware(['can:customers.menu', 'can:' . AppPermissions::SystemExport])
+        ->middleware(['can:customers.menu', 'can:'.AppPermissions::SystemExport])
         ->name('customers.transactions.export');
     Route::get('/customers/{customer}', [CustomerController::class, 'show'])
         ->middleware('can:customers.view')
@@ -133,11 +145,11 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
         ->group(function () {
             Route::get('/transactions', [TransactionController::class, 'index'])->name('transactions');
             Route::get('/transactions/export', [TransactionController::class, 'export'])
-                ->middleware('can:' . AppPermissions::SystemExport)
+                ->middleware('can:'.AppPermissions::SystemExport)
                 ->name('transactions.export');
             Route::get('/bill-payments', [BillPaymentController::class, 'index'])->name('bill-payments');
             Route::get('/bill-payments/export', [BillPaymentController::class, 'export'])
-                ->middleware('can:' . AppPermissions::SystemExport)
+                ->middleware('can:'.AppPermissions::SystemExport)
                 ->name('bill-payments.export');
             Route::post('/bill-payments/{billPayment}/review/complete', [BillPaymentController::class, 'resolveReview'])
                 ->middleware('can:billing.update')
@@ -146,7 +158,7 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
                 ->middleware('can:billing.update')
                 ->name('bill-payments.review.refund');
             Route::get('/package-orders/export', [PackageOrderController::class, 'export'])
-                ->middleware('can:' . AppPermissions::SystemExport)
+                ->middleware('can:'.AppPermissions::SystemExport)
                 ->name('package-orders.export');
             Route::get('/package-orders', [PackageOrderController::class, 'index'])->name('package-orders.index');
             Route::post('/package-orders/{packageOrder}/review/complete', [
@@ -225,30 +237,29 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
                     'gallery' => [GalleryController::class, 'gallery'],
                     'contacts' => [ContactController::class, 'contact'],
                     'services' => [ServiceController::class, 'service'],
-                ]
-                as $name => [$controller, $parameter]
+                ] as $name => [$controller, $parameter]
             ) {
                 Route::get($name, [$controller, 'index'])
                     ->middleware('can:cms.menu')
-                    ->name($name . '.index');
-                Route::get($name . '/create', [$controller, 'create'])
+                    ->name($name.'.index');
+                Route::get($name.'/create', [$controller, 'create'])
                     ->middleware('can:cms.create')
-                    ->name($name . '.create');
+                    ->name($name.'.create');
                 Route::post($name, [$controller, 'store'])
                     ->middleware('can:cms.create')
-                    ->name($name . '.store');
-                Route::delete($name . '/bulk-destroy', [$controller, 'bulkDestroy'])
+                    ->name($name.'.store');
+                Route::delete($name.'/bulk-destroy', [$controller, 'bulkDestroy'])
                     ->middleware('can:cms.delete')
-                    ->name($name . '.bulk-destroy');
-                Route::get($name . '/{' . $parameter . '}/edit', [$controller, 'edit'])
+                    ->name($name.'.bulk-destroy');
+                Route::get($name.'/{'.$parameter.'}/edit', [$controller, 'edit'])
                     ->middleware('can:cms.update')
-                    ->name($name . '.edit');
-                Route::put($name . '/{' . $parameter . '}', [$controller, 'update'])
+                    ->name($name.'.edit');
+                Route::put($name.'/{'.$parameter.'}', [$controller, 'update'])
                     ->middleware('can:cms.update')
-                    ->name($name . '.update');
-                Route::delete($name . '/{' . $parameter . '}', [$controller, 'destroy'])
+                    ->name($name.'.update');
+                Route::delete($name.'/{'.$parameter.'}', [$controller, 'destroy'])
                     ->middleware('can:cms.delete')
-                    ->name($name . '.destroy');
+                    ->name($name.'.destroy');
             }
             Route::post('/social-links', [SocialLinkController::class, 'store'])
                 ->middleware('can:cms.create')
@@ -479,19 +490,19 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
                 ->middleware('can:top-up-cards.menu')
                 ->name('card-history');
             Route::post('/card-history/export', [TopUpCardController::class, 'queueCardHistoryExport'])
-                ->middleware(['can:top-up-cards.view', 'can:' . AppPermissions::SystemExport])
+                ->middleware(['can:top-up-cards.view', 'can:'.AppPermissions::SystemExport])
                 ->name('card-history.export');
             Route::get('/card-history/export/{exportId}/status', [
                 TopUpCardController::class,
                 'cardHistoryExportStatus',
             ])
-                ->middleware(['can:top-up-cards.view', 'can:' . AppPermissions::SystemExport])
+                ->middleware(['can:top-up-cards.view', 'can:'.AppPermissions::SystemExport])
                 ->name('card-history.export.status');
             Route::get('/card-history/export/{exportId}/download', [
                 TopUpCardController::class,
                 'downloadCardHistoryExport',
             ])
-                ->middleware(['can:top-up-cards.view', 'can:' . AppPermissions::SystemExport])
+                ->middleware(['can:top-up-cards.view', 'can:'.AppPermissions::SystemExport])
                 ->name('card-history.export.download');
             Route::patch('/{topUpCard}/block', [TopUpCardController::class, 'block'])
                 ->middleware('can:top-up-cards.update')
@@ -639,7 +650,7 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
     foreach (MenuPages::all() as $page) {
         Route::get($page['path'], MenuPageController::class)
             ->defaults('titleKey', $page['titleKey'])
-            ->middleware('can:' . $page['permission'])
+            ->middleware('can:'.$page['permission'])
             ->name($page['name']);
     }
 
@@ -858,10 +869,10 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
                 ->middleware('can:activity.menu')
                 ->name('activity.index');
             Route::get('/activity/export', [ActivityLogController::class, 'export'])
-                ->middleware(['can:activity.menu', 'can:' . AppPermissions::SystemExport])
+                ->middleware(['can:activity.menu', 'can:'.AppPermissions::SystemExport])
                 ->name('activity.export');
             Route::get('/security/export', [SecurityLogController::class, 'export'])
-                ->middleware(['can:activity.menu', 'can:' . AppPermissions::SystemExport])
+                ->middleware(['can:activity.menu', 'can:'.AppPermissions::SystemExport])
                 ->name('security.export');
             Route::get('/security', [SecurityLogController::class, 'index'])
                 ->middleware('can:activity.menu')
@@ -870,7 +881,7 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
                 ->middleware('can:activity.menu')
                 ->name('users.index');
             Route::get('/users/export', [UserLogController::class, 'export'])
-                ->middleware(['can:activity.menu', 'can:' . AppPermissions::SystemExport])
+                ->middleware(['can:activity.menu', 'can:'.AppPermissions::SystemExport])
                 ->name('users.export');
         });
 });

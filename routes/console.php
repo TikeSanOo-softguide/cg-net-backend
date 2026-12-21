@@ -1,6 +1,7 @@
 <?php
 
 use App\Console\Commands\ExpireTopUpCards;
+use App\Console\Commands\PurgeExpiredRetainedAccountData;
 use App\Console\Commands\RunDailyLedgerHealthScan;
 use App\Jobs\ProcessDuePushSchedulesJob;
 use App\Jobs\ScanDueInternetBillsJob;
@@ -23,7 +24,7 @@ Schedule::call(function (PushNotificationService $service): void {
     ->withoutOverlapping(1)
     ->onOneServer();
 
-Schedule::job(new ScanDueInternetBillsJob())->dailyAt('7:00')->withoutOverlapping()->onOneServer();
+Schedule::job(new ScanDueInternetBillsJob)->dailyAt('7:00')->withoutOverlapping()->onOneServer();
 
 Schedule::command(ExpireTopUpCards::class)
     ->dailyAt('00:05')
@@ -33,6 +34,16 @@ Schedule::command(ExpireTopUpCards::class)
     ->onOneServer();
 
 Schedule::command('sanctum:prune-expired --hours=24')->daily();
+
+Schedule::command(PurgeExpiredRetainedAccountData::class)
+    ->dailyAt('01:15')
+    ->withoutOverlapping()
+    ->onOneServer();
+
+Schedule::command('account-deletion:retry')
+    ->everyFifteenMinutes()
+    ->withoutOverlapping()
+    ->onOneServer();
 
 Schedule::command(RunDailyLedgerHealthScan::class)
     ->dailyAt('16:00')

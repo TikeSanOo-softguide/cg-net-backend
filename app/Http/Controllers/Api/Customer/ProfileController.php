@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers\Api\Customer;
 
-use App\Enums\MessageCode;
 use App\Enums\CustomerPackageStatus;
+use App\Enums\MessageCode;
 use App\Enums\UserStatus;
+use App\Exceptions\ApiMessageException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\Customer\DeactivateAccountRequest;
+use App\Http\Requests\Api\Customer\RequestDeactivateOtpRequest;
 use App\Http\Requests\Api\Customer\UpdateLanguageRequest;
 use App\Http\Requests\Api\Customer\UpdateNotificationPreferencesRequest;
 use App\Http\Requests\Api\Customer\UpdateProfileRequest;
@@ -14,16 +16,20 @@ use App\Http\Resources\Customer\ProfileResource;
 use App\Models\CgNetProduct;
 use App\Models\CustomerPackage;
 use App\Models\User;
+use App\Services\Auth\OtpService;
 use App\Services\Package\CustomizedCgNetProductList;
+use App\Support\ApiMessage;
+use App\Support\CustomerPassword;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use App\Support\ApiMessage;
-use App\Support\CustomerPassword;
 
 class ProfileController extends Controller
 {
-    public function __construct(private CustomizedCgNetProductList $customizedProducts) {}
+    public function __construct(
+        private CustomizedCgNetProductList $customizedProducts,
+        private OtpService $otp,
+    ) {}
 
     public function show(Request $request): JsonResponse
     {
@@ -51,16 +57,50 @@ class ProfileController extends Controller
         return $this->show($request);
     }
 
-    public function deactivate(DeactivateAccountRequest $request): JsonResponse
+    public function requestDeactivateOtp(RequestDeactivateOtpRequest $request): JsonResponse
     {
         /** @var User $user */
         $user = $request->user();
 
         CustomerPassword::verify($user, $request->validated('password'));
 
+        $challenge = $this->otp->request($user->phone, (string) $request->ip());
+        $payload = [
+            'challenge_id' => $challenge['challenge_id'],
+            'resend_after' => (int) config('otp.resend_cooldown'),
+        ];
+        if ($challenge['debug_otp'] !== null) {
+            $payload['debug_otp'] = $challenge['debug_otp'];
+        }
+
+        return response()->json($payload, 202);
+    }
+
+    public function deactivate(DeactivateAccountRequest $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        CustomerPassword::verify($user, $request->validated('password'));
+        $this->assertOtpMatchesUser(
+            $user,
+            $request->validated('challenge_id'),
+            $request->validated('code'),
+        );
+
         $user->update(['status' => UserStatus::Deactivated]);
 
         return response()->json(ApiMessage::attach(MessageCode::UserDeactivated));
+    }
+
+    private function assertOtpMatchesUser(User $user, string $challengeId, string $code): void
+    {
+        $verificationToken = $this->otp->verify($challengeId, $code);
+        $this->otp->consumeVerificationToken($verificationToken, function (string $phone) use ($user): void {
+            if (! hash_equals($user->phone, $phone)) {
+                throw new ApiMessageException(MessageCode::AuthOtpFailed);
+            }
+        });
     }
 
     public function updateLanguage(UpdateLanguageRequest $request): JsonResponse

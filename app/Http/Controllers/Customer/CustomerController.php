@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Customer;
 
 use App\Enums\ActivityLogEvent;
-
 use App\Enums\ActivityLogName;
 use App\Enums\CustomerPackageStatus;
 use App\Enums\LedgerTransactionStatus;
@@ -44,22 +43,22 @@ class CustomerController extends Controller
         $direction = $request->string('direction')->toString() === 'asc' ? 'asc' : 'desc';
         $sortable = ['name', 'status', 'wallet', 'created_at'];
 
-        if (!in_array($sort, $sortable, true)) {
+        if (! in_array($sort, $sortable, true)) {
             $sort = 'created_at';
         }
 
         $customers = User::query()
             ->when(
                 $sort === 'wallet',
-                fn($query) => $query->select('users.*')->leftJoin('wallets', 'wallets.user_id', '=', 'users.id'),
+                fn ($query) => $query->select('users.*')->leftJoin('wallets', 'wallets.user_id', '=', 'users.id'),
             )
             ->with(['wallet:id,user_id,balance'])
             ->when($search !== '', function ($query) use ($search): void {
                 $query->where(function ($query) use ($search): void {
                     $query
-                        ->whereLike('users.name', '%' . $search . '%')
-                        ->orWhereLike('users.phone', '%' . ltrim($search, '+') . '%')
-                        ->orWhereLike('users.broadband_account_number', '%' . ltrim($search, '+') . '%');
+                        ->whereLike('users.name', '%'.$search.'%')
+                        ->orWhereLike('users.phone', '%'.ltrim($search, '+').'%')
+                        ->orWhereLike('users.broadband_account_number', '%'.ltrim($search, '+').'%');
                 });
             })
             ->when($status !== '' && in_array($status, array_column(UserStatus::cases(), 'value'), true), function (
@@ -73,8 +72,8 @@ class CustomerController extends Controller
             })
             ->when(
                 $sort === 'wallet',
-                fn($query) => $query->orderBy('wallets.balance', $direction),
-                fn($query) => $query->orderBy('users.' . $sort, $direction),
+                fn ($query) => $query->orderBy('wallets.balance', $direction),
+                fn ($query) => $query->orderBy('users.'.$sort, $direction),
             )
             ->paginate(15)
             ->withQueryString()
@@ -143,7 +142,7 @@ class CustomerController extends Controller
         $locale = app()->getLocale();
         $activeToken = $customer
             ->tokens()
-            ->where(fn($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+            ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
             ->latest('created_at')
             ->first();
         $latestAuthEvent = UserLog::query()
@@ -161,7 +160,7 @@ class CustomerController extends Controller
             'customerPackages.package.term:id,months',
             'customerPackages.packageOrder:id,snapshot',
             'wallet',
-            'wallet.transactions' => fn($query) => $query->latest()->limit(10),
+            'wallet.transactions' => fn ($query) => $query->latest()->limit(10),
         ]);
 
         $topUpHistory = $customer
@@ -169,7 +168,7 @@ class CustomerController extends Controller
             ->latest('redeemed_at')
             ->paginate(10, ['*'], 'topup_page')
             ->through(
-                fn($card) => [
+                fn ($card) => [
                     'id' => $card->id,
                     'serial_no' => $card->serial_no,
                     'amount' => $card->amount,
@@ -212,7 +211,7 @@ class CustomerController extends Controller
                 ->keyBy('type');
         }
 
-        $formatAmount = fn($amount) => number_format((float) ($amount ?? 0), 2, '.', '');
+        $formatAmount = fn ($amount) => number_format((float) ($amount ?? 0), 2, '.', '');
         $adjustmentSummary = $walletTransactionSummaries->get(LedgerTransactionType::Adjustment->value);
         $transactionOverview = collect([
             ['key' => 'topup', 'type' => LedgerTransactionType::Topup],
@@ -256,7 +255,7 @@ class CustomerController extends Controller
         $packageRows = $customer->customerPackages
             ->sortByDesc('starts_at')
             ->values()
-            ->map(function ($row) use ($customer): array {
+            ->map(function ($row): array {
                 $snapshotProductName = $row->packageOrder?->snapshot['product_name'] ?? null;
                 $snapshotProductName =
                     is_string($snapshotProductName) && trim($snapshotProductName) !== ''
@@ -296,7 +295,7 @@ class CustomerController extends Controller
 
             try {
                 $accountBinding = $accountInfoService->findAccount($serviceType, $accountNumber) ?? $accountBinding;
-            } catch (ConnectionException | BroadbandApiException) {
+            } catch (ConnectionException|BroadbandApiException) {
                 $accountBinding['status'] = 'unknown';
             }
 
@@ -332,19 +331,18 @@ class CustomerController extends Controller
             'wallet' => [
                 'balance' => $customer->wallet?->balance ?? '0.00',
                 'transaction_overview' => $transactionOverview,
-                'transactions' =>
-                    $customer->wallet?->transactions
-                        ->map(
-                            fn($transaction) => [
-                                'id' => $transaction->id,
-                                'transaction_no' => $transaction->transaction_no,
-                                'type' => $transaction->type->value,
-                                'status' => $transaction->status->value,
-                                'amount' => $transaction->amount,
-                                'created_at' => $transaction->created_at?->toDateString(),
-                            ],
-                        )
-                        ->values() ?? collect(),
+                'transactions' => $customer->wallet?->transactions
+                    ->map(
+                        fn ($transaction) => [
+                            'id' => $transaction->id,
+                            'transaction_no' => $transaction->transaction_no,
+                            'type' => $transaction->type->value,
+                            'status' => $transaction->status->value,
+                            'amount' => $transaction->amount,
+                            'created_at' => $transaction->created_at?->toDateString(),
+                        ],
+                    )
+                    ->values() ?? collect(),
             ],
             'transactionPage' => $transactionPage,
             'transactionTypeTotals' => $transactionPage ? $transactions->totalsByType($transactionFilters) : [],
@@ -409,6 +407,10 @@ class CustomerController extends Controller
         $status = UserStatus::from($request->validated('status'));
         $previous = $customer->status;
 
+        if ($previous === UserStatus::Deleted || $customer->deletion_status !== null) {
+            abort(403, 'Deleted customer accounts cannot be reactivated.');
+        }
+
         if ($previous === $status) {
             return back();
         }
@@ -435,7 +437,7 @@ class CustomerController extends Controller
     {
         $hasActiveSession = $customer
             ->tokens()
-            ->where(fn($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+            ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
             ->exists();
 
         $customer->revokeSessions();
@@ -468,7 +470,7 @@ class CustomerController extends Controller
 
         try {
             $account = $accountInfoService->findAccount($serviceType, $accountNumber);
-        } catch (ConnectionException | BroadbandApiException $e) {
+        } catch (ConnectionException|BroadbandApiException $e) {
             report($e);
 
             return back()->withErrors([
@@ -476,7 +478,7 @@ class CustomerController extends Controller
             ]);
         }
 
-        if (!$account) {
+        if (! $account) {
             return back()->withErrors([
                 'account_number' => 'customers.account_not_found',
             ]);
