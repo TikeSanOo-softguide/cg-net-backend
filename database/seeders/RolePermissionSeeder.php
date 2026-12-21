@@ -56,7 +56,11 @@ class RolePermissionSeeder extends Seeder
                 ) &&
                     !in_array(
                         $permission->name,
-                        [AppPermissions::PackageOrderViewPassword, AppPermissions::TopUpCardViewPin],
+                        [
+                            AppPermissions::PackageOrderViewPassword,
+                            AppPermissions::TopUpCardViewPin,
+                            AppPermissions::CustomerAdjustBalance,
+                        ],
                         true,
                     );
             }),

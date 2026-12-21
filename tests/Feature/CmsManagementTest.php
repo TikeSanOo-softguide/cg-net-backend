@@ -706,6 +706,73 @@ class CmsManagementTest extends TestCase
         $this->assertDatabaseCount('social_links', 0);
     }
 
+    public function test_social_link_platform_names_must_be_unique_on_create_and_update(): void
+    {
+        $admin = Admin::factory()->create();
+        $existing = SocialLink::query()->create([
+            'platform' => 'Facebook',
+            'url' => 'https://facebook.com/cgnet',
+        ]);
+        $other = SocialLink::query()->create([
+            'platform' => 'TikTok',
+            'url' => 'https://tiktok.com/@cgnet',
+        ]);
+        SocialLink::query()->create([
+            'platform' => 'YouTube',
+            'url' => 'https://youtube.com/@cgnet',
+        ]);
+
+        $this->actingAs($admin, 'web')
+            ->from('/cms/contacts')
+            ->post('/cms/social-links', [
+                'platform' => 'Facebook',
+                'url' => 'https://facebook.com/another',
+            ])
+            ->assertRedirect('/cms/contacts')
+            ->assertSessionHasErrors('platform');
+
+        foreach (['You Tube', 'youtube', 'YouTube'] as $platform) {
+            $this->actingAs($admin, 'web')
+                ->from('/cms/contacts')
+                ->post('/cms/social-links', [
+                    'platform' => $platform,
+                    'url' => 'https://youtube.com/@another',
+                ])
+                ->assertRedirect('/cms/contacts')
+                ->assertSessionHasErrors('platform');
+        }
+
+        $this->actingAs($admin, 'web')
+            ->from('/cms/contacts')
+            ->put('/cms/social-links/' . $other->id, [
+                'platform' => 'Facebook',
+                'url' => 'https://facebook.com/another',
+            ])
+            ->assertRedirect('/cms/contacts')
+            ->assertSessionHasErrors('platform');
+
+        $this->actingAs($admin, 'web')
+            ->from('/cms/contacts')
+            ->put('/cms/social-links/' . $other->id, [
+                'platform' => 'You Tube',
+                'url' => 'https://youtube.com/@another',
+            ])
+            ->assertRedirect('/cms/contacts')
+            ->assertSessionHasErrors('platform');
+
+        $this->actingAs($admin, 'web')
+            ->from('/cms/contacts')
+            ->put('/cms/social-links/' . $other->id, [
+                'platform' => 'TikTok',
+                'url' => 'https://tiktok.com/@cgnet',
+            ])
+            ->assertRedirect('/cms/contacts')
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('Facebook', $existing->fresh()->platform);
+        $this->assertSame('TikTok', $other->fresh()->platform);
+    }
+
     public function test_social_link_required_errors_are_translated_for_all_locales(): void
     {
         $admin = Admin::factory()->create();
@@ -716,14 +783,17 @@ class CmsManagementTest extends TestCase
         $messages = [
             'en' => [
                 'platform' => 'Please enter a platform or name.',
+                'unique' => 'This platform or name has already been added.',
                 'url' => 'Please enter a URL.',
             ],
             'my' => [
                 'platform' => 'ပလက်ဖောင်း သို့မဟုတ် အမည် ထည့်ပါ။',
+                'unique' => 'ဤပလက်ဖောင်း သို့မဟုတ် အမည်ကို ထည့်ပြီးဖြစ်သည်။',
                 'url' => 'URL ထည့်ပါ။',
             ],
             'zh' => [
                 'platform' => '请输入平台或名称。',
+                'unique' => '此平台或名称已添加。',
                 'url' => '请输入 URL。',
             ],
         ];
@@ -734,14 +804,32 @@ class CmsManagementTest extends TestCase
                 ->from('/cms/contacts')
                 ->post('/cms/social-links', [])
                 ->assertRedirect('/cms/contacts')
-                ->assertSessionHasErrors($expected);
+                ->assertSessionHasErrors([
+                    'platform' => $expected['platform'],
+                    'url' => $expected['url'],
+                ]);
+
+            $this->withSession(['locale' => $locale])
+                ->actingAs($admin, 'web')
+                ->from('/cms/contacts')
+                ->post('/cms/social-links', [
+                    'platform' => $socialLink->platform,
+                    'url' => 'https://facebook.com/another',
+                ])
+                ->assertRedirect('/cms/contacts')
+                ->assertSessionHasErrors([
+                    'platform' => $expected['unique'],
+                ]);
 
             $this->withSession(['locale' => $locale])
                 ->actingAs($admin, 'web')
                 ->from('/cms/contacts')
                 ->put('/cms/social-links/' . $socialLink->id, [])
                 ->assertRedirect('/cms/contacts')
-                ->assertSessionHasErrors($expected);
+                ->assertSessionHasErrors([
+                    'platform' => $expected['platform'],
+                    'url' => $expected['url'],
+                ]);
         }
     }
 
