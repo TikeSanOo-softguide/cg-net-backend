@@ -206,6 +206,8 @@ export default function FailureReportsIndex({ reports, filters, statuses, stats 
                         {
                             id: 'customer',
                             header: t('menu.customer_management'),
+                            className: 'min-w-[280px]',
+                            headerClassName: 'min-w-[280px]',
                             mobile: 'title' as const,
                             cell: (request) => (
                                 <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-2.5">
@@ -219,8 +221,8 @@ export default function FailureReportsIndex({ reports, filters, statuses, stats 
                                             }
                                         />
                                     </div>
-                                    <span className="min-w-0 truncate font-medium leading-5">
-                                        {truncateText(request.customer_name || '-', 20)}
+                                    <span className="min-w-0 whitespace-normal break-words font-medium leading-6 text-foreground">
+                                        {request.customer_name || '-'}
                                     </span>
 
                                     <p className="truncate font-mono mt-1 text-xs text-muted-foreground">
@@ -267,11 +269,14 @@ export default function FailureReportsIndex({ reports, filters, statuses, stats 
                             mobile: 'meta' as const,
                             sortable: true,
                             cell: (request) => (
-                                <span className="inline-flex items-center gap-1.5">
+                                <span className="inline-flex max-w-[260px] items-center gap-1.5">
                                     <WifiOffIcon className="size-3.5" />
                                     <span>
-                                        {request.failure_type_names?.[locale] ||
-                                            t(`failure_report.${request.failure_type}`)}
+                                        {truncateText(
+                                            request.failure_type_names?.[locale] ||
+                                                t(`failure_report.${request.failure_type}`),
+                                            50,
+                                        )}
                                     </span>
                                 </span>
                             ),

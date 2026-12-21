@@ -185,6 +185,8 @@ export default function ChangePasswordIndex({ requests, filters, statuses, stats
                         {
                             id: 'customer',
                             header: t('menu.customer_management'),
+                            className: 'min-w-[280px]',
+                            headerClassName: 'min-w-[280px]',
                             mobile: 'title',
                             cell: (request) => (
                                 <span className="flex min-w-0 items-center gap-2.5">
@@ -199,7 +201,7 @@ export default function ChangePasswordIndex({ requests, filters, statuses, stats
                                                 }
                                             />
                                         </div>
-                                        <span className="line-clamp-2 min-w-0 font-medium leading-5">
+                                        <span className="min-w-0 whitespace-normal break-words font-medium leading-6 text-foreground">
                                             {request.user?.name || ''}
                                         </span>
                                         <p className="truncate font-mono text-xs text-muted-foreground">
