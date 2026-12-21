@@ -329,8 +329,7 @@ export default function CgNetCatalog({ products, filters }: Props) {
     };
     const countPackages = (productType: ProductType | 'all') =>
         products.filter(
-            (product) =>
-                (productType === 'all' || product.type === productType) && matchesPackageFilters(product),
+            (product) => (productType === 'all' || product.type === productType) && matchesPackageFilters(product),
         ).length;
     const lineTypeOptions = [
         {
@@ -462,11 +461,11 @@ export default function CgNetCatalog({ products, filters }: Props) {
                         )}
                     >
                         <div className="flex flex-col gap-3 border-b border-border/70 bg-card/95 px-4 py-3.5 backdrop-blur lg:flex-row lg:items-start lg:justify-between sm:px-5">
-                            <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
+                            <div className="flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap lg:flex-1">
                                 <FormField
                                     label={t('packages.cg_net_catalog.search_label')}
                                     htmlFor="package-catalog-search"
-                                    className="sm:w-64"
+                                    className="w-full shrink-0 sm:w-60"
                                     labelClassName="text-[13px]"
                                 >
                                     <SearchInput
@@ -478,7 +477,7 @@ export default function CgNetCatalog({ products, filters }: Props) {
                                         size="sm"
                                     />
                                 </FormField>
-                                <div className="group/field mt-1 flex min-w-0 flex-col">
+                                <div className="group/field mt-1 flex w-full shrink-0 min-w-0 flex-col sm:w-auto sm:max-w-full">
                                     <span
                                         id="package-type-filter-label"
                                         className={cn(
@@ -523,7 +522,7 @@ export default function CgNetCatalog({ products, filters }: Props) {
                                 <FormField
                                     label={t('packages.cg_net_catalog.line_label')}
                                     htmlFor="package-line-filter"
-                                    className="w-full shrink-0 sm:w-64"
+                                    className="w-full shrink-0 sm:w-60"
                                     labelClassName="text-[13px]"
                                 >
                                     <Select
@@ -633,39 +632,40 @@ export default function CgNetCatalog({ products, filters }: Props) {
                                         </SelectContent>
                                     </Select>
                                 </FormField>
-                            </div>
-                            {canUpdate && dirtyProductIds.size > 0 ? (
-                                <div
-                                    className={cn(
-                                        'flex items-center gap-2 self-end lg:self-start',
-                                        locale === 'my' ? 'lg:mt-[35px]' : 'lg:mt-[28px]',
-                                    )}
-                                >
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        variant="outline"
-                                        className="border-danger bg-danger/10 text-danger hover:bg-danger/20 hover:text-danger"
-                                        disabled={savingAll}
-                                        onClick={discardAll}
+                                {canUpdate ? (
+                                    <div
+                                        className={cn(
+                                            'flex items-center gap-2 self-end sm:ml-auto sm:self-center sm:translate-y-1',
+                                            dirtyProductIds.size === 0 && 'invisible',
+                                        )}
+                                        aria-hidden={dirtyProductIds.size === 0}
                                     >
-                                        <XIcon className="size-3.5" />
-                                        {t('packages.cg_net_catalog.discard_all')}
-                                    </Button>
-                                    <Button type="button" size="sm" disabled={savingAll} onClick={saveAll}>
-                                        {savingAll ? (
-                                            <LoaderCircleIcon className="size-3.5 animate-spin" />
-                                        ) : (
-                                            <SaveIcon className="size-3.5" />
-                                        )}
-                                        {t(
-                                            savingAll
-                                                ? 'packages.cg_net_catalog.saving'
-                                                : 'packages.cg_net_catalog.save_all',
-                                        )}
-                                    </Button>
-                                </div>
-                            ) : null}
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            className="border-danger bg-danger/10 text-danger hover:bg-danger/20 hover:text-danger"
+                                            disabled={savingAll}
+                                            onClick={discardAll}
+                                        >
+                                            <XIcon className="size-3.5" />
+                                            {t('packages.cg_net_catalog.discard_all')}
+                                        </Button>
+                                        <Button type="button" size="sm" disabled={savingAll} onClick={saveAll}>
+                                            {savingAll ? (
+                                                <LoaderCircleIcon className="size-3.5 animate-spin" />
+                                            ) : (
+                                                <SaveIcon className="size-3.5" />
+                                            )}
+                                            {t(
+                                                savingAll
+                                                    ? 'packages.cg_net_catalog.saving'
+                                                    : 'packages.cg_net_catalog.save_all',
+                                            )}
+                                        </Button>
+                                    </div>
+                                ) : null}
+                            </div>
                         </div>
                         {visibleProducts.length === 0 ? (
                             <div className="flex flex-col items-center gap-3 px-4 py-12 text-center">

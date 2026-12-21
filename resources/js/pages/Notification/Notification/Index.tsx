@@ -137,9 +137,10 @@ export default function AdminNotificationsIndex({ notifications, categories, fil
         {
             id: 'title',
             header: t('common.notifications'),
-            className: 'font-medium',
+            className: 'max-w-[250px] font-medium',
+            headerClassName: 'max-w-[250px]',
             cell: (row) => (
-                <div className="max-w-sm">
+                <div className="w-full max-w-[250px]">
                     <p className="truncate">{row.title}</p>
                     <p className="truncate text-xs font-normal text-muted-foreground">{row.message}</p>
                 </div>

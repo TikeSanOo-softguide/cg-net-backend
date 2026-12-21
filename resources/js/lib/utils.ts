@@ -5,6 +5,13 @@ export function cn(...inputs: ClassValue[]): string {
     return twMerge(clsx(inputs));
 }
 
+export function formatNumberWithCommas(value: string | number): string {
+    const [integer, fraction] = String(value).split('.');
+    const groupedInteger = integer.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+    return fraction === undefined ? groupedInteger : `${groupedInteger}.${fraction}`;
+}
+
 export function appTimezone(): string {
     if (typeof document === 'undefined') {
         return 'UTC';
