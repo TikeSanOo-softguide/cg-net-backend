@@ -220,8 +220,8 @@ export default function ChangePlanIndex({ requests, filters, statuses, stats }: 
                         {
                             id: 'customer',
                             header: t('menu.customer_management'),
-                            className: 'min-w-[280px]',
-                            headerClassName: 'min-w-[280px]',
+                            className: 'min-w-[230px]',
+                            headerClassName: 'min-w-[230px]',
                             mobile: 'title' as const,
                             cell: (request) => (
                                 <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-2.5">
@@ -236,7 +236,7 @@ export default function ChangePlanIndex({ requests, filters, statuses, stats }: 
                                         />
                                     </div>
 
-                                    <span className="min-w-0 whitespace-normal break-words font-semibold leading-6 text-foreground">
+                                    <span className="min-w-0 whitespace-normal break-words font-medium leading-6 text-foreground">
                                         {request.user.name}
                                     </span>
 

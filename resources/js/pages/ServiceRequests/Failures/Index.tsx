@@ -206,8 +206,8 @@ export default function FailureReportsIndex({ reports, filters, statuses, stats 
                         {
                             id: 'customer',
                             header: t('menu.customer_management'),
-                            className: 'min-w-[280px]',
-                            headerClassName: 'min-w-[280px]',
+                            className: 'min-w-[230px]',
+                            headerClassName: 'min-w-[230px]',
                             mobile: 'title' as const,
                             cell: (request) => (
                                 <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-2.5">
