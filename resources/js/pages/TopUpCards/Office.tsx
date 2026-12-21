@@ -209,7 +209,7 @@ export default function OfficePage({ offices, denominationStats }: Props) {
                                         )}
                                     </div>
                                     {viewingStats.denominations.length ? (
-                                        <div className="grid gap-3 border-t-3 border-border pt-5 sm:grid-cols-2">
+                                        <div className="grid gap-3 border-t-3 border-border pt-5 lg:grid-cols-2">
                                             {viewingStats.denominations.map((row) => (
                                                 <article
                                                     key={`${viewing.id}-${row.denomination}`}
