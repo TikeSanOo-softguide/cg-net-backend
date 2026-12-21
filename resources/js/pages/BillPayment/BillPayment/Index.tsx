@@ -113,10 +113,11 @@ export default function BillPaymentIndex({ payments, filters, statuses, products
     const { t, locale } = useTranslation();
     const can = useCan();
     const returnTo = useReturnTo('');
-    const sortedProducts = [...products].sort((left, right) =>
-        (productTypeOrder[left.type] ?? 2) - (productTypeOrder[right.type] ?? 2) ||
-        left.sort_order - right.sort_order ||
-        left.id - right.id,
+    const sortedProducts = [...products].sort(
+        (left, right) =>
+            (productTypeOrder[left.type] ?? 2) - (productTypeOrder[right.type] ?? 2) ||
+            left.sort_order - right.sort_order ||
+            left.id - right.id,
     );
     const productOptions = [
         { value: 'all', label: t('common.all') },
@@ -238,17 +239,24 @@ export default function BillPaymentIndex({ payments, filters, statuses, products
         {
             id: 'customer',
             header: t('transactions.customer'),
-            cell: (payment) =>
-                payment.customer_id && payment.customer_name ? (
-                    <Link
-                        href={`/customers/${payment.customer_id}`}
-                        className="text-primary underline-offset-4 hover:underline"
-                    >
-                        {payment.customer_name}
-                    </Link>
-                ) : (
-                    payment.customer_name || '—'
-                ),
+            className: 'min-w-[150px]',
+            headerClassName: 'min-w-[150px]',
+            cell: (payment) => (
+                <span className="flex min-w-0 items-start">
+                    {payment.customer_id && payment.customer_name ? (
+                        <Link
+                            href={`/customers/${payment.customer_id}`}
+                            className="min-w-0 flex-1 whitespace-normal break-words [overflow-wrap:anywhere] text-primary underline-offset-4 hover:underline"
+                        >
+                            {payment.customer_name}
+                        </Link>
+                    ) : (
+                        <span className="min-w-0 flex-1 whitespace-normal break-words [overflow-wrap:anywhere]">
+                            {payment.customer_name || '—'}
+                        </span>
+                    )}
+                </span>
+            ),
         },
         {
             id: 'account',
@@ -395,34 +403,36 @@ export default function BillPaymentIndex({ payments, filters, statuses, products
                                     </SelectContent>
                                 </Select>
                             </FormField>
-                            <FormField
-                                label={t('common.start_date')}
-                                htmlFor="bill-payment-from"
-                                icon={CalendarIcon}
-                                className="w-full shrink-0 sm:w-40 mr-3"
-                                labelClassName="text-[13px]"
-                            >
-                                <DatePicker
-                                    id="bill-payment-from"
-                                    value={filters.from}
-                                    max={filters.to || undefined}
-                                    onChange={(value) => visit({ from: value })}
-                                />
-                            </FormField>
-                            <FormField
-                                label={t('common.end_date')}
-                                htmlFor="bill-payment-to"
-                                icon={CalendarIcon}
-                                className="w-full shrink-0 sm:w-40 mr-3"
-                                labelClassName="text-[13px]"
-                            >
-                                <DatePicker
-                                    id="bill-payment-to"
-                                    value={filters.to}
-                                    min={filters.from || undefined}
-                                    onChange={(value) => visit({ to: value })}
-                                />
-                            </FormField>
+                            <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row sm:flex-nowrap">
+                                <FormField
+                                    label={t('common.start_date')}
+                                    htmlFor="bill-payment-from"
+                                    icon={CalendarIcon}
+                                    className="w-full shrink-0 sm:w-40 mr-3"
+                                    labelClassName="text-[13px]"
+                                >
+                                    <DatePicker
+                                        id="bill-payment-from"
+                                        value={filters.from}
+                                        max={filters.to || undefined}
+                                        onChange={(value) => visit({ from: value })}
+                                    />
+                                </FormField>
+                                <FormField
+                                    label={t('common.end_date')}
+                                    htmlFor="bill-payment-to"
+                                    icon={CalendarIcon}
+                                    className="w-full shrink-0 sm:w-40 mr-3"
+                                    labelClassName="text-[13px]"
+                                >
+                                    <DatePicker
+                                        id="bill-payment-to"
+                                        value={filters.to}
+                                        min={filters.from || undefined}
+                                        onChange={(value) => visit({ to: value })}
+                                    />
+                                </FormField>
+                            </div>
                         </div>
                     }
                 />
@@ -481,10 +491,7 @@ function BillPaymentDetailDialog({
                         <PaymentInfo label={t('bill_payments.bill_payment_id')} value={payment.id} />
                         <PaymentInfo label={t('common.status')} value={null} status={payment.status} />
                         <PaymentInfo label={t('bill_payments.service_type')} value={payment.service_type} />
-                        <PaymentInfo
-                            label={t('customers.account_number')}
-                            value={payment.broadband_account_number}
-                        />
+                        <PaymentInfo label={t('customers.account_number')} value={payment.broadband_account_number} />
                         <PaymentInfo label={t('transactions.customer')} value={payment.customer_name} />
                         <PaymentInfo
                             label={t('transactions.detail_fields.customer_phone')}

@@ -213,7 +213,7 @@ export default function AnnouncementsIndex({ announcement, filters }: Props) {
                         {announcement.data.map((item) => (
                             <article
                                 key={item.id}
-                                className="flex items-start gap-2.5 rounded-[12px] border border-border/70 bg-white p-3 shadow-[0_2px_8px_rgb(23_50_54/0.06)] dark:bg-card dark:shadow-[0_2px_8px_rgb(0_0_0/0.22)] sm:p-4"
+                                className="flex min-w-0 items-start gap-2.5 rounded-[12px] border border-border/70 bg-white p-3 shadow-[0_2px_8px_rgb(23_50_54/0.06)] dark:bg-card dark:shadow-[0_2px_8px_rgb(0_0_0/0.22)] sm:p-4"
                             >
                                 <span className="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-primary/12 text-primary">
                                     {item.type === 'system' ? (
@@ -223,15 +223,15 @@ export default function AnnouncementsIndex({ announcement, filters }: Props) {
                                     )}
                                 </span>
                                 <div className="min-w-0 flex-1">
-                                    <div className="flex flex-wrap items-center gap-2">
+                                    <div className="flex min-w-0 flex-col items-start gap-1">
                                         <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-primary uppercase">
                                             {t(`notification.announcement.types.${item.type}`)}
                                         </span>
-                                        <h2 className="min-w-0 truncate text-[15px] font-semibold text-primary">
+                                        <h2 className="w-full min-w-0 truncate text-[15px] font-semibold text-primary">
                                             {localized(item, 'title') || '—'}
                                         </h2>
                                     </div>
-                                    <p className="mt-1 line-clamp-2 text-sm leading-6 text-foreground">
+                                    <p className="mt-1 min-w-0 line-clamp-2 break-words [overflow-wrap:anywhere] text-sm leading-6 text-foreground">
                                         {localized(item, 'content')}
                                     </p>
                                     <p className="mt-1 text-[11px] text-muted-foreground">

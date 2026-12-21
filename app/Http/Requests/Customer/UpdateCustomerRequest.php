@@ -46,11 +46,6 @@ class UpdateCustomerRequest extends FormRequest
             'phone' => CustomerData::preparePhone($this->phone),
         ];
 
-        if (! $this->filled('password')) {
-            $payload['password'] = null;
-            $payload['password_confirmation'] = null;
-        }
-
         $this->merge($payload);
     }
 }

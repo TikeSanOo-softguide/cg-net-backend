@@ -13,7 +13,7 @@ import { FormField } from '@/components/ui/form-field';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { TableActionButton } from '@/components/TableActionButton';
 import { useTranslation } from '@/hooks/useTranslation';
-import { formatDateTime, truncateText } from '@/lib/utils';
+import { formatDateTime } from '@/lib/utils';
 
 type PushNotificationHistoryItem = {
     id: string;
@@ -67,9 +67,14 @@ export default function PushNotificationHistory({ notifications, filters }: Prop
         {
             id: 'title',
             header: t('notification.push.title'),
-            className: 'font-medium',
+            className: 'max-w-[250px] font-medium',
+            headerClassName: 'max-w-[250px]',
             mobile: 'title',
-            cell: (item) => truncateText(title(item), 50),
+            cell: (item) => (
+                <div className="max-w-[250px]">
+                    <p className="truncate">{title(item)}</p>
+                </div>
+            ),
         },
         {
             id: 'delivery_type',
