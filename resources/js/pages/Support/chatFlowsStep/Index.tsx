@@ -151,11 +151,11 @@ export default function ChatFlowsIndex() {
                                                 </span>
 
                                                 <span className="min-w-0 flex-1">
-                                                    <span className="flex items-center gap-1 text-xs leading-[1.75] font-semibold">
-                                                        <span className="truncate">{step.name}</span>
+                                                    <span className="flex min-w-0 items-center gap-1 text-xs leading-[1.75] font-semibold">
+                                                        <span className="min-w-0 truncate">{step.name}</span>
 
                                                         {step.is_start ? (
-                                                            <span className="rounded bg-emerald-100 px-1 py-0.5 text-[8px] leading-[1.75] font-bold text-emerald-700">
+                                                            <span className="shrink-0 whitespace-nowrap rounded bg-emerald-100 px-1 py-0.5 text-[8px] leading-[1.75] font-bold text-emerald-700">
                                                                 {t('support.chatbot_flows.start')}
                                                             </span>
                                                         ) : null}
