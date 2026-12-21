@@ -214,8 +214,9 @@ export default function RelocationRequestIndex({ requests, filters, statuses, st
                             id: 'customer',
                             header: t('menu.customer_management'),
                             mobile: 'title' as const,
+                            className: 'sm:whitespace-nowrap',
                             cell: (request) => (
-                                <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-2.5">
+                                <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-2.5  sm:w-max sm:min-w-max sm:grid-cols-[auto_auto]">
                                     <div className="row-span-2">
                                         <StaffListAvatar
                                             username={request.user.name}
@@ -226,11 +227,11 @@ export default function RelocationRequestIndex({ requests, filters, statuses, st
                                             }
                                         />
                                     </div>
-                                    <span className="line-clamp-2 min-w-0 font-medium leading-5">
+                                    <span className="min-w-0 font-medium leading-5 sm:whitespace-nowrap">
                                         {request.user.name}
                                     </span>
 
-                                    <p className="truncate font-mono mt-1 text-xs text-muted-foreground">
+                                    <p className="mt-1 font-mono text-muted-foreground sm:whitespace-nowrap">
                                         {request.broadband_account_number ?? '—'}
                                     </p>
                                 </div>

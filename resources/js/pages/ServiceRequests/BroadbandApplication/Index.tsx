@@ -248,8 +248,9 @@ export default function BroadbandApplicationIndex({ requests, filters, statuses,
                             id: 'customer',
                             header: t('broadband_application.app_user'),
                             mobile: 'title' as const,
+                            className: 'sm:whitespace-nowrap',
                             cell: (request) => (
-                                <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-2.5">
+                                <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 sm:w-max sm:min-w-max sm:grid-cols-[auto_auto]">
                                     <div className="row-span-2">
                                         <StaffListAvatar
                                             username={request.user?.name || '—'}
@@ -260,11 +261,11 @@ export default function BroadbandApplicationIndex({ requests, filters, statuses,
                                             }
                                         />
                                     </div>
-                                    <span className="line-clamp-2 min-w-0 font-medium leading-5">
+                                    <span className="min-w-0 font-medium leading-5 sm:whitespace-nowrap">
                                         {request.user?.name || '—'}
                                     </span>
 
-                                    <p className="mt-1 truncate font-mono text-muted-foreground">
+                                    <p className="mt-1 font-mono text-muted-foreground sm:whitespace-nowrap">
                                         {request.user?.broadband_account_number ?? '—'}
                                     </p>
                                 </div>
@@ -295,10 +296,8 @@ export default function BroadbandApplicationIndex({ requests, filters, statuses,
                             mobile: 'meta' as const,
                             cell: (request) => (
                                 <div className="min-w-0 text-xs text-muted-foreground">
-                                    <p className="truncate font-medium leading-6 text-foreground">
-                                        {request.contact_name}
-                                    </p>
-                                    <p className="truncate">{formatPhoneInternational(request.contact_phone)}</p>
+                                    <p className="font-medium leading-6 text-foreground">{request.contact_name}</p>
+                                    <p>{request.contact_phone}</p>
                                 </div>
                             ),
                             searchValue: (request) => `${request.contact_name} ${request.contact_phone}`,
