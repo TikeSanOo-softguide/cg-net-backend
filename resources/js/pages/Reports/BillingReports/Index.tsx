@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useReturnTo } from '@/hooks/useReturnTo';
 import { useTranslation } from '@/hooks/useTranslation';
 import { formatDate } from '@/lib/utils';
+import type { SupportedLocale } from '@/types';
 import { Head, router } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import {
@@ -52,8 +53,17 @@ type Props = {
     packages: { value: string; label: string }[];
 };
 
-const formatPoints = (points: number, pointsLabel: string) =>
-    `${String(points)} ${pointsLabel}`;
+const localeTags: Record<SupportedLocale, string> = {
+    en: 'en-US',
+    my: 'my-MM',
+    zh: 'zh-CN',
+};
+
+const formatPoints = (points: number, pointsLabel: string, locale: SupportedLocale) =>
+    `${new Intl.NumberFormat(localeTags[locale], {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    }).format(points)} ${pointsLabel}`;
 
 export default function BillingReportsIndex({
     filters: reportFilters,
@@ -66,7 +76,7 @@ export default function BillingReportsIndex({
     paymentMethods,
     packages,
 }: Props) {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const returnTo = useReturnTo('/reports');
     const [dateError, setDateError] = useState<string>();
     const [isLoading, setIsLoading] = useState(false);
@@ -123,12 +133,12 @@ export default function BillingReportsIndex({
     const summaryCards = [
         {
             label: t('billing_report.collected_points'),
-            value: formatPoints(summary.collected_points, t('billing_report.points')),
+            value: formatPoints(summary.collected_points, t('billing_report.points'), locale),
             icon: Coins,
         },
         {
             label: t('billing_report.outstanding_balance'),
-            value: formatPoints(summary.outstanding_points, t('billing_report.points')),
+            value: formatPoints(summary.outstanding_points, t('billing_report.points'), locale),
             icon: WalletCards,
         },
         {
@@ -143,7 +153,7 @@ export default function BillingReportsIndex({
         },
         {
             label: t('billing_report.refunds_issued'),
-            value: formatPoints(summary.refunded_points, t('billing_report.points')),
+            value: formatPoints(summary.refunded_points, t('billing_report.points'), locale),
             icon: Receipt,
         },
     ];
@@ -169,7 +179,13 @@ export default function BillingReportsIndex({
                 <form onSubmit={applyFilters}>
                     <Card>
                         <CardContent className="">
-                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 xl:items-end">
+                            <div
+                                className={`grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:items-end ${
+                                    filters.mode === 'yearly'
+                                        ? 'xl:grid-cols-[repeat(4,minmax(0,1fr))_auto]'
+                                        : 'xl:grid-cols-[repeat(5,minmax(0,1fr))_auto]'
+                                }`}
+                            >
                                 <FormField
                                     label={t('billing_report.reporting_period')}
                                     htmlFor="billing-mode"
@@ -326,12 +342,12 @@ export default function BillingReportsIndex({
                                     className="w-full min-w-0"
                                     labelClassName="text-[13px]"
                                 >
-                                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                    <div className="col-span-full flex items-center justify-end gap-2 xl:col-span-1">
                                         <Button
                                             type="button"
                                             variant="ghost"
                                             size="sm"
-                                            className="h-10 min-h-10 w-full gap-2"
+                                            className="h-10 shrink-0 gap-2 px-4 whitespace-nowrap"
                                             onClick={resetFilters}
                                             disabled={isLoading}
                                         >
@@ -343,7 +359,7 @@ export default function BillingReportsIndex({
                                             type="submit"
                                             id="billing-actions"
                                             size="sm"
-                                            className="h-10 min-h-10 w-full gap-2"
+                                            className="h-10 shrink-0 gap-2 px-4 whitespace-nowrap"
                                             disabled={isLoading}
                                         >
                                             <SlidersHorizontal className="size-4" />
@@ -358,24 +374,28 @@ export default function BillingReportsIndex({
                     </Card>
                 </form>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
                     {summaryCards.map(({ label, value, icon: Icon }) => (
-                        <Card key={label} className="gap-2 py-4">
-                            <CardContent className="flex items-start justify-between gap-3">
-                                <div className="min-w-0">
-                                    <p className="text-xs text-muted-foreground">{label}</p>
-                                    <p className="mt-2 break-words font-heading text-xl font-semibold tabular-nums">
-                                        {value}
-                                    </p>
-                                    <span className="mt-1 inline-flex text-xs text-muted-foreground">{rangeLabel}</span>
+                        <Card key={label} className="min-w-0 py-4">
+                            <CardContent className="flex h-full flex-col px-4">
+                                <div className="flex items-start justify-between gap-2">
+                                    <p className="min-h-10 min-w-0 text-xs leading-5 text-muted-foreground">{label}</p>
+                                    <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
                                 </div>
-                                <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
+
+                                <p className="mt-2 break-words font-heading text-lg font-semibold tabular-nums 2xl:text-xl">
+                                    {value}
+                                </p>
+
+                                <span className="mt-1 text-[11px] whitespace-nowrap text-muted-foreground">
+                                    {rangeLabel}
+                                </span>
                             </CardContent>
                         </Card>
                     ))}
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.45fr_1fr]">
+                <div className="grid grid-cols-1 gap-4 2xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
                     <Card>
                         <CardHeader>
                             <CardTitle>{t('billing_report.collection_trend')}</CardTitle>
@@ -389,16 +409,16 @@ export default function BillingReportsIndex({
                                 <div className="overflow-x-auto">
                                     <div
                                         key={JSON.stringify(trend)}
-                                        className="flex h-56 min-w-max items-end gap-3 border-b border-border px-2"
+                                        className="flex h-56 min-w-full w-max items-end gap-2 border-b border-border px-2 lg:w-full"
                                     >
                                         {trend.map((item, index) => (
                                             <div
                                                 key={`${item.label}-${index}`}
-                                                title={`${item.label}: ${formatPoints(item.points, t('billing_report.points'))}`}
-                                                className="flex h-full w-fit min-w-20 max-w-32 shrink-0 flex-col items-center justify-end gap-2"
+                                                title={`${item.label}: ${formatPoints(item.points, t('billing_report.points'), locale)}`}
+                                                className="flex h-full min-w-14 flex-1 flex-col items-center justify-end gap-2"
                                             >
                                                 <span className="w-full whitespace-normal break-words text-center text-[10px] text-muted-foreground">
-                                                    {formatPoints(item.points, t('billing_report.points'))}
+                                                    {formatPoints(item.points, t('billing_report.points'), locale)}
                                                 </span>
                                                 <div className="flex h-36 w-full items-end justify-center rounded-t-md bg-primary/15">
                                                     <div
@@ -435,10 +455,10 @@ export default function BillingReportsIndex({
                         <CardContent key={JSON.stringify(methods)} className="space-y-4">
                             {methods.map((method, index) => (
                                 <div key={method.name}>
-                                    <div className="mb-1.5 flex items-center justify-between gap-3 text-[12px]">
+                                    <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[12px]">
                                         <span className="text-muted-foreground">{method.name}</span>
-                                        <span className="font-medium">
-                                            {formatPoints(method.points, t('billing_report.points'))} ·{' '}
+                                        <span className="ml-auto whitespace-nowrap font-medium">
+                                            {formatPoints(method.points, t('billing_report.points'), locale)} ·{' '}
                                             {method.percentage}%
                                         </span>
                                     </div>
