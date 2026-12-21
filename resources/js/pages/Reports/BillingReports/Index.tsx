@@ -8,7 +8,7 @@ import { FormField } from '@/components/ui/form-field';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useReturnTo } from '@/hooks/useReturnTo';
 import { useTranslation } from '@/hooks/useTranslation';
-import { formatDate } from '@/lib/utils';
+import { cn, formatDate } from '@/lib/utils';
 import type { SupportedLocale } from '@/types';
 import { Head, router } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
@@ -379,7 +379,14 @@ export default function BillingReportsIndex({
                         <Card key={label} className="min-w-0 py-4">
                             <CardContent className="flex h-full flex-col px-4">
                                 <div className="flex items-start justify-between gap-2">
-                                    <p className="min-h-10 min-w-0 text-xs leading-5 text-muted-foreground">{label}</p>
+                                    <p
+                                        className={cn(
+                                            'min-w-0 text-xs leading-5 text-muted-foreground',
+                                            locale === 'my' && 'min-h-10',
+                                        )}
+                                    >
+                                        {label}
+                                    </p>
                                     <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
                                 </div>
 
