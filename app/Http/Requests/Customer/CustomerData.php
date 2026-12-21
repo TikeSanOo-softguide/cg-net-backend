@@ -17,7 +17,7 @@ final class CustomerData
         $ignore = $customer?->id;
 
         return [
-            'name' => ['required', 'string', 'min:1', 'max:255'],
+            'name' => ['required', 'string', 'min:1', 'max:30'],
             'phone' => [
                 'required',
                 'string',
@@ -27,10 +27,10 @@ final class CustomerData
             ],
             'password' => $customer === null
                 ? ['required', 'string', 'regex:/^\d{6}$/', 'confirmed']
-                : ['nullable', 'string', 'regex:/^\d{6}$/', 'confirmed'],
+                : ['nullable', 'required_with:password_confirmation', 'string', 'regex:/^\d{6}$/', 'confirmed'],
             'password_confirmation' => $customer === null
                 ? ['required', 'string']
-                : ['nullable', 'string'],
+                : ['nullable', 'required_with:password'],
             'status' => [
                 'required',
                 Rule::in([
@@ -56,9 +56,11 @@ final class CustomerData
             'phone.unique' => __('customers.validation.phone_taken'),
             'phone.max' => __('customers.validation.phone_invalid'),
             'password.required' => __('customers.validation.password_required'),
+            'password.required_with' => __('customers.validation.password_required'),
             'password.regex' => __('customers.validation.password_min'),
             'password.confirmed' => __('customers.validation.password_confirmation_mismatch'),
             'password_confirmation.required' => __('customers.validation.password_confirmation_required'),
+            'password_confirmation.required_with' => __('customers.validation.password_confirmation_required'),
             'status.required' => __('customers.validation.status_required'),
             'status.in' => __('customers.validation.status_required'),
         ];
