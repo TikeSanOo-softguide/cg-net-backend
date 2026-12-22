@@ -22,6 +22,21 @@ class CustomerProfileApiTest extends TestCase
         $this->getJson('/api/customer/profile')->assertUnauthorized();
     }
 
+    public function test_customer_can_submit_delete_account_request_without_changing_their_account(): void
+    {
+        $user = User::factory()->create(['status' => 'active']);
+
+        $this->withToken($user->createToken('delete-account')->plainTextToken)
+            ->postJson('/api/customer/delete-account', ['reason' => 'No longer needed'])
+            ->assertOk()
+            ->assertJsonPath('message', 'Delete account request submitted successfully.');
+
+        $this->assertDatabaseHas('users', [
+            'id' => $user->id,
+            'status' => 'active',
+        ]);
+    }
+
     public function test_customer_profile_returns_broadband_account_details(): void
     {
         $user = User::factory()->create([
