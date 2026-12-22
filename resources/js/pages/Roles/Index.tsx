@@ -190,7 +190,7 @@ export default function RolesIndex({ roles, matrix, filters }: RolesIndexProps) 
                                             <DropdownMenuContent
                                                 align="end"
                                                 side="bottom"
-                                                className="z-[90] w-[min(calc(100vw-2rem),420px)] max-h-[min(70vh,520px)] overflow-y-auto overflow-x-hidden p-2.5"
+                                                className="z-[90] w-[min(calc(100vw-2rem),420px)] max-h-[min(70vh,520px,var(--radix-dropdown-menu-content-available-height))] overflow-x-hidden overflow-y-auto overscroll-contain p-2.5"
                                                 onCloseAutoFocus={(event) => event.preventDefault()}
                                             >
                                                 <p className="mb-2 px-0.5 text-[11px] font-medium text-muted-foreground">

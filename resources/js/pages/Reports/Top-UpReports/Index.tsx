@@ -324,8 +324,17 @@ export default function TopUpReportsIndex({
 
             <PageContent className="gap-3 lg:gap-3.5">
                 <div className="flex items-center justify-between gap-3">
-                    <PageHeader title={t('menu.top_up_reports')} description={t('menu.top_up_reports_description')} />
-                    <Button type="button" size="sm" className="gap-1.5" onClick={() => router.visit('/reports')}>
+                    <PageHeader
+                        title={t('menu.top_up_reports')}
+                        description={t('menu.top_up_reports_description')}
+                        className="min-w-0 flex-1 break-words"
+                    />
+                    <Button
+                        type="button"
+                        size="sm"
+                        className="shrink-0 gap-1.5"
+                        onClick={() => router.visit('/reports')}
+                    >
                         <ArrowLeftIcon className="size-3.5" strokeWidth={1.9} />
                         {t('common.back')}
                     </Button>
@@ -489,7 +498,7 @@ export default function TopUpReportsIndex({
                                             type="button"
                                             variant="ghost"
                                             size="sm"
-                                            className="h-10 min-h-10 w-full gap-2 px-3 whitespace-nowrap sm:w-auto"
+                                            className="h-10 min-h-10 w-full shrink-0 gap-2 px-3 whitespace-nowrap sm:w-auto"
                                             onClick={resetFilters}
                                             disabled={isLoading}
                                         >
@@ -500,7 +509,7 @@ export default function TopUpReportsIndex({
                                             type="submit"
                                             id="top-up-report-actions"
                                             size="sm"
-                                            className="h-10 min-h-10 w-full gap-2 px-3 whitespace-nowrap sm:w-auto"
+                                            className="h-10 min-h-10 w-full shrink-0 gap-2 px-3 whitespace-nowrap sm:w-auto"
                                             disabled={isLoading}
                                         >
                                             <SlidersHorizontal className="size-4" />

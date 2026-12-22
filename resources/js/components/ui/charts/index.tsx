@@ -681,6 +681,7 @@ type DistributionChartProps = {
     large?: boolean;
     tooltipLabels?: PackageDistributionTooltipLabels;
     centerLabel?: string;
+    onTotalClick?: () => void;
     onSliceClick?: (index: number) => void;
 };
 
@@ -697,6 +698,7 @@ export function DistributionChart({
     large = false,
     tooltipLabels = defaultPackageDistributionTooltipLabels,
     centerLabel = 'Total',
+    onTotalClick,
     onSliceClick,
 }: DistributionChartProps) {
     const hasData = data.some((item) => item.value > 0);
@@ -715,9 +717,20 @@ export function DistributionChart({
                 icon={icon}
                 action={
                     typeof total === 'number' ? (
-                        <span className="inline-flex h-6 shrink-0 items-center rounded-[6px] bg-muted px-2 text-[11px] font-semibold tabular-nums text-foreground/80">
-                            {total.toLocaleString()} {totalLabel ?? 'Users'}
-                        </span>
+                        onTotalClick ? (
+                            <button
+                                type="button"
+                                className="inline-flex h-6 shrink-0 cursor-pointer items-center rounded-[6px] border-0 bg-muted px-2 text-[11px] font-semibold tabular-nums text-foreground/80 transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                aria-label={`${title}: ${total.toLocaleString()} ${totalLabel ?? 'Users'}`}
+                                onClick={onTotalClick}
+                            >
+                                {total.toLocaleString()} {totalLabel ?? 'Users'}
+                            </button>
+                        ) : (
+                            <span className="inline-flex h-6 shrink-0 items-center rounded-[6px] bg-muted px-2 text-[11px] font-semibold tabular-nums text-foreground/80">
+                                {total.toLocaleString()} {totalLabel ?? 'Users'}
+                            </span>
+                        )
                     ) : null
                 }
                 className="flex flex-row items-start justify-between gap-3 space-y-0 px-4 pb-2 pt-3.5 sm:px-5"

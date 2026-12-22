@@ -368,6 +368,7 @@ export default function ServiceRequestReportsIndex({
                     <PageHeader
                         title={t('menu.service_request_reports')}
                         description={t('menu.service_request_reports_description')}
+                        className="min-w-0 flex-1 break-words"
                     />
                     <BackButton href={returnTo} />
                 </div>
@@ -375,7 +376,7 @@ export default function ServiceRequestReportsIndex({
                 <form onSubmit={applyFilters}>
                     <Card>
                         <CardContent>
-                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6 2xl:items-end">
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 xl:items-end">
                                 <FormField
                                     label={t('service_request_report.filters.period')}
                                     htmlFor="service-request-mode"
@@ -532,16 +533,17 @@ export default function ServiceRequestReportsIndex({
                                 <FormField
                                     label={'\u00a0'}
                                     htmlFor="service-request-report-actions"
-                                    className="w-full min-w-0 gap-2"
+                                    className="w-full min-w-0 sm:col-span-2 lg:col-span-2"
                                     labelClassName="text-[13px]"
                                 >
-                                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                    <div className="grid grid-cols-1 gap-2 sm:flex">
                                         <Button
                                             type="button"
                                             variant="ghost"
                                             size="sm"
-                                            className="h-10 min-h-10 w-full gap-2"
+                                            className="h-10 min-h-10 w-full shrink-0 gap-2 px-3 whitespace-nowrap sm:w-auto"
                                             onClick={resetFilters}
+                                            disabled={isLoading}
                                         >
                                             <RotateCcw className="size-4" />
                                             {t('service_request_report.actions.reset')}
@@ -549,9 +551,9 @@ export default function ServiceRequestReportsIndex({
 
                                         <Button
                                             type="submit"
-                                            id="billing-actions"
+                                            id="service-request-report-actions"
                                             size="sm"
-                                            className="h-10 min-h-10 w-full gap-2"
+                                            className="h-10 min-h-10 w-full shrink-0 gap-2 px-3 whitespace-nowrap sm:w-auto"
                                             disabled={isLoading}
                                         >
                                             <SlidersHorizontal className="size-4" />
