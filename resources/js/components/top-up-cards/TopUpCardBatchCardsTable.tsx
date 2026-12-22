@@ -11,11 +11,7 @@ import { FormField } from '@/components/ui/form-field';
 import { SearchInput } from '@/components/SearchInput';
 import { SearchableSelect } from '@/components/SearchableSelect';
 import { useTranslation } from '@/hooks/useTranslation';
-import {
-    CardHistoryFilters,
-    formatTopUpAmount,
-    formatTopUpDateTime,
-} from '@/lib/top-up-cards';
+import { CardHistoryFilters, formatTopUpAmount, formatTopUpDateTime } from '@/lib/top-up-cards';
 import { formatDate } from '@/lib/utils';
 import { TopUpCardPinCell } from '@/components/top-up-cards/TopUpCardPinCell';
 
@@ -292,9 +288,7 @@ export function TopUpCardBatchCardsTable({
                     header: t('common.status'),
                     mobile: 'badge',
                     sortable: true,
-                    cell: (row) => (
-                        <StatusBadge status={row.status} translationPrefix="top_up_cards.statuses" />
-                    ),
+                    cell: (row) => <StatusBadge status={row.status} translationPrefix="top_up_cards.statuses" />,
                 },
                 {
                     id: 'activated_at',
@@ -309,6 +303,7 @@ export function TopUpCardBatchCardsTable({
                 {
                     id: 'redeemed_by',
                     header: t('top_up_cards.redeemed_by'),
+                    className: 'min-w-[150px] font-medium whitespace-normal break-words [overflow-wrap:anywhere]',
                     cell: (row) => row.redeemed_by ?? '—',
                 },
                 {
