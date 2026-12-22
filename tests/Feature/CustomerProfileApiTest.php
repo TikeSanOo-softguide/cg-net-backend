@@ -27,7 +27,7 @@ class CustomerProfileApiTest extends TestCase
         $user = User::factory()->create(['status' => 'active']);
 
         $this->withToken($user->createToken('delete-account')->plainTextToken)
-            ->postJson('/api/customer/delete-account', ['reason' => 'No longer needed'])
+            ->postJson('/api/delete-account', ['reason' => 'No longer needed'])
             ->assertOk()
             ->assertJsonPath('message', 'Delete account request submitted successfully.');
 
