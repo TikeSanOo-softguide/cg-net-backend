@@ -229,7 +229,7 @@ export default function FailureReportsIndex({ reports, filters, statuses, stats 
                                 htmlFor="failure-from"
                                 error={dateError}
                                 icon={Calendar}
-                                className="w-full shrink-0 sm:w-40"
+                                className="w-full shrink-0 sm:w-40  mr-3"
                                 labelClassName="text-[13px]"
                             >
                                 <DatePicker

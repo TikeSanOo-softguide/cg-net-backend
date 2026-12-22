@@ -243,7 +243,7 @@ export default function ChangePlanIndex({ requests, filters, statuses, stats }: 
                                 htmlFor="change-plan-from"
                                 error={dateError}
                                 icon={CalendarIcon}
-                                className="w-full shrink-0 sm:w-40"
+                                className="w-full shrink-0 sm:w-40  mr-3"
                                 labelClassName="text-[13px]"
                             >
                                 <DatePicker
