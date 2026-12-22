@@ -240,7 +240,7 @@ export function TrendChart<T extends { date: string }>({
                                 key={JSON.stringify(data)}
                                 accessibilityLayer={false}
                                 data={data}
-                                margin={{ top: 4, right: 18, left: 0, bottom: 0 }}
+                                margin={{ top: 4, right: 40, left: 0, bottom: 0 }}
                                 style={{ outline: 'none' }}
                             >
                                 <CartesianGrid stroke="var(--border)" strokeOpacity={0.7} vertical={false} />

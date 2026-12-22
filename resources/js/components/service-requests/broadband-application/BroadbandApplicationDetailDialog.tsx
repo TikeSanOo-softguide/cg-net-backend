@@ -396,20 +396,14 @@ export function BroadbandApplicationDetailDialog({
                             </div>
                         ) : null}
                         {open && hasCoordinates && latitude !== null && longitude !== null ? (
-                            <>
+                            <div className="relative h-56 w-full overflow-hidden rounded-lg border">
                                 <iframe
                                     title={t('broadband_application.location_map')}
-                                    className="h-56 w-full rounded-lg border border-border/60"
+                                    className="absolute inset-0 block h-full w-full border-0 max-[1100px]:h-[200%] max-[1100px]:w-[200%]"
                                     loading="lazy"
                                     src={`https://www.openstreetmap.org/export/embed.html?bbox=${longitude - 0.005}%2C${latitude - 0.005}%2C${longitude + 0.005}%2C${latitude + 0.005}&layer=mapnik&marker=${latitude}%2C${longitude}`}
                                 />
-                                <a
-                                    className="text-xs text-muted-foreground underline"
-                                    href="https://www.openstreetmap.org/copyright"
-                                    target="_blank"
-                                    rel="noreferrer"
-                                ></a>
-                            </>
+                            </div>
                         ) : null}
                     </div>
                 </Section>

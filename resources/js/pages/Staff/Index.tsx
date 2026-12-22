@@ -213,7 +213,6 @@ export default function StaffIndex({ staff, roles = [], filters }: StaffIndexPro
                             header: t('staff.username'),
                             className: 'font-medium',
                             mobile: 'title',
-                            sortable: true,
                             cell: (row) => (
                                 <span className="flex min-w-0 items-center gap-2.5">
                                     <StaffListAvatar username={row.username} />

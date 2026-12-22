@@ -270,6 +270,36 @@ class StaffManagementTest extends TestCase
             ->assertSessionHasErrors('username');
     }
 
+    public function test_staff_usernames_accept_chinese_and_myanmar_characters(): void
+    {
+        $actor = Admin::factory()->create();
+        $actor->assignRole(AppPermissions::SuperAdmin);
+        $staffRole = Role::query()->where('name', AppPermissions::StaffOfficer)->firstOrFail();
+
+        $this->actingAs($actor, 'web')
+            ->post('/staff', [
+                'username' => '中文用户',
+                'password' => 'password',
+                'password_confirmation' => 'password',
+                'status' => 'active',
+                'role_ids' => [$staffRole->id],
+            ])
+            ->assertRedirect('/staff');
+
+        $staff = Admin::query()->where('username', '中文用户')->firstOrFail();
+
+        $this->actingAs($actor, 'web')
+            ->put('/staff/' . $staff->id, [
+                'username' => 'မြန်မာစာ',
+                'password' => '',
+                'status' => 'active',
+                'role_ids' => [$staffRole->id],
+            ])
+            ->assertRedirect('/staff/' . $staff->id);
+
+        $this->assertSame('မြန်မာစာ', $staff->fresh()->username);
+    }
+
     public function test_admins_can_create_update_and_delete_a_role_with_permission_matrix(): void
     {
         $actor = Admin::factory()->create();
