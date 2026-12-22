@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Head } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 
 import { CmsIndexPage, type CmsFilters } from '@/components/cms/shared/CmsIndexPage';
 import { NewsFormDialog, type NewsItem } from '@/components/cms/news/NewsFormDialog';
@@ -7,8 +7,11 @@ import type { NewsOption } from '@/components/cms/news/NewsForm';
 import { NoImage } from '@/components/ui/no-image';
 import type { Paginated } from '@/components/Pagination';
 import { StatusBadge } from '@/components/StatusBadge';
+import { DatePicker } from '@/components/ui/date-picker';
+import { FormField } from '@/components/ui/form-field';
 import { useTranslation } from '@/hooks/useTranslation';
-import { truncateText } from '@/lib/utils';
+import { formatDate, truncateText } from '@/lib/utils';
+import { CalendarIcon } from 'lucide-react';
 
 type Props = {
     items: Paginated<
@@ -44,6 +47,64 @@ export default function NewsIndex({ items, filters, categories }: Props) {
                 deleteDescriptionKey="cms.news.delete_description"
                 bulkDeleteTitleKey="cms.news.bulk_delete_title"
                 bulkDeleteDescriptionKey="cms.news.bulk_delete_description"
+                extraFilters={
+                    <>
+                        <FormField
+                            label={t('common.start_date')}
+                            htmlFor="news-from"
+                            icon={CalendarIcon}
+                            className="mr-3 w-full shrink-0 sm:w-40"
+                            labelClassName="text-[13px]"
+                        >
+                            <DatePicker
+                                id="news-from"
+                                value={filters.from ?? ''}
+                                max={filters.to || undefined}
+                                onChange={(from) =>
+                                    router.get(
+                                        '/cms/news',
+                                        {
+                                            search: filters.search || undefined,
+                                            status: filters.status || undefined,
+                                            from: from || undefined,
+                                            to: filters.to || undefined,
+                                            sort: filters.sort,
+                                            direction: filters.direction,
+                                        },
+                                        { preserveState: true, preserveScroll: true, replace: true },
+                                    )
+                                }
+                            />
+                        </FormField>
+                        <FormField
+                            label={t('common.end_date')}
+                            htmlFor="news-to"
+                            icon={CalendarIcon}
+                            className="mr-3 w-full shrink-0 sm:w-40"
+                            labelClassName="text-[13px]"
+                        >
+                            <DatePicker
+                                id="news-to"
+                                value={filters.to ?? ''}
+                                min={filters.from || undefined}
+                                onChange={(to) =>
+                                    router.get(
+                                        '/cms/news',
+                                        {
+                                            search: filters.search || undefined,
+                                            status: filters.status || undefined,
+                                            from: filters.from || undefined,
+                                            to: to || undefined,
+                                            sort: filters.sort,
+                                            direction: filters.direction,
+                                        },
+                                        { preserveState: true, preserveScroll: true, replace: true },
+                                    )
+                                }
+                            />
+                        </FormField>
+                    </>
+                }
                 onCreate={() => {
                     setEditingItem(null);
                     setFormOpen(true);
@@ -141,6 +202,12 @@ export default function NewsIndex({ items, filters, categories }: Props) {
                                 </span>
                             );
                         },
+                    },
+                    {
+                        id: 'created_at',
+                        header: t('common.created_at'),
+                        mobile: 'meta',
+                        cell: (row) => formatDate(row.created_at) ?? '—',
                     },
                     {
                         id: 'status',

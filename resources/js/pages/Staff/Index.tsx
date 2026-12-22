@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Head, router, usePage } from '@inertiajs/react';
-import { SearchIcon, SquarePenIcon, Trash2Icon, XIcon } from 'lucide-react';
+import { CalendarIcon, SearchIcon, SquarePenIcon, Trash2Icon, XIcon } from 'lucide-react';
 
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { DataTable } from '@/components/DataTable';
@@ -14,6 +14,7 @@ import { StaffFormDialog, type StaffFormMember } from '@/components/staff/StaffF
 import { StaffListAvatar } from '@/components/staff/StaffListAvatar';
 import { StaffRoleChip } from '@/components/staff/StaffRoleChip';
 import type { StaffRoleOption } from '@/components/staff/StaffForm';
+import { DatePicker } from '@/components/ui/date-picker';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -30,6 +31,8 @@ type Filters = {
     status: string;
     sort: string;
     direction: 'asc' | 'desc';
+    from: string;
+    to: string;
 };
 
 type StaffIndexProps = {
@@ -46,6 +49,8 @@ function visitIndex(filters: Filters) {
             status: filters.status || undefined,
             sort: filters.sort,
             direction: filters.direction,
+            from: filters.from || undefined,
+            to: filters.to || undefined,
         },
         {
             preserveState: true,
@@ -205,18 +210,49 @@ export default function StaffIndex({ staff, roles = [], filters }: StaffIndexPro
                                     </SelectContent>
                                 </Select>
                             </FormField>
+                            <FormField
+                                label={t('common.start_date')}
+                                htmlFor="staff-from"
+                                icon={CalendarIcon}
+                                className="mr-3 w-full shrink-0 sm:w-40"
+                                labelClassName="text-[13px]"
+                            >
+                                <DatePicker
+                                    id="staff-from"
+                                    value={filters.from}
+                                    max={filters.to || undefined}
+                                    onChange={(from) => visitIndex({ ...filters, from })}
+                                />
+                            </FormField>
+                            <FormField
+                                label={t('common.end_date')}
+                                htmlFor="staff-to"
+                                icon={CalendarIcon}
+                                className="mr-3 w-full shrink-0 sm:w-40"
+                                labelClassName="text-[13px]"
+                            >
+                                <DatePicker
+                                    id="staff-to"
+                                    value={filters.to}
+                                    min={filters.from || undefined}
+                                    onChange={(to) => visitIndex({ ...filters, to })}
+                                />
+                            </FormField>
                         </div>
                     }
                     columns={[
                         {
                             id: 'username',
                             header: t('staff.username'),
-                            className: 'font-medium',
                             mobile: 'title',
+                            className: 'min-w-[200px] font-medium',
+                            headerClassName: 'min-w-[200px]',
                             cell: (row) => (
                                 <span className="flex min-w-0 items-center gap-2.5">
                                     <StaffListAvatar username={row.username} />
-                                    <span className="truncate">{row.username}</span>
+                                    <p className="min-w-0 whitespace-normal break-words font-medium leading-6 text-foreground">
+                                        {row.username}
+                                    </p>
                                 </span>
                             ),
                         },

@@ -85,6 +85,26 @@ class StaffManagementTest extends TestCase
             );
     }
 
+    public function test_staff_can_be_filtered_by_created_at_date_range(): void
+    {
+        $actor = Admin::factory()->create(['created_at' => '2026-09-01 12:00:00']);
+        $actor->assignRole(AppPermissions::SuperAdmin);
+        Admin::factory()->create(['created_at' => '2026-09-09 23:59:59']);
+        $matchingStaff = Admin::factory()->create(['created_at' => '2026-09-10 00:00:00']);
+        Admin::factory()->create(['created_at' => '2026-09-11 00:00:00']);
+
+        $this->actingAs($actor, 'web')
+            ->get('/staff?from=2026-09-10&to=2026-09-10')
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('staff.total', 1)
+                    ->where('staff.data.0.id', $matchingStaff->id)
+                    ->where('filters.from', '2026-09-10')
+                    ->where('filters.to', '2026-09-10'),
+            );
+    }
+
     public function test_only_super_admins_can_assign_super_admin_role_to_staff(): void
     {
         $this->autoGrantPermissions = false;
