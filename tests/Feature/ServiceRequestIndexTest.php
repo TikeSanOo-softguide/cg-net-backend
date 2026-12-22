@@ -216,28 +216,14 @@ class ServiceRequestIndexTest extends TestCase
             ->assertJsonPath('data.0.is_read', false);
     }
 
-    public function test_request_type_pages_ignore_date_range_query_parameters(): void
+    public function test_request_type_pages_without_date_filters_ignore_date_range_query_parameters(): void
     {
         $admin = Admin::factory()->create();
         $pages = [
             [
-                '/service-requests/installations',
-                'requests',
-                fn(string $date) => InstallationApplication::factory()->create([
-                    'created_at' => $date,
-                ]),
-            ],
-            [
                 '/service-requests/failures',
                 'reports',
                 fn(string $date) => FailureReport::factory()->create([
-                    'created_at' => $date,
-                ]),
-            ],
-            [
-                '/service-requests/relocations',
-                'requests',
-                fn(string $date) => RelocationRequest::factory()->create([
                     'created_at' => $date,
                 ]),
             ],
@@ -379,6 +365,55 @@ class ServiceRequestIndexTest extends TestCase
                 ->assertOk()
                 ->assertInertia(fn(Assert $page) => $page->where($rowsProp . '.total', 1));
         }
+    }
+
+    public function test_installation_requests_can_be_filtered_by_created_at_date_range(): void
+    {
+        $admin = Admin::factory()->create();
+
+        foreach ([
+            '2026-02-09 23:59:59',
+            '2026-02-10 00:00:00',
+            '2026-02-20 23:59:59',
+            '2026-02-21 00:00:00',
+        ] as $createdAt) {
+            InstallationApplication::factory()->create([
+                'created_at' => $createdAt,
+                'status' => RequestStatus::UnderReview,
+            ]);
+        }
+
+        $this->actingAs($admin, 'web')
+            ->get('/service-requests/installations?from=2026-02-10&to=2026-02-20&status=all')
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('requests.total', 2)
+                    ->where('filters.from', '2026-02-10')
+                    ->where('filters.to', '2026-02-20'),
+            );
+    }
+
+    public function test_relocation_requests_can_be_filtered_by_preferred_date_range(): void
+    {
+        $admin = Admin::factory()->create();
+
+        foreach (['2026-02-09', '2026-02-10', '2026-02-20', '2026-02-21', null] as $preferredDate) {
+            RelocationRequest::factory()->create([
+                'preferred_date' => $preferredDate,
+                'status' => RequestStatus::UnderReview,
+            ]);
+        }
+
+        $this->actingAs($admin, 'web')
+            ->get('/service-requests/relocations?from=2026-02-10&to=2026-02-20&status=all')
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('requests.total', 2)
+                    ->where('filters.from', '2026-02-10')
+                    ->where('filters.to', '2026-02-20'),
+            );
     }
 
     public function test_search_does_not_match_failure_description_or_change_password_wifi_name(): void
