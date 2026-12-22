@@ -82,7 +82,7 @@ Route::middleware('throttle:60,1')->group(function () {
         Route::get('/terms', [TermController::class, 'index']);
         Route::get('/addons', [AddonController::class, 'index']);
     });
-
+    Route::post('/delete-account', [ProfileController::class, 'deleteAccount']);
     Route::get('/offices', [OfficeController::class, 'index']);
     Route::get('/locations', [RegionController::class, 'locations']);
     Route::get('/states', [RegionController::class, 'states']);
@@ -109,7 +109,6 @@ Route::middleware(['auth:sanctum', 'throttle:60,1'])->group(function () {
         Route::get('/notification-preferences', [ProfileController::class, 'getNotificationPreferences']);
         Route::patch('/notification-preferences', [ProfileController::class, 'updateNotificationPreferences']);
         Route::post('/deactivate', [ProfileController::class, 'deactivate']);
-        Route::post('/delete-account', [ProfileController::class, 'deleteAccount']);
         Route::get('/packages', [ProfileController::class, 'packageIds']);
         Route::get('/packages/{customerPackageId}/credentials', [
             ProfileController::class,
