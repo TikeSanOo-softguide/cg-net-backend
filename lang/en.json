@@ -943,7 +943,7 @@
         "daily_scan_disabled": "Daily automatic scan disabled.",
         "daily_scan_enabled": "Daily automatic scan enabled.",
         "daily_window": "Scan window",
-        "description": "Reconcile wallet balances against ledger entries, review transaction integrity, and match business sources to wallet movements.",
+        "description": "Check wallet balances, ledger entries, and source records.",
         "detail": "Detail",
         "difference": "Difference",
         "duplicate_entry_transactions": "Duplicate entries",

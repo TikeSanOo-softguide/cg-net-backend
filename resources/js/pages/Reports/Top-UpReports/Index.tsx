@@ -481,15 +481,15 @@ export default function TopUpReportsIndex({
                                 <FormField
                                     label={'\u00a0'}
                                     htmlFor="top-up-report-actions"
-                                    className="w-full min-w-0"
+                                    className="w-full min-w-0 sm:col-span-2 lg:col-span-2"
                                     labelClassName="text-[13px]"
                                 >
-                                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                    <div className="grid grid-cols-1 gap-2 sm:flex">
                                         <Button
                                             type="button"
                                             variant="ghost"
                                             size="sm"
-                                            className="h-10 min-h-10 w-full gap-2"
+                                            className="h-10 min-h-10 w-full gap-2 px-3 whitespace-nowrap sm:w-auto"
                                             onClick={resetFilters}
                                             disabled={isLoading}
                                         >
@@ -500,7 +500,7 @@ export default function TopUpReportsIndex({
                                             type="submit"
                                             id="top-up-report-actions"
                                             size="sm"
-                                            className="h-10 min-h-10 w-full gap-2"
+                                            className="h-10 min-h-10 w-full gap-2 px-3 whitespace-nowrap sm:w-auto"
                                             disabled={isLoading}
                                         >
                                             <SlidersHorizontal className="size-4" />

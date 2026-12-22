@@ -50,7 +50,7 @@ export function TopUpCardOfficeTable({ offices, onCreate, onView, onEdit, onDele
     const nameField = locale === 'my' ? 'name_mm' : locale === 'zh' ? 'name_zh' : 'name_en';
     const addressField = locale === 'my' ? 'address_mm' : locale === 'zh' ? 'address_zh' : 'address_en';
     const phoneNumbers = (row: OfficeRow) =>
-        [row.phone_num1, row.phone_num2, row.phone_num3].filter(Boolean).join(' / ');
+        [row.phone_num1, row.phone_num2, row.phone_num3].filter(Boolean).join('\n');
     const socialLinks = (row: OfficeRow) =>
         [
             socialLink(row.telegram_link, t('top_up_cards.office.telegram_link'), SiTelegram, '#26A5E4'),
@@ -97,7 +97,7 @@ export function TopUpCardOfficeTable({ offices, onCreate, onView, onEdit, onDele
                             <div className="min-w-0 font-sans text-xs">
                                 <span className="whitespace-normal">{row[addressField]}</span>
                                 {phoneNumbers(row) ? (
-                                    <span className="mt-1 block text-[11px] text-muted-foreground sm:hidden">
+                                    <span className="mt-1 block whitespace-pre-line text-[11px] text-muted-foreground sm:hidden">
                                         {phoneNumbers(row)}
                                     </span>
                                 ) : null}
@@ -112,14 +112,14 @@ export function TopUpCardOfficeTable({ offices, onCreate, onView, onEdit, onDele
                 {
                     id: 'phone',
                     header: t('top_up_cards.office.phone'),
-                    className: 'min-w-[230px]',
+                    className: 'min-w-[140px] whitespace-pre-line',
                     cell: phoneNumbers,
-                    searchValue: (row) => phoneNumbers(row).replaceAll(' / ', ' '),
+                    searchValue: (row) => phoneNumbers(row).replaceAll('\n', ' '),
                 },
                 {
                     id: 'social',
                     header: t('top_up_cards.office.social_links'),
-                    className: 'min-w-[100px]',
+                    className: 'min-w-[120px]',
                     cell: (row) => {
                         const links = socialLinks(row);
 
