@@ -204,16 +204,16 @@ export default function NewsIndex({ items, filters, categories }: Props) {
                         },
                     },
                     {
-                        id: 'created_at',
-                        header: t('common.created_at'),
-                        mobile: 'meta',
-                        cell: (row) => formatDate(row.created_at) ?? '—',
-                    },
-                    {
                         id: 'status',
                         header: t('common.status'),
                         mobile: 'badge',
                         cell: (row) => <StatusBadge status={row.status} />,
+                    },
+                    {
+                        id: 'created_at',
+                        header: t('common.created_at'),
+                        mobile: 'meta',
+                        cell: (row) => formatDate(row.created_at) ?? '—',
                     },
                 ]}
             />

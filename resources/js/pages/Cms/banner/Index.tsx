@@ -226,15 +226,6 @@ export default function BannersIndex({ items, filters, bannerTypes, bannerTypeCo
                         cell: (row) => row.sort_order ?? '—',
                     },
                     {
-                        id: 'is_active',
-                        header: t('common.status'),
-                        mobile: 'badge',
-                        cell: (row) => {
-                            const expired = isExpired(row.end_date);
-                            return <StatusBadge status={expired ? 'expired' : row.is_active ? 'active' : 'inactive'} />;
-                        },
-                    },
-                    {
                         id: 'start_date',
                         header: t('cms.start_date'),
                         sortable: true,
@@ -245,6 +236,15 @@ export default function BannersIndex({ items, filters, bannerTypes, bannerTypeCo
                         header: t('cms.end_date'),
                         sortable: true,
                         cell: (row) => formatDate(row.end_date) ?? '—',
+                    },
+                    {
+                        id: 'is_active',
+                        header: t('common.status'),
+                        mobile: 'badge',
+                        cell: (row) => {
+                            const expired = isExpired(row.end_date);
+                            return <StatusBadge status={expired ? 'expired' : row.is_active ? 'active' : 'inactive'} />;
+                        },
                     },
                 ]}
             />
