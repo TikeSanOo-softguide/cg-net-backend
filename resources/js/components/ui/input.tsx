@@ -10,15 +10,20 @@ type InputProps = React.ComponentProps<'input'> & {
 
 function Input({ className, type, placeholderTooltip = false, ...props }: InputProps) {
     const inputRef = React.useRef<HTMLInputElement>(null);
-    const placeholderTooltipTimerRef = React.useRef<number | null>(null);
-    const [placeholderTooltipOpen, setPlaceholderTooltipOpen] = React.useState(false);
-    const { onFocus, onBlur, ...inputProps } = props;
+    const tooltipTimerRef = React.useRef<number | null>(null);
+    const isHoveredRef = React.useRef(false);
+    const isFocusedRef = React.useRef(false);
+    const [tooltipOpen, setTooltipOpen] = React.useState(false);
+    const { onPointerEnter, onPointerLeave, onFocus, onBlur, ...inputProps } = props;
 
-    React.useEffect(() => () => {
-        if (placeholderTooltipTimerRef.current !== null) {
-            window.clearTimeout(placeholderTooltipTimerRef.current);
-        }
-    }, []);
+    React.useEffect(
+        () => () => {
+            if (tooltipTimerRef.current !== null) {
+                window.clearTimeout(tooltipTimerRef.current);
+            }
+        },
+        [],
+    );
 
     const input = (
         <input
@@ -32,23 +37,43 @@ function Input({ className, type, placeholderTooltip = false, ...props }: InputP
                 placeholderTooltip && '[&:placeholder-shown]:truncate',
             )}
             {...inputProps}
-            onFocus={(event) => {
-                if (placeholderTooltipTimerRef.current !== null) {
-                    window.clearTimeout(placeholderTooltipTimerRef.current);
+            onPointerEnter={(event) => {
+                if (placeholderTooltip && props.placeholder) {
+                    isHoveredRef.current = true;
+                    setTooltipOpen(true);
                 }
-                placeholderTooltipTimerRef.current = window.setTimeout(() => {
-                    if (document.activeElement === inputRef.current) {
-                        setPlaceholderTooltipOpen(true);
+                onPointerEnter?.(event);
+            }}
+            onPointerLeave={(event) => {
+                if (placeholderTooltip && props.placeholder) {
+                    isHoveredRef.current = false;
+                    if (!isFocusedRef.current) setTooltipOpen(false);
+                }
+                onPointerLeave?.(event);
+            }}
+            onFocus={(event) => {
+                if (placeholderTooltip && props.placeholder) {
+                    isFocusedRef.current = true;
+                    if (tooltipTimerRef.current !== null) {
+                        window.clearTimeout(tooltipTimerRef.current);
                     }
-                }, 1000);
+                    tooltipTimerRef.current = window.setTimeout(() => {
+                        if (document.activeElement === inputRef.current) {
+                            setTooltipOpen(true);
+                        }
+                    }, 1000);
+                }
                 onFocus?.(event);
             }}
             onBlur={(event) => {
-                if (placeholderTooltipTimerRef.current !== null) {
-                    window.clearTimeout(placeholderTooltipTimerRef.current);
-                    placeholderTooltipTimerRef.current = null;
+                if (placeholderTooltip && props.placeholder) {
+                    isFocusedRef.current = false;
+                    if (tooltipTimerRef.current !== null) {
+                        window.clearTimeout(tooltipTimerRef.current);
+                        tooltipTimerRef.current = null;
+                    }
+                    if (!isHoveredRef.current) setTooltipOpen(false);
                 }
-                setPlaceholderTooltipOpen(false);
                 onBlur?.(event);
             }}
             data-slot="input"
@@ -58,14 +83,7 @@ function Input({ className, type, placeholderTooltip = false, ...props }: InputP
     if (!placeholderTooltip || !props.placeholder) return input;
 
     return (
-        <Tooltip
-            open={placeholderTooltipOpen}
-            onOpenChange={(open) => {
-                if (!open) {
-                    setPlaceholderTooltipOpen(false);
-                }
-            }}
-        >
+        <Tooltip open={tooltipOpen}>
             <TooltipTrigger asChild>{input}</TooltipTrigger>
             <TooltipContent side="top" sideOffset={8} className="max-w-72 whitespace-normal text-left">
                 {props.placeholder}
