@@ -42,9 +42,7 @@ export function FaqTable({ items, canCreate, canUpdate, canDelete, onCreate, onE
                     {items.map((item) => (
                         <article key={item.id} className="flex items-start justify-between gap-4 px-5 py-4">
                             <div className="min-w-0 space-y-1">
-                                <h3 className="text-sm font-medium">
-                                    {truncateText(localizedValue(item, 'title', locale), 100)}
-                                </h3>
+                                <h3 className="text-sm font-medium">{localizedValue(item, 'title', locale)}</h3>
 
                                 <p className="whitespace-pre-wrap text-sm text-muted-foreground">
                                     {truncateText(localizedValue(item, 'description', locale), 100)}
