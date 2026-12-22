@@ -161,6 +161,7 @@ export function StaffCreateForm({
                     values={form.data.role_ids.map(String)}
                     options={roles.map((role) => staffRoleCard(role, t))}
                     placeholder={t('staff.roles_placeholder')}
+                    triggerClassName="min-h-10"
                     invalid={fieldState('role_ids') === 'error'}
                     onChange={(values) => {
                         setField('role_ids', values.map(Number));

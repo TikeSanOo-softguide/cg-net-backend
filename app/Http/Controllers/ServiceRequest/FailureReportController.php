@@ -24,6 +24,12 @@ class FailureReportController extends Controller
 {
     public function index(Request $request, AdminNotificationReadStatus $readStatus): Response
     {
+        $dateFilters = $request->validate([
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+        ]);
+        $from = $dateFilters['from'] ?? '';
+        $to = $dateFilters['to'] ?? '';
         $search = trim((string) $request->string('search'));
         $status = $request->has('status')
             ? ($request->string('status')->toString() === 'all'
@@ -60,6 +66,8 @@ class FailureReportController extends Controller
                     in_array($status, array_column(RequestStatus::cases(), 'value'), true),
                 fn($query) => $query->where('status', $status),
             )
+            ->when($openRequestId < 1 && $from !== '', fn($query) => $query->whereDate('created_at', '>=', $from))
+            ->when($openRequestId < 1 && $to !== '', fn($query) => $query->whereDate('created_at', '<=', $to))
             ->when($openRequestId > 0, fn($query) => $query->whereKey($openRequestId))
             ->orderBy($sort, $direction)
             ->paginate(15)
@@ -124,6 +132,8 @@ class FailureReportController extends Controller
             'filters' => [
                 'search' => $search,
                 'status' => $status,
+                'from' => $from,
+                'to' => $to,
             ],
             'statuses' => array_column(RequestStatus::cases(), 'value'),
             'stats' => $this->stats($status),

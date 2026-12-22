@@ -368,6 +368,7 @@ export default function ServiceRequestReportsIndex({
                     <PageHeader
                         title={t('menu.service_request_reports')}
                         description={t('menu.service_request_reports_description')}
+                        className="min-w-0 flex-1 break-words"
                     />
                     <BackButton href={returnTo} />
                 </div>
@@ -532,16 +533,17 @@ export default function ServiceRequestReportsIndex({
                                 <FormField
                                     label={'\u00a0'}
                                     htmlFor="service-request-report-actions"
-                                    className="w-full min-w-0 gap-2"
+                                    className="w-full min-w-0 sm:col-span-2 lg:col-span-2"
                                     labelClassName="text-[13px]"
                                 >
-                                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                    <div className="grid grid-cols-1 gap-2 sm:flex">
                                         <Button
                                             type="button"
                                             variant="ghost"
                                             size="sm"
-                                            className="h-10 min-h-10 w-full gap-2"
+                                            className="h-10 min-h-10 w-full shrink-0 gap-2 px-3 whitespace-nowrap sm:w-auto"
                                             onClick={resetFilters}
+                                            disabled={isLoading}
                                         >
                                             <RotateCcw className="size-4" />
                                             {t('service_request_report.actions.reset')}
@@ -549,9 +551,9 @@ export default function ServiceRequestReportsIndex({
 
                                         <Button
                                             type="submit"
-                                            id="billing-actions"
+                                            id="service-request-report-actions"
                                             size="sm"
-                                            className="h-10 min-h-10 w-full gap-2"
+                                            className="h-10 min-h-10 w-full shrink-0 gap-2 px-3 whitespace-nowrap sm:w-auto"
                                             disabled={isLoading}
                                         >
                                             <SlidersHorizontal className="size-4" />
@@ -571,7 +573,7 @@ export default function ServiceRequestReportsIndex({
                     </Card>
                 </form>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-4">
                     {summaryCards.map(({ label, value, note, icon: Icon, status }) => {
                         const card = (
                             <Card className="gap-2 py-4">
@@ -615,7 +617,7 @@ export default function ServiceRequestReportsIndex({
                     })}
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 xl:grid-cols-[1.45fr_1fr]">
+                <div className="grid grid-cols-1 gap-3 2xl:grid-cols-[1.45fr_1fr]">
                     <TrendChart
                         data={request_volume.map((row) => ({
                             date: row.label,
@@ -648,9 +650,9 @@ export default function ServiceRequestReportsIndex({
                     />
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 xl:grid-cols-[1.45fr_1fr]">
+                <div className="grid grid-cols-1 gap-3 2xl:grid-cols-[1.45fr_1fr]">
                     {reportFilters.type === 'change_plan' ? (
-                        <Card className="xl:col-span-2">
+                        <Card className="2xl:col-span-2">
                             <CardContent className="space-y-3">
                                 <div>
                                     <h2 className="text-sm font-semibold">
@@ -809,7 +811,7 @@ export default function ServiceRequestReportsIndex({
                         </Card>
                     ) : reportFilters.type === 'failure_report' ? (
                         <DistributionChart
-                            className="xl:col-span-2"
+                            className="2xl:col-span-2"
                             large
                             data={failure_types.map((row, index) => ({
                                 name: failureTypeLabel(row),
@@ -824,7 +826,7 @@ export default function ServiceRequestReportsIndex({
                         />
                     ) : reportFilters.type === 'installation_application' ? (
                         <DistributionChart
-                            className="xl:col-span-2"
+                            className="2xl:col-span-2"
                             large
                             data={installationPackageGroups.map((group, index) => ({
                                 name: group.name === 'Unknown' ? t('customer_report.unknown') : group.name,

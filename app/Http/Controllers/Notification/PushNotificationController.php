@@ -40,12 +40,16 @@ class PushNotificationController extends Controller
             'delivery_type' => ['nullable', 'in:scheduled,immediate'],
             'sort' => ['nullable', 'in:scheduled_at'],
             'direction' => ['nullable', 'in:asc,desc'],
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
         ]);
         $filters = [
             'status' => $validated['status'] ?? '',
             'delivery_type' => $validated['delivery_type'] ?? '',
             'sort' => $validated['sort'] ?? '',
             'direction' => $validated['direction'] ?? 'desc',
+            'from' => $validated['from'] ?? '',
+            'to' => $validated['to'] ?? '',
         ];
         $notifications = PushSchedule::query()
             ->when(
@@ -53,6 +57,26 @@ class PushNotificationController extends Controller
                 fn($query) => $query->where('delivery_type', $filters['delivery_type']),
             )
             ->when($filters['status'] !== '', fn($query) => $query->where('status', $filters['status']))
+            ->when(
+                $filters['from'] !== '' || $filters['to'] !== '',
+                function ($query) use ($filters): void {
+                    $query->where(function ($query) use ($filters): void {
+                        foreach (['scheduled_at', 'sent_at'] as $dateColumn) {
+                            $query->orWhere(function ($query) use ($dateColumn, $filters): void {
+                                $query
+                                    ->when(
+                                        $filters['from'] !== '',
+                                        fn($query) => $query->whereDate($dateColumn, '>=', $filters['from']),
+                                    )
+                                    ->when(
+                                        $filters['to'] !== '',
+                                        fn($query) => $query->whereDate($dateColumn, '<=', $filters['to']),
+                                    );
+                            });
+                        }
+                    });
+                },
+            )
             ->when(
                 $filters['sort'] === 'scheduled_at',
                 function ($query) use ($filters): void {

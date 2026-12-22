@@ -38,7 +38,7 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { toolbarInputClass } from '@/components/data-table/styles';
 import { formControlStateClass } from '@/lib/form-control';
 import { formatTopUpAmount, formatTopUpNumber, TOP_UP_CARD_CURRENCY } from '@/lib/top-up-cards';
-import { cn, formatDateTime } from '@/lib/utils';
+import { cn, formatDateTime, formatNumberWithCommas } from '@/lib/utils';
 import { formatPhoneInternational } from '@/lib/phone';
 
 type Customer = {
@@ -318,7 +318,9 @@ export function TransactionsTable({
                 items={filterOptions.types.map((type) => ({
                     key: type,
                     title: transactionLabel(type, t),
-                    value: formatTopUpAmount(type_totals?.find((item) => item.type === type)?.amount ?? '0'),
+                    value: formatTopUpAmount(
+                        formatNumberWithCommas(type_totals?.find((item) => item.type === type)?.amount ?? '0'),
+                    ),
                     icon: transactionTypeIcon(type),
                 }))}
                 className="xl:grid-cols-3"
@@ -471,36 +473,38 @@ export function TransactionsTable({
                                 </SelectContent>
                             </Select>
                         </FormField>
-                        <FormField
-                            label={t('common.start_date')}
-                            htmlFor="transaction-from"
-                            error={dateError}
-                            icon={CalendarIcon}
-                            className="w-full shrink-0 sm:w-40 mr-3"
-                            labelClassName="text-[13px]"
-                        >
-                            <DatePicker
-                                id="transaction-from"
-                                value={from}
-                                max={to || undefined}
-                                onChange={(value) => updateDate('from', value)}
-                            />
-                        </FormField>
-                        <FormField
-                            label={t('common.end_date')}
-                            htmlFor="transaction-to"
-                            error={dateError}
-                            icon={CalendarIcon}
-                            className="w-full shrink-0 sm:w-40 mr-3"
-                            labelClassName="text-[13px]"
-                        >
-                            <DatePicker
-                                id="transaction-to"
-                                value={to}
-                                min={from || undefined}
-                                onChange={(value) => updateDate('to', value)}
-                            />
-                        </FormField>
+                        <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row sm:flex-nowrap">
+                            <FormField
+                                label={t('common.start_date')}
+                                htmlFor="transaction-from"
+                                error={dateError}
+                                icon={CalendarIcon}
+                                className="w-full shrink-0 sm:w-40 mr-3"
+                                labelClassName="text-[13px]"
+                            >
+                                <DatePicker
+                                    id="transaction-from"
+                                    value={from}
+                                    max={to || undefined}
+                                    onChange={(value) => updateDate('from', value)}
+                                />
+                            </FormField>
+                            <FormField
+                                label={t('common.end_date')}
+                                htmlFor="transaction-to"
+                                error={dateError}
+                                icon={CalendarIcon}
+                                className="w-full shrink-0 sm:w-40 mr-3"
+                                labelClassName="text-[13px]"
+                            >
+                                <DatePicker
+                                    id="transaction-to"
+                                    value={to}
+                                    min={from || undefined}
+                                    onChange={(value) => updateDate('to', value)}
+                                />
+                            </FormField>
+                        </div>
                     </div>
                 }
                 columns={[
@@ -534,18 +538,25 @@ export function TransactionsTable({
                               {
                                   id: 'customer',
                                   header: t('transactions.customer'),
+                                  className: 'min-w-[150px]',
+                                  headerClassName: 'min-w-[150px]',
                                   mobile: 'subtitle' as const,
-                                  cell: (row: TransactionRow) =>
-                                      row.customer ? (
-                                          <Link
-                                              href={`/customers/${row.customer.id}`}
-                                              className="font-medium text-primary underline-offset-4 hover:underline"
-                                          >
-                                              <span className="tabular-nums">{row.customer.name}</span>
-                                          </Link>
-                                      ) : (
-                                          <span>{t('ledger_health_report.unknown_customer')}</span>
-                                      ),
+                                  cell: (row: TransactionRow) => (
+                                      <span className="flex min-w-0 items-start">
+                                          {row.customer ? (
+                                              <Link
+                                                  href={`/customers/${row.customer.id}`}
+                                                  className="min-w-0 flex-1 whitespace-normal break-words [overflow-wrap:anywhere] font-medium text-primary underline-offset-4 hover:underline"
+                                              >
+                                                  <span className="tabular-nums">{row.customer.name}</span>
+                                              </Link>
+                                          ) : (
+                                              <span className="min-w-0 flex-1 whitespace-normal break-words [overflow-wrap:anywhere]">
+                                                  {t('ledger_health_report.unknown_customer')}
+                                              </span>
+                                          )}
+                                      </span>
+                                  ),
                               },
                           ]
                         : []),
@@ -838,7 +849,6 @@ export function TransactionsTable({
                     open={adjustOpen}
                     onOpenChange={setAdjustOpen}
                     customerId={selected.customer.id}
-                    customerName={selected.customer.name}
                     relatedTransaction={{
                         id: selected.id,
                         transaction_no: selected.transaction_no,

@@ -10,6 +10,7 @@ export function validateCustomerField(
     mode: 'create' | 'edit' = 'create',
 ): string | undefined {
     const name = data.name.trim();
+    const nameLength = Array.from(name).length;
     const passwordRequired = mode === 'create' || data.password.length > 0 || data.password_confirmation.length > 0;
 
     switch (field) {
@@ -22,7 +23,7 @@ export function validateCustomerField(
                 return t('customers.validation.name_min');
             }
 
-            if (name.length > 255) {
+            if (nameLength > 30) {
                 return t('customers.validation.name_max');
             }
 

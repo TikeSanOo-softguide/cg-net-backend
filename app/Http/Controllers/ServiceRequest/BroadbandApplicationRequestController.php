@@ -20,7 +20,14 @@ class BroadbandApplicationRequestController extends Controller
 {
     public function index(Request $request, AdminNotificationReadStatus $readStatus): Response
     {
-        $search = trim((string) $request->string('search'));
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:255'],
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+        ]);
+        $search = trim($filters['search'] ?? '');
+        $from = $filters['from'] ?? '';
+        $to = $filters['to'] ?? '';
         $serviceType = $request->string('service_type')->toString();
         if (!in_array($serviceType, ['FTTH', 'CG'], true)) {
             $serviceType = '';
@@ -64,6 +71,8 @@ class BroadbandApplicationRequestController extends Controller
                     in_array($status, array_column(RequestStatus::cases(), 'value'), true),
                 fn($query) => $query->where('status', $status),
             )
+            ->when($openRequestId < 1 && $from !== '', fn($query) => $query->whereDate('created_at', '>=', $from))
+            ->when($openRequestId < 1 && $to !== '', fn($query) => $query->whereDate('created_at', '<=', $to))
             ->when($openRequestId > 0, fn($query) => $query->whereKey($openRequestId))
             ->orderByDesc('created_at')
             ->latest('id')
@@ -88,6 +97,8 @@ class BroadbandApplicationRequestController extends Controller
                 'search' => $search,
                 'status' => $status,
                 'service_type' => $serviceType,
+                'from' => $from,
+                'to' => $to,
             ],
             'statuses' => array_column(RequestStatus::cases(), 'value'),
             'stats' => $this->stats($status, $serviceType),
