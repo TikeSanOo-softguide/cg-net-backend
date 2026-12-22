@@ -247,28 +247,30 @@ export default function BroadbandApplicationIndex({ requests, filters, statuses,
                         {
                             id: 'customer',
                             header: t('broadband_application.app_user'),
-                            mobile: 'title' as const,
-                            className: 'sm:whitespace-nowrap',
+                            mobile: 'title',
+                            className: 'min-w-[230px]',
+                            headerClassName: 'min-w-[230px]',
                             cell: (request) => (
-                                <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 sm:w-max sm:min-w-max sm:grid-cols-[auto_auto]">
-                                    <div className="row-span-2">
-                                        <StaffListAvatar
-                                            username={request.user?.name || '—'}
-                                            unreadLabel={
-                                                request.notification_unread
-                                                    ? t('admin_notifications.unread')
-                                                    : undefined
-                                            }
-                                        />
+                                <span className="flex min-w-0 items-center gap-2.5">
+                                    <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-2.5">
+                                        <div className="row-span-2">
+                                            <StaffListAvatar
+                                                username={request.user?.name || ''}
+                                                unreadLabel={
+                                                    request.notification_unread
+                                                        ? t('admin_notifications.unread')
+                                                        : undefined
+                                                }
+                                            />
+                                        </div>
+                                        <span className="min-w-0 whitespace-normal break-words font-medium leading-6 text-foreground">
+                                            {request.user?.name || ''}
+                                        </span>
+                                        <p className="truncate font-mono text-xs text-muted-foreground">
+                                            {request.user?.broadband_account_number ?? '—'}
+                                        </p>
                                     </div>
-                                    <span className="min-w-0 font-medium leading-5 sm:whitespace-nowrap">
-                                        {request.user?.name || '—'}
-                                    </span>
-
-                                    <p className="mt-1 font-mono text-muted-foreground sm:whitespace-nowrap">
-                                        {request.user?.broadband_account_number ?? '—'}
-                                    </p>
-                                </div>
+                                </span>
                             ),
                             searchValue: (request) =>
                                 `${request.user?.name ?? ''} ${request.user?.broadband_account_number ?? ''} ${request.user?.phone ?? ''}`,
@@ -293,10 +295,14 @@ export default function BroadbandApplicationIndex({ requests, filters, statuses,
                         {
                             id: 'contact',
                             header: t('requests.contact_information'),
-                            mobile: 'meta' as const,
+                            mobile: 'meta',
+                            className: 'min-w-[230px]',
+                            headerClassName: 'min-w-[230px]',
                             cell: (request) => (
                                 <div className="min-w-0 text-xs text-muted-foreground">
-                                    <p className="font-medium leading-6 text-foreground">{request.contact_name}</p>
+                                    <p className="min-w-0 whitespace-normal break-words font-medium leading-6 text-foreground">
+                                        {request.contact_name}
+                                    </p>
                                     <p>{request.contact_phone}</p>
                                 </div>
                             ),
