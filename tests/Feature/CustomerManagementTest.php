@@ -666,6 +666,64 @@ class CustomerManagementTest extends TestCase
         ]);
     }
 
+    public function test_customer_name_must_fit_the_users_name_column_when_editing(): void
+    {
+        $admin = Admin::factory()->create();
+        $customer = User::factory()->create(['name' => 'Original Name']);
+
+        $this->actingAs($admin, 'web')
+            ->put('/customers/' . $customer->id, [
+                'name' => str_repeat('N', 31),
+                'phone' => $customer->phone,
+                'status' => 'active',
+            ])
+            ->assertSessionHasErrors('name');
+
+        $this->assertSame('Original Name', $customer->fresh()->name);
+
+        $name = str_repeat('N', 30);
+        $this->actingAs($admin, 'web')
+            ->put('/customers/' . $customer->id, [
+                'name' => $name,
+                'phone' => $customer->phone,
+                'status' => 'active',
+            ])
+            ->assertRedirect('/customers/' . $customer->id);
+
+        $this->assertSame($name, $customer->fresh()->name);
+    }
+
+    public function test_admin_customer_password_update_requires_a_matching_confirmation(): void
+    {
+        $admin = Admin::factory()->create();
+        $customer = User::factory()->create();
+        $this->actingAs($admin, 'web');
+
+        $this->put('/customers/' . $customer->id, [
+            'name' => $customer->name,
+            'phone' => $customer->phone,
+            'status' => 'active',
+            'password' => '123456',
+            'password_confirmation' => '654321',
+        ])->assertSessionHasErrors('password');
+
+        $this->put('/customers/' . $customer->id, [
+            'name' => $customer->name,
+            'phone' => $customer->phone,
+            'status' => 'active',
+            'password' => '123456',
+        ])->assertSessionHasErrors('password_confirmation');
+
+        $this->put('/customers/' . $customer->id, [
+            'name' => $customer->name,
+            'phone' => $customer->phone,
+            'status' => 'active',
+            'password_confirmation' => '123456',
+        ])->assertSessionHasErrors('password');
+
+        $this->assertFalse(Hash::check('123456', $customer->fresh()->password));
+    }
+
     public function test_admin_password_reset_signs_the_customer_out_and_is_audited_without_the_password(): void
     {
         $admin = Admin::factory()->create();

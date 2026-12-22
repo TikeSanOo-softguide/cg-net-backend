@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Head, router } from '@inertiajs/react';
-import { BellIcon, EyeIcon } from 'lucide-react';
+import { BellIcon, CalendarIcon, EyeIcon } from 'lucide-react';
 
 import { BackButton } from '@/components/BackButton';
 import { DataTable, type DataTableColumn } from '@/components/DataTable';
@@ -9,11 +9,12 @@ import { PageContent } from '@/components/PageContent';
 import { PageHeader } from '@/components/PageHeader';
 import type { Paginated } from '@/components/Pagination';
 import { StatusBadge } from '@/components/StatusBadge';
+import { DatePicker } from '@/components/ui/date-picker';
 import { FormField } from '@/components/ui/form-field';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { TableActionButton } from '@/components/TableActionButton';
 import { useTranslation } from '@/hooks/useTranslation';
-import { formatDateTime, truncateText } from '@/lib/utils';
+import { formatDateTime } from '@/lib/utils';
 
 type PushNotificationHistoryItem = {
     id: string;
@@ -33,6 +34,8 @@ type Filters = {
     delivery_type: string;
     sort: string;
     direction: 'asc' | 'desc';
+    from: string;
+    to: string;
 };
 
 type Props = {
@@ -52,6 +55,8 @@ export default function PushNotificationHistory({ notifications, filters }: Prop
                 delivery_type: (next.delivery_type ?? filters.delivery_type) || undefined,
                 sort: (next.sort ?? filters.sort) || undefined,
                 direction: next.direction ?? filters.direction,
+                from: (next.from ?? filters.from) || undefined,
+                to: (next.to ?? filters.to) || undefined,
             },
             { preserveState: true, preserveScroll: true, replace: true },
         );
@@ -67,9 +72,14 @@ export default function PushNotificationHistory({ notifications, filters }: Prop
         {
             id: 'title',
             header: t('notification.push.title'),
-            className: 'font-medium',
+            className: 'max-w-[250px] font-medium',
+            headerClassName: 'max-w-[250px]',
             mobile: 'title',
-            cell: (item) => truncateText(title(item), 50),
+            cell: (item) => (
+                <div className="max-w-[250px]">
+                    <p className="truncate">{title(item)}</p>
+                </div>
+            ),
         },
         {
             id: 'delivery_type',
@@ -185,6 +195,34 @@ export default function PushNotificationHistory({ notifications, filters }: Prop
                                         )}
                                     </SelectContent>
                                 </Select>
+                            </FormField>
+                            <FormField
+                                label={t('common.start_date')}
+                                htmlFor="push-history-from"
+                                icon={CalendarIcon}
+                                className="w-full shrink-0 sm:w-40 mr-3"
+                                labelClassName="text-[13px]"
+                            >
+                                <DatePicker
+                                    id="push-history-from"
+                                    value={filters.from}
+                                    max={filters.to || undefined}
+                                    onChange={(from) => visit({ from })}
+                                />
+                            </FormField>
+                            <FormField
+                                label={t('common.end_date')}
+                                htmlFor="push-history-to"
+                                icon={CalendarIcon}
+                                className="w-full shrink-0 sm:w-40 mr-3"
+                                labelClassName="text-[13px]"
+                            >
+                                <DatePicker
+                                    id="push-history-to"
+                                    value={filters.to}
+                                    min={filters.from || undefined}
+                                    onChange={(to) => visit({ to })}
+                                />
                             </FormField>
                         </div>
                     }

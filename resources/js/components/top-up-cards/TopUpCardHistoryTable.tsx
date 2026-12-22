@@ -640,7 +640,7 @@ export function TopUpCardHistoryTable({
                                 <hr className="border-border/60" />
 
                                 <div className="space-y-4">
-                                    <dl className="grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-4 text-[13px]">
+                                    <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 text-[13px]">
                                         <div className="space-y-1">
                                             <dt className="text-muted-foreground">{t('top_up_cards.redeemed_by')}</dt>
                                             <dd className="font-medium text-foreground">

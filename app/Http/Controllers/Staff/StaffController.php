@@ -23,6 +23,10 @@ class StaffController extends Controller
 {
     public function index(Request $request): Response
     {
+        $dateFilters = $request->validate([
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+        ]);
         $search = trim((string) $request->string('search'));
         $status = $request->string('status')->toString();
         $sort = $request->string('sort')->toString();
@@ -43,6 +47,14 @@ class StaffController extends Controller
             ->when($status !== '' && in_array($status, array_column(AdminStatus::cases(), 'value'), true), function ($query) use ($status): void {
                 $query->where('status', $status);
             })
+            ->when(
+                ($dateFilters['from'] ?? '') !== '',
+                fn($query) => $query->whereDate('created_at', '>=', $dateFilters['from']),
+            )
+            ->when(
+                ($dateFilters['to'] ?? '') !== '',
+                fn($query) => $query->whereDate('created_at', '<=', $dateFilters['to']),
+            )
             ->orderBy($sort, $direction)
             ->paginate(15)
             ->withQueryString()
@@ -56,6 +68,8 @@ class StaffController extends Controller
                 'status' => $status,
                 'sort' => $sort,
                 'direction' => $direction,
+                'from' => $dateFilters['from'] ?? '',
+                'to' => $dateFilters['to'] ?? '',
             ],
         ]);
     }

@@ -282,6 +282,8 @@ export default function LedgerHealthReportIndex({
                 ) : (
                     <span>{t('ledger_health_report.unknown_customer')}</span>
                 ),
+            className: 'min-w-[200px] font-medium whitespace-normal break-words [overflow-wrap:anywhere]',
+            headerClassName: 'min-w-[200px]',
             searchValue: (row) => row.customer ?? '',
         },
         {
@@ -336,6 +338,8 @@ export default function LedgerHealthReportIndex({
             id: 'customer',
             header: t('ledger_health_report.customer'),
             cell: (row) => row.customer ?? t('ledger_health_report.unknown_customer'),
+            className: 'min-w-[200px] font-medium whitespace-normal break-words [overflow-wrap:anywhere]',
+            headerClassName: 'min-w-[200px]',
             searchValue: (row) => row.customer ?? '',
         },
         {
@@ -402,6 +406,8 @@ export default function LedgerHealthReportIndex({
                 ) : (
                     (row.customer ?? t('ledger_health_report.unknown_customer'))
                 ),
+            className: 'min-w-[200px] font-medium whitespace-normal break-words [overflow-wrap:anywhere]',
+            headerClassName: 'min-w-[200px]',
             searchValue: (row) => row.customer ?? '',
         },
         {
@@ -646,7 +652,7 @@ export default function LedgerHealthReportIndex({
                     </p>
                 ) : null}
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {metrics.map(({ label, value, isIssue, icon: Icon }) => (
                         <Card key={label} className="gap-2 py-4">
                             <CardContent className="flex items-start justify-between gap-3">

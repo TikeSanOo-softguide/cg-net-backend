@@ -154,9 +154,16 @@ export default function BillDueAlertsIndex({ alerts, errorKey, filters }: Props)
         {
             id: 'customer_name',
             header: t('notification.bill_due_alerts.customer'),
-            className: 'font-medium',
+            className: 'min-w-[200px] font-medium',
+            headerClassName: 'min-w-[200px]',
             mobile: 'title',
-            cell: (row) => row.customer_name,
+            cell: (row) => (
+                <span className="flex min-w-0 items-start">
+                    <span className="min-w-0 flex-1 whitespace-normal break-words [overflow-wrap:anywhere] text-[13px] leading-[1.7]">
+                        {row.customer_name}
+                    </span>
+                </span>
+            ),
         },
         {
             id: 'account_number',

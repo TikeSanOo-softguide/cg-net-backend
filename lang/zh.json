@@ -772,7 +772,7 @@
         "updated": "应用用户已更新",
         "validation": {
             "account_service_unavailable": "宽带账户服务目前不可用。",
-            "name_max": "姓名不能超过 255 个字符。",
+            "name_max": "姓名不能超过 30 个字符。",
             "name_min": "姓名至少需要 1 个字符。",
             "name_required": "请输入姓名。",
             "password_confirmation_mismatch": "两次输入的密码不一致。",
@@ -943,7 +943,7 @@
         "daily_scan_disabled": "已禁用每日自动扫描。",
         "daily_scan_enabled": "已启用每日自动扫描。",
         "daily_window": "扫描时间窗口",
-        "description": "核对钱包余额与账本记录，并检查交易记录完整性。",
+        "description": "检查钱包余额、账本分录和业务来源记录。",
         "detail": "详情",
         "difference": "差额",
         "duplicate_entry_transactions": "重复账本记录",

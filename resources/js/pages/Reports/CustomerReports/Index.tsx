@@ -215,7 +215,7 @@ export default function CustomerReportsIndex({
                 <form onSubmit={applyFilters}>
                     <Card>
                         <CardContent>
-                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 xl:items-end">
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 xl:items-end">
                                 <FormField
                                     label={t('billing_report.reporting_period')}
                                     htmlFor="customer-report-mode"
@@ -297,15 +297,15 @@ export default function CustomerReportsIndex({
                                 <FormField
                                     label={'\u00a0'}
                                     htmlFor="customer-report-actions"
-                                    className="w-full min-w-0"
+                                    className="w-full min-w-0 sm:col-span-2 lg:col-span-2"
                                     labelClassName="text-[13px]"
                                 >
-                                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                    <div className="grid grid-cols-1 gap-2 sm:flex">
                                         <Button
                                             type="button"
                                             variant="ghost"
                                             size="sm"
-                                            className="h-10 min-h-10 w-full gap-2"
+                                            className="h-10 min-h-10 w-full shrink-0 gap-2 px-3 whitespace-nowrap sm:w-auto"
                                             onClick={resetFilters}
                                             disabled={isLoading}
                                         >
@@ -316,7 +316,7 @@ export default function CustomerReportsIndex({
                                             type="submit"
                                             id="customer-report-actions"
                                             size="sm"
-                                            className="h-10 min-h-10 w-full gap-2"
+                                            className="h-10 min-h-10 w-full shrink-0 gap-2 px-3 whitespace-nowrap sm:w-auto"
                                             disabled={isLoading}
                                         >
                                             <SlidersHorizontal className="size-4" />
