@@ -32,7 +32,7 @@ class UpdateStaffRequest extends FormRequest
                 'string',
                 'min:3',
                 'max:50',
-                'regex:/^[A-Za-z][A-Za-z0-9]*(?:[ ._ -][A-Za-z0-9]+)*$/',
+                'regex:/^\p{L}[\p{L}\p{M}\p{N}]*(?:[ ._-][\p{L}\p{N}][\p{L}\p{M}\p{N}]*)*$/u',
                 Rule::unique('admins', 'username')->whereNull('deleted_at')->ignore($admin->id),
             ],
             'password' => ['nullable', 'string', Password::defaults(), 'confirmed'],
