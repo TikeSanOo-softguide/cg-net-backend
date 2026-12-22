@@ -20,6 +20,12 @@ class ChangePasswordRequestController extends Controller
 {
     public function index(Request $request, AdminNotificationReadStatus $readStatus): Response
     {
+        $dateFilters = $request->validate([
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+        ]);
+        $from = $dateFilters['from'] ?? '';
+        $to = $dateFilters['to'] ?? '';
         $search = trim((string) $request->string('search'));
         $status = $request->has('status')
             ? ($request->string('status')->toString() === 'all'
@@ -54,6 +60,8 @@ class ChangePasswordRequestController extends Controller
                 $openRequestId < 1 && $status !== '' && in_array($status, $statuses, true),
                 fn($query) => $query->where('status', $status),
             )
+            ->when($openRequestId < 1 && $from !== '', fn($query) => $query->whereDate('created_at', '>=', $from))
+            ->when($openRequestId < 1 && $to !== '', fn($query) => $query->whereDate('created_at', '<=', $to))
             ->when($openRequestId > 0, fn($query) => $query->whereKey($openRequestId))
             ->orderBy('created_at')
             ->orderBy('id')
@@ -74,7 +82,7 @@ class ChangePasswordRequestController extends Controller
 
         return Inertia::render('ServiceRequests/changePassword/Index', [
             'requests' => $requests,
-            'filters' => ['search' => $search, 'status' => $status],
+            'filters' => ['search' => $search, 'status' => $status, 'from' => $from, 'to' => $to],
             'statuses' => $statuses,
             'stats' => $this->stats($status),
         ]);

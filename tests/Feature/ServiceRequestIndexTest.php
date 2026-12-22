@@ -216,7 +216,7 @@ class ServiceRequestIndexTest extends TestCase
             ->assertJsonPath('data.0.is_read', false);
     }
 
-    public function test_request_type_pages_ignore_date_range_query_parameters(): void
+    public function test_request_type_pages_except_failure_reports_change_plan_and_change_password_ignore_date_range_query_parameters(): void
     {
         $admin = Admin::factory()->create();
         $pages = [
@@ -228,30 +228,9 @@ class ServiceRequestIndexTest extends TestCase
                 ]),
             ],
             [
-                '/service-requests/failures',
-                'reports',
-                fn(string $date) => FailureReport::factory()->create([
-                    'created_at' => $date,
-                ]),
-            ],
-            [
                 '/service-requests/relocations',
                 'requests',
                 fn(string $date) => RelocationRequest::factory()->create([
-                    'created_at' => $date,
-                ]),
-            ],
-            [
-                '/service-requests/change-plan',
-                'requests',
-                fn(string $date) => ChangePlanRequest::factory()->create([
-                    'created_at' => $date,
-                ]),
-            ],
-            [
-                '/service-requests/change-password',
-                'requests',
-                fn(string $date) => ChangePasswordRequest::factory()->create([
                     'created_at' => $date,
                 ]),
             ],
@@ -268,6 +247,69 @@ class ServiceRequestIndexTest extends TestCase
                     fn(Assert $page) => $page->where($rowsProp . '.total', 2)->where('stats.total_requests', 2),
                 );
         }
+    }
+
+    public function test_failure_reports_can_be_filtered_by_created_date_range(): void
+    {
+        $admin = Admin::factory()->create();
+        FailureReport::factory()->create([
+            'created_at' => '2026-09-10 12:00:00',
+        ]);
+        FailureReport::factory()->create([
+            'created_at' => '2026-08-31 12:00:00',
+        ]);
+
+        $this->actingAs($admin, 'web')
+            ->get('/service-requests/failures?from=2026-09-10&to=2026-09-10&status=all')
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('reports.total', 1)
+                    ->where('filters.from', '2026-09-10')
+                    ->where('filters.to', '2026-09-10'),
+            );
+    }
+
+    public function test_change_plan_requests_can_be_filtered_by_created_date_range(): void
+    {
+        $admin = Admin::factory()->create();
+        ChangePlanRequest::factory()->create([
+            'created_at' => '2026-09-10 12:00:00',
+        ]);
+        ChangePlanRequest::factory()->create([
+            'created_at' => '2026-08-31 12:00:00',
+        ]);
+
+        $this->actingAs($admin, 'web')
+            ->get('/service-requests/change-plan?from=2026-09-10&to=2026-09-10&status=all')
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('requests.total', 1)
+                    ->where('filters.from', '2026-09-10')
+                    ->where('filters.to', '2026-09-10'),
+            );
+    }
+
+    public function test_change_password_requests_can_be_filtered_by_created_date_range(): void
+    {
+        $admin = Admin::factory()->create();
+        ChangePasswordRequest::factory()->create([
+            'created_at' => '2026-09-10 12:00:00',
+        ]);
+        ChangePasswordRequest::factory()->create([
+            'created_at' => '2026-08-31 12:00:00',
+        ]);
+
+        $this->actingAs($admin, 'web')
+            ->get('/service-requests/change-password?from=2026-09-10&to=2026-09-10&status=all')
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('requests.total', 1)
+                    ->where('filters.from', '2026-09-10')
+                    ->where('filters.to', '2026-09-10'),
+            );
     }
 
     public function test_all_status_is_preserved_in_service_request_pagination_links(): void
