@@ -198,8 +198,13 @@ export default function SecurityLogIndex({ logs, filters, filterOptions }: Secur
                         {
                             id: 'actor',
                             header: t('security_logs.actor'),
-                            className: 'font-medium',
-                            cell: (row) => row.actor?.name || t('security_logs.system'),
+                            className: 'min-w-[200px] font-medium',
+                            headerClassName: 'min-w-[200px]',
+                            cell: (row) => (
+                                <span className="block min-w-0 whitespace-normal break-words font-medium leading-6 text-foreground">
+                                    {row.actor?.name || t('security_logs.system')}
+                                </span>
+                            ),
                         },
                         {
                             id: 'device_name',

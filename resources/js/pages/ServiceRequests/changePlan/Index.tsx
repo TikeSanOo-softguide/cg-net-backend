@@ -24,6 +24,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Badge } from '@/components/ui/badge';
 import { FormField } from '@/components/ui/form-field';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { REQUEST_STATUS } from '@/lib/CommonNameConst';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -37,6 +38,8 @@ type Filters = {
     search: string;
     status: string;
     service_type: string;
+    from: string;
+    to: string;
 };
 
 type ChangePlanRequestWithNotification = ChangePlanRequestItem & {
@@ -59,6 +62,9 @@ export default function ChangePlanIndex({ requests, filters, statuses, stats }: 
     const { t } = useTranslation();
     const [selectedRequest, setSelectedRequest] = useState<ChangePlanRequestWithNotification | null>(null);
     const [search, setSearch] = useState(filters.search);
+    const [from, setFrom] = useState(filters.from);
+    const [to, setTo] = useState(filters.to);
+    const [dateError, setDateError] = useState<string>();
     const debounce = useRef<number>(0);
 
     const closeRequestDetails = useOpenRequestFromQuery(
@@ -98,6 +104,8 @@ export default function ChangePlanIndex({ requests, filters, statuses, stats }: 
     useEffect(() => {
         setSearch(filters.search);
     }, [filters.search]);
+    useEffect(() => setFrom(filters.from), [filters.from]);
+    useEffect(() => setTo(filters.to), [filters.to]);
     useEffect(() => () => window.clearTimeout(debounce.current), []);
 
     const visit = (next: Partial<Filters>) => {
@@ -109,6 +117,8 @@ export default function ChangePlanIndex({ requests, filters, statuses, stats }: 
                 search: (next.search ?? filters.search) || undefined,
                 status: status || 'all',
                 service_type: (next.service_type ?? filters.service_type) || undefined,
+                from: (next.from ?? from) || undefined,
+                to: (next.to ?? to) || undefined,
             },
             { preserveState: true, preserveScroll: true, replace: true },
         );
@@ -118,6 +128,20 @@ export default function ChangePlanIndex({ requests, filters, statuses, stats }: 
         setSearch(value);
         window.clearTimeout(debounce.current);
         debounce.current = window.setTimeout(() => visit({ search: value }), 300);
+    };
+
+    const updateDate = (field: 'from' | 'to', value: string) => {
+        const nextFrom = field === 'from' ? value : from;
+        const nextTo = field === 'to' ? value : to;
+
+        if (nextFrom && nextTo && nextTo < nextFrom) {
+            setDateError(t('transactions.invalid_date_range'));
+            return;
+        }
+
+        setDateError(undefined);
+        field === 'from' ? setFrom(value) : setTo(value);
+        visit({ from: nextFrom, to: nextTo });
     };
 
     function isPreferredDateExpired(dateString: string | null, status: string): boolean {
@@ -214,14 +238,44 @@ export default function ChangePlanIndex({ requests, filters, statuses, stats }: 
                                     </SelectContent>
                                 </Select>
                             </FormField>
+                            <FormField
+                                label={t('common.start_date')}
+                                htmlFor="change-plan-from"
+                                error={dateError}
+                                icon={CalendarIcon}
+                                className="w-full shrink-0 sm:w-40  mr-3"
+                                labelClassName="text-[13px]"
+                            >
+                                <DatePicker
+                                    id="change-plan-from"
+                                    value={from}
+                                    max={to || undefined}
+                                    onChange={(value) => updateDate('from', value)}
+                                />
+                            </FormField>
+                            <FormField
+                                label={t('common.end_date')}
+                                htmlFor="change-plan-to"
+                                error={dateError}
+                                icon={CalendarIcon}
+                                className="w-full shrink-0 sm:w-40"
+                                labelClassName="text-[13px]"
+                            >
+                                <DatePicker
+                                    id="change-plan-to"
+                                    value={to}
+                                    min={from || undefined}
+                                    onChange={(value) => updateDate('to', value)}
+                                />
+                            </FormField>
                         </div>
                     }
                     columns={[
                         {
                             id: 'customer',
                             header: t('menu.customer_management'),
-                            className: 'min-w-[230px]',
-                            headerClassName: 'min-w-[230px]',
+                            className: 'min-w-[200px]',
+                            headerClassName: 'min-w-[200px]',
                             mobile: 'title' as const,
                             cell: (request) => (
                                 <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-2.5">
@@ -267,13 +321,17 @@ export default function ChangePlanIndex({ requests, filters, statuses, stats }: 
                         {
                             id: 'contact',
                             header: t('requests.contact_information'),
+                            className: 'min-w-[170px]',
+                            headerClassName: 'min-w-[170px]',
                             mobile: 'meta' as const,
                             cell: (request) => (
-                                <div className="min-w-0 text-xs text-muted-foreground">
-                                    <p className="truncate font-medium leading-6 text-foreground">
+                                <div className="min-w-0">
+                                    <span className="block min-w-0 whitespace-normal break-words font-medium leading-6 text-foreground">
                                         {request.contact_name}
+                                    </span>
+                                    <p className="truncate text-xs text-muted-foreground">
+                                        {formatPhoneInternational(request.contact_phone)}
                                     </p>
-                                    <p className="truncate">{formatPhoneInternational(request.contact_phone)}</p>
                                 </div>
                             ),
                             searchValue: (request) => `${request.contact_name} ${request.contact_phone}`,
