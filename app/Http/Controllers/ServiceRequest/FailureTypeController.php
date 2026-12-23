@@ -75,7 +75,13 @@ class FailureTypeController extends Controller
         $input['code'] =
             $providedCode !== '' ? $providedCode : ($generatedCode !== '' ? $generatedCode : 'failure_type');
         $data = Validator::make($input, [
-            'code' => ['required', 'string', 'max:24', 'regex:/^[a-z0-9_]+$/', Rule::unique('failure_types', 'code')],
+            'code' => [
+                'required',
+                'string',
+                'max:24',
+                'regex:/^[a-z0-9_]+$/',
+                Rule::unique('failure_types', 'code')->whereNull('deleted_at'),
+            ],
             'name_en' => ['required', 'string', 'max:100'],
             'name_my' => ['required', 'string', 'max:100'],
             'name_zh' => ['required', 'string', 'max:100'],
