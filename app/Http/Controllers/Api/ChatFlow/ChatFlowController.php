@@ -685,17 +685,13 @@ class ChatFlowController extends Controller
 
         $messagesQuery = ChatMessage::query()->with(['option.step.options', 'replyTo']);
 
-        if ($conversation->channel === ChatConversationChannel::Staff) {
-            $messagesQuery->where('conversation_id', $conversation->id);
-        } else {
-            $messagesQuery->whereIn(
-                'conversation_id',
-                ChatConversation::query()
-                    ->select('id')
-                    ->where('user_id', $conversation->user_id)
-                    ->where('channel', $conversation->channel->value),
-            );
-        }
+        $messagesQuery->whereIn(
+            'conversation_id',
+            ChatConversation::query()
+                ->select('id')
+                ->where('user_id', $conversation->user_id)
+                ->where('channel', $conversation->channel->value),
+        );
 
         if ($beforeId !== null) {
             $messagesQuery->where('id', '<', $beforeId);
