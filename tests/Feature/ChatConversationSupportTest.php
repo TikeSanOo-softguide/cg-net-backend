@@ -501,8 +501,9 @@ class ChatConversationSupportTest extends TestCase
             ->assertJsonPath('data.can_send_message', true)
             ->assertJsonPath('data.is_closed', false)
             ->assertJsonPath('data.can_start_new_conversation', false)
-            ->assertJsonCount(1, 'data.messages')
-            ->assertJsonPath('data.messages.0.message', 'A new message from support');
+            ->assertJsonCount(2, 'data.messages')
+            ->assertJsonPath('data.messages.0.message', 'Closed history')
+            ->assertJsonPath('data.messages.1.message', 'A new message from support');
 
         $this->withToken($chatToken)
             ->getJson('/api/chat/current?channel=bot')
@@ -559,6 +560,40 @@ class ChatConversationSupportTest extends TestCase
             'reply_to_message_id' => $replyTarget->id,
         ]);
         Event::assertDispatched(ChatMessageReceiptsUpdated::class);
+    }
+
+    public function test_closing_an_already_closed_conversation_is_safe_to_retry(): void
+    {
+        $admin = $this->supportAdmin();
+        $admin->givePermissionTo('support.update');
+        $conversation = ChatConversation::query()->create([
+            'user_id' => User::factory()->create()->id,
+            'channel' => ChatConversationChannel::Staff,
+            'status' => ChatConversationStatus::WithAgent,
+            'agent_id' => $admin->id,
+        ]);
+        Event::fake([ChatMessageCreated::class, ChatConversationStatusChanged::class]);
+
+        $close = fn() => $this->actingAs($admin, 'web')
+            ->post("/support/conversations/{$conversation->id}/close", [
+                'message' => 'We have closed this conversation.',
+            ])
+            ->assertRedirect();
+
+        $close();
+        $close();
+
+        $this->assertSame(ChatConversationStatus::Closed, $conversation->fresh()->status);
+        $this->assertDatabaseCount('chat_messages', 1);
+        $this->assertDatabaseHas('chat_messages', [
+            'conversation_id' => $conversation->id,
+            'sender_type' => 'agent',
+            'message' => 'We have closed this conversation.',
+            'is_read' => false,
+            'read_at' => null,
+        ]);
+        Event::assertDispatchedTimes(ChatMessageCreated::class, 1);
+        Event::assertDispatchedTimes(ChatConversationStatusChanged::class, 1);
     }
 
     private function supportAdmin(): Admin

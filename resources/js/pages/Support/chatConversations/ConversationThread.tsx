@@ -7,6 +7,7 @@ import {
     ChevronDownIcon,
     ClockIcon,
     LockKeyholeIcon,
+    MessageSquarePlusIcon,
     ReplyIcon,
     SendIcon,
     UserCheckIcon,
@@ -16,6 +17,7 @@ import type { FormEvent, KeyboardEvent } from 'react';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { ImagePreviewModal, type ImagePreviewState } from '@/components/ui/image-preview-modal';
 import {
     Dialog,
     DialogContent,
@@ -164,6 +166,7 @@ export function ConversationThread({
     const form = useForm({ message: '' });
     const closeForm = useForm({ message: '', conversation: '' });
     const acceptForm = useForm({ conversation: '' });
+    const startForm = useForm({ customer_id: 0 });
     const messagesContainerRef = useRef<HTMLDivElement | null>(null);
     const composerInputRef = useRef<HTMLTextAreaElement | null>(null);
     const lastTypingWhisperAtRef = useRef(0);
@@ -176,6 +179,8 @@ export function ConversationThread({
     const [showScrollToBottom, setShowScrollToBottom] = useState(false);
     const [unreadMessageCount, setUnreadMessageCount] = useState(0);
     const [closeDialogOpen, setCloseDialogOpen] = useState(false);
+    const [closeRequestFailed, setCloseRequestFailed] = useState(false);
+    const [previewImage, setPreviewImage] = useState<ImagePreviewState | null>(null);
     const [quickReplyPanelDismissed, setQuickReplyPanelDismissed] = useState(false);
     const [expandedQuickReplyId, setExpandedQuickReplyId] = useState<number | null>(null);
     const seenLastMessageIdRef = useRef<number | undefined>(undefined);
@@ -295,7 +300,8 @@ export function ConversationThread({
                 window.clearTimeout(typingTimeoutRef.current);
                 typingTimeoutRef.current = null;
             }
-            echo.leave(channelName);
+            channel.stopListening('.chat.message.receipts.updated');
+            channel.stopListeningForWhisper('typing');
         };
     }, [conversation?.id, conversation?.channel, conversation?.status, conversation?.agent?.id]);
 
@@ -433,29 +439,43 @@ export function ConversationThread({
     };
 
     const handleComposerKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-        if (!quickReplyPanelOpen || event.nativeEvent.isComposing) return;
+        if (event.nativeEvent.isComposing) return;
 
-        if (event.key === 'Escape') {
-            event.preventDefault();
-            setQuickReplyPanelDismissed(true);
-        } else if (event.key === 'Enter' || event.key === 'Tab') {
-            const firstReply = filteredQuickReplies[0];
-            if (!firstReply) return;
+        if (quickReplyPanelOpen) {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                setQuickReplyPanelDismissed(true);
+            } else if (event.key === 'Enter' || event.key === 'Tab') {
+                const firstReply = filteredQuickReplies[0];
+                if (!firstReply) return;
 
+                event.preventDefault();
+                selectQuickReply(firstReply);
+            }
+            return;
+        }
+
+        if (event.key === 'Enter' && !event.shiftKey) {
             event.preventDefault();
-            selectQuickReply(firstReply);
+            if (!event.repeat) sendMessage();
         }
     };
 
     const postMessage = (localId: string, conversationId: number, text: string, replyToMessageId: number | null) => {
+        const markFailed = () =>
+            setPendingMessages((list) => list.map((m) => (m.id === localId ? { ...m, status: 'failed' } : m)));
+
         router.post(
             `/support/conversations/${conversationId}/messages`,
             { message: text, reply_to_message_id: replyToMessageId },
             {
+                async: true,
                 preserveScroll: true,
+                preserveState: true,
                 onSuccess: () => setPendingMessages((list) => list.filter((m) => m.id !== localId)),
-                onFinish: () =>
-                    setPendingMessages((list) => list.map((m) => (m.id === localId ? { ...m, status: 'failed' } : m))),
+                onError: markFailed,
+                onHttpException: markFailed,
+                onNetworkError: markFailed,
             },
         );
     };
@@ -504,9 +524,23 @@ export function ConversationThread({
         closeForm.transform((data) => ({ message: data.message.trim() }));
         closeForm.post(`/support/conversations/${conversation.id}/close`, {
             preserveScroll: true,
+            onStart: () => {
+                setCloseRequestFailed(false);
+                setCloseDialogOpen(false);
+            },
             onSuccess: () => {
                 setCloseDialogOpen(false);
+                setCloseRequestFailed(false);
                 closeForm.reset();
+            },
+            onError: () => setCloseDialogOpen(true),
+            onHttpException: () => {
+                setCloseRequestFailed(true);
+                setCloseDialogOpen(true);
+            },
+            onNetworkError: () => {
+                setCloseRequestFailed(true);
+                setCloseDialogOpen(true);
             },
         });
     };
@@ -527,9 +561,20 @@ export function ConversationThread({
         });
     };
 
+    const startConversation = () => {
+        const customerId = conversation.user?.id;
+        if (!customerId || startForm.processing) return;
+
+        startForm.transform(() => ({ customer_id: customerId }));
+        startForm.post('/support/conversations', {
+            preserveScroll: true,
+        });
+    };
+
     const openCloseDialog = () => {
         closeForm.setData('message', selectedClosingReply ? localizedReply(selectedClosingReply, closingLanguage) : '');
         closeForm.clearErrors();
+        setCloseRequestFailed(false);
         setCloseDialogOpen(true);
     };
 
@@ -601,6 +646,7 @@ export function ConversationThread({
                             type="button"
                             size="sm"
                             variant="outline"
+                            disabled={closeForm.processing}
                             onClick={openCloseDialog}
                             aria-label={t('support.chat_conversations.close')}
                             title={t('support.chat_conversations.close')}
@@ -608,6 +654,26 @@ export function ConversationThread({
                         >
                             <LockKeyholeIcon />
                             <span className="hidden lg:inline">{t('support.chat_conversations.close')}</span>
+                        </Button>
+                    ) : null}
+                    {canReply && conversation.status === 'closed' && conversation.user ? (
+                        <Button
+                            type="button"
+                            size="sm"
+                            disabled={startForm.processing}
+                            onClick={startConversation}
+                            aria-label={t('support.chat_conversations.start_conversation')}
+                            title={t('support.chat_conversations.start_conversation')}
+                            className="max-lg:size-8 max-lg:p-0"
+                        >
+                            <MessageSquarePlusIcon />
+                            <span className="hidden lg:inline">
+                                {t(
+                                    startForm.processing
+                                        ? 'support.chat_conversations.starting_conversation'
+                                        : 'support.chat_conversations.start_conversation',
+                                )}
+                            </span>
                         </Button>
                     ) : null}
                 </div>
@@ -639,6 +705,7 @@ export function ConversationThread({
                     ) : (
                         conversation.messages.map((message, index) => {
                             const isAgent = message.sender_type === 'agent';
+                            const attachmentUrl = message.attachment_url;
                             const isRead =
                                 (receiptUpdates[message.id]?.is_read ?? message.is_read) === true &&
                                 Boolean(receiptUpdates[message.id]?.read_at ?? message.read_at);
@@ -700,15 +767,27 @@ export function ConversationThread({
                                                         </p>
                                                     </div>
                                                 ) : null}
-                                                {message.attachment_url ? (
-                                                    <img
-                                                        src={message.attachment_url}
-                                                        alt={t('support.chat_conversations.attachment')}
+                                                {attachmentUrl ? (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setPreviewImage({
+                                                                url: attachmentUrl,
+                                                                title: t('support.chat_conversations.attachment'),
+                                                            })
+                                                        }
+                                                        aria-label={t('support.chat_conversations.attachment')}
                                                         className={cn(
-                                                            'max-h-80 max-w-full rounded-md object-contain',
+                                                            'block max-w-full cursor-zoom-in rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-hidden',
                                                             message.message && 'mb-2',
                                                         )}
-                                                    />
+                                                    >
+                                                        <img
+                                                            src={attachmentUrl}
+                                                            alt={t('support.chat_conversations.attachment')}
+                                                            className="max-h-80 max-w-full rounded-md object-contain"
+                                                        />
+                                                    </button>
                                                 ) : null}
                                                 {message.message ||
                                                     (!message.attachment_url &&
@@ -1027,6 +1106,7 @@ export function ConversationThread({
                                 onChange={(event) => {
                                     closeForm.setData('message', event.target.value);
                                     closeForm.clearErrors('message');
+                                    setCloseRequestFailed(false);
                                 }}
                                 aria-invalid={Boolean(closeForm.errors.message)}
                                 required
@@ -1039,6 +1119,11 @@ export function ConversationThread({
                             {closeForm.errors.conversation ? (
                                 <p className="text-xs text-danger" role="alert">
                                     {closeForm.errors.conversation}
+                                </p>
+                            ) : null}
+                            {closeRequestFailed ? (
+                                <p className="text-xs text-danger" role="alert">
+                                    {t('support.chat_conversations.failed_to_send')}
                                 </p>
                             ) : null}
                         </div>
@@ -1061,6 +1146,14 @@ export function ConversationThread({
                     </form>
                 </DialogContent>
             </Dialog>
+            {previewImage ? (
+                <ImagePreviewModal
+                    preview={previewImage}
+                    previewClassName="h-[min(90dvh,900px)] w-[min(92vw,1200px)]"
+                    imageClassName="absolute inset-0 h-full w-full object-contain"
+                    onClose={() => setPreviewImage(null)}
+                />
+            ) : null}
         </main>
     );
 }

@@ -498,9 +498,7 @@ class ChatConversationsController extends Controller
             $conversation = ChatConversation::query()->lockForUpdate()->findOrFail($conversation->id);
 
             if ($conversation->status === ChatConversationStatus::Closed) {
-                throw ValidationException::withMessages([
-                    'conversation' => 'This conversation is already closed.',
-                ]);
+                return [$conversation, null, null];
             }
 
             $previousStatus = $conversation->status;
@@ -508,7 +506,7 @@ class ChatConversationsController extends Controller
             $message = $conversation->messages()->create([
                 'sender_type' => ChatSenderType::Agent,
                 'message' => $validated['message'],
-                'is_read' => true,
+                'is_read' => false,
             ]);
 
             $conversation->update([
@@ -518,8 +516,12 @@ class ChatConversationsController extends Controller
             return [$conversation, $message, $previousStatus];
         });
 
-        rescue(fn() => ChatMessageCreated::dispatch($message));
-        rescue(fn() => ChatConversationStatusChanged::dispatch($conversation, $previousStatus));
+        if ($message !== null) {
+            rescue(fn() => ChatMessageCreated::dispatch($message));
+        }
+        if ($previousStatus !== null) {
+            rescue(fn() => ChatConversationStatusChanged::dispatch($conversation, $previousStatus));
+        }
 
         return back();
     }
