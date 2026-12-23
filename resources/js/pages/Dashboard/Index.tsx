@@ -85,9 +85,9 @@ export default function DashboardIndex({
             <PageContent className="gap-3 lg:gap-3.5">
                 <PageHeader />
 
-                <StatCard items={cards} />
+                <StatCard items={cards} className="xl:grid-cols-3 2xl:grid-cols-5" />
 
-                <div className="grid grid-cols-1 items-stretch gap-3 md:grid-cols-2 xl:grid-cols-3">
+                <div className="grid grid-cols-1 items-stretch gap-3 md:grid-cols-2 xl:grid-cols-2 2xl:grid-cols-3">
                     <DashboardTrendChart
                         data={chart}
                         titleKey="dashboard.top_up_usage"

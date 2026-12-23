@@ -91,6 +91,48 @@ class CmsManagementTest extends TestCase
             );
     }
 
+    public function test_news_can_be_filtered_by_created_at_date_range(): void
+    {
+        $admin = Admin::factory()->create();
+        News::factory()->create(['created_at' => '2026-09-09 23:59:59']);
+        $matchingNews = News::factory()->create(['created_at' => '2026-09-10 00:00:00']);
+        News::factory()->create(['created_at' => '2026-09-11 00:00:00']);
+
+        $this->actingAs($admin, 'web')
+            ->get('/cms/news?from=2026-09-10&to=2026-09-10')
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('items.total', 1)
+                    ->where('items.data.0.id', $matchingNews->id)
+                    ->where('filters.from', '2026-09-10')
+                    ->where('filters.to', '2026-09-10'),
+            );
+    }
+
+    public function test_promotions_can_be_filtered_by_scheduled_start_and_end_dates(): void
+    {
+        $admin = Admin::factory()->create();
+        Promotion::factory()->create(['start_date' => '2026-09-09', 'end_date' => '2026-09-10']);
+        $matchingPromotion = Promotion::factory()->create([
+            'start_date' => '2026-09-10',
+            'end_date' => '2026-09-20',
+        ]);
+        Promotion::factory()->create(['start_date' => '2026-09-11', 'end_date' => '2026-09-21']);
+        Promotion::factory()->create(['start_date' => null, 'end_date' => null]);
+
+        $this->actingAs($admin, 'web')
+            ->get('/cms/promotions?from=2026-09-10&to=2026-09-20')
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('items.total', 1)
+                    ->where('items.data.0.id', $matchingPromotion->id)
+                    ->where('filters.from', '2026-09-10')
+                    ->where('filters.to', '2026-09-20'),
+            );
+    }
+
     public function test_announcement_status_filter_uses_only_the_active_flag(): void
     {
         $admin = Admin::factory()->create();
@@ -129,6 +171,38 @@ class CmsManagementTest extends TestCase
                     ->component('Notification/announcement/Index')
                     ->has('announcement.data', 1)
                     ->where('announcement.data.0.is_active', false),
+            );
+    }
+
+    public function test_announcements_can_be_filtered_by_scheduled_start_and_end_date_range(): void
+    {
+        $admin = Admin::factory()->create();
+
+        Announcement::factory()->create([
+            'start_date' => '2026-09-09 00:00:00',
+            'end_date' => '2026-09-20 23:59:59',
+        ]);
+        Announcement::factory()->create([
+            'start_date' => '2026-09-10 00:00:00',
+            'end_date' => '2026-09-20 23:59:59',
+        ]);
+        Announcement::factory()->create([
+            'start_date' => '2026-09-11 00:00:00',
+            'end_date' => '2026-09-21 00:00:00',
+        ]);
+        Announcement::factory()->create([
+            'start_date' => '2026-09-10 12:00:00',
+            'end_date' => '2026-09-19 23:59:59',
+        ]);
+
+        $this->actingAs($admin, 'web')
+            ->get('/notifications/announcement?from=2026-09-10&to=2026-09-20')
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('announcement.total', 2)
+                    ->where('filters.from', '2026-09-10')
+                    ->where('filters.to', '2026-09-20'),
             );
     }
 
@@ -192,7 +266,8 @@ class CmsManagementTest extends TestCase
 
         $promotion = Promotion::query()->firstOrFail();
         $this->assertSame('Summer promo', $promotion->title_en);
-        Storage::disk('public')->assertExists($promotion->image_path);
+        $this->assertNotNull($promotion->image_url);
+        $this->assertTrue(Storage::disk('public')->exists($promotion->image_url));
 
         $this->actingAs($admin, 'web')
             ->from('/cms/promotions?search=Summer&status=inactive')
@@ -320,6 +395,29 @@ class CmsManagementTest extends TestCase
         $this->actingAs($admin, 'web')->get('/banners')->assertNotFound();
     }
 
+    public function test_banners_can_be_filtered_by_scheduled_start_and_end_dates(): void
+    {
+        $admin = Admin::factory()->create();
+        Banner::factory()->create(['start_date' => '2026-09-09', 'end_date' => '2026-09-10']);
+        $matchingBanner = Banner::factory()->create([
+            'start_date' => '2026-09-10',
+            'end_date' => '2026-09-20',
+        ]);
+        Banner::factory()->create(['start_date' => '2026-09-11', 'end_date' => '2026-09-21']);
+        Banner::factory()->create(['start_date' => null, 'end_date' => null]);
+
+        $this->actingAs($admin, 'web')
+            ->get('/cms/banners?from=2026-09-10&to=2026-09-20')
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('items.total', 1)
+                    ->where('items.data.0.id', $matchingBanner->id)
+                    ->where('filters.from', '2026-09-10')
+                    ->where('filters.to', '2026-09-20'),
+            );
+    }
+
     public function test_banner_update_cannot_exceed_a_limited_type_capacity(): void
     {
         $admin = Admin::factory()->create();
@@ -415,7 +513,8 @@ class CmsManagementTest extends TestCase
 
         $news = News::query()->firstOrFail();
         $this->assertSame($category->id, $news->category_id);
-        Storage::disk('public')->assertExists($news->image_path);
+        $this->assertNotNull($news->image_url);
+        $this->assertTrue(Storage::disk('public')->exists($news->image_url));
     }
 
     public function test_services_can_be_created_updated_and_deleted_from_cms(): void
@@ -443,7 +542,8 @@ class CmsManagementTest extends TestCase
 
         $service = Service::query()->firstOrFail();
         $this->assertSame('Business Internet', $service->title_en);
-        Storage::disk('public')->assertExists($service->image_path);
+        $this->assertNotNull($service->image_url);
+        $this->assertTrue(Storage::disk('public')->exists($service->image_url));
 
         $this->actingAs($admin, 'web')
             ->from('/cms/services')

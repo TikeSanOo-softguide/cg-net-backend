@@ -376,10 +376,7 @@ export function RelocationRequestDetailDialog({
 
                     <div className="rounded-xl border border-border/60 bg-muted/20 p-4">
                         <div className="mb-3">
-                            <ServiceRequestSectionHeading
-                                icon={PinIcon}
-                                title={t('broadband_application.location')}
-                            />
+                            <ServiceRequestSectionHeading icon={PinIcon} title={t('broadband_application.location')} />
                         </div>
                         <div className="space-y-3">
                             <div className="grid gap-3 sm:grid-cols-2">
@@ -415,12 +412,14 @@ export function RelocationRequestDetailDialog({
                                 </div>
                             ) : null}
                             {open && hasCoordinates && latitude !== null && longitude !== null ? (
-                                <iframe
-                                    title={t('broadband_application.location_map')}
-                                    className="h-56 w-full rounded-lg border border-border/60"
-                                    loading="lazy"
-                                    src={`https://www.openstreetmap.org/export/embed.html?bbox=${longitude - 0.005}%2C${latitude - 0.005}%2C${longitude + 0.005}%2C${latitude + 0.005}&layer=mapnik&marker=${latitude}%2C${longitude}`}
-                                />
+                                <div className="relative h-56 w-full overflow-hidden rounded-lg border">
+                                    <iframe
+                                        title={t('broadband_application.location_map')}
+                                        className="absolute inset-0 block h-full w-full border-0 max-[1100px]:h-[200%] max-[1100px]:w-[200%]"
+                                        loading="lazy"
+                                        src={`https://www.openstreetmap.org/export/embed.html?bbox=${longitude - 0.005}%2C${latitude - 0.005}%2C${longitude + 0.005}%2C${latitude + 0.005}&layer=mapnik&marker=${latitude}%2C${longitude}`}
+                                    />
+                                </div>
                             ) : null}
                         </div>
                     </div>

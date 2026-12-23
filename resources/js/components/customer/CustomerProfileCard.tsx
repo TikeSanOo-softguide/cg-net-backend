@@ -21,8 +21,8 @@ import { StaffListAvatar } from '@/components/staff/StaffListAvatar';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/useTranslation';
-import { formatTopUpNumber, TOP_UP_CARD_CURRENCY } from '@/lib/top-up-cards';
-import { cn, formatDate } from '@/lib/utils';
+import { TOP_UP_CARD_CURRENCY } from '@/lib/top-up-cards';
+import { cn, formatDate, formatNumberWithCommas } from '@/lib/utils';
 
 type FactProps = {
     icon: LucideIcon;
@@ -62,7 +62,7 @@ function TransactionValue({
                         color === 'credit' ? 'text-emerald-600' : 'text-red-600',
                     )}
                 >
-                    {formatTopUpNumber(summary.amount)}
+                    {formatNumberWithCommas(summary.amount)}
                 </span>
                 <span className="ml-1 text-[12px]">{TOP_UP_CARD_CURRENCY}</span>
             </span>
@@ -216,7 +216,7 @@ export function CustomerProfileCard({
                     className="sm:col-span-1"
                 >
                     <span className="font-heading text-[16px] font-semibold tabular-nums text-primary">
-                        {formatTopUpNumber(walletBalance)}
+                        {formatNumberWithCommas(walletBalance)}
                     </span>
                     <span className="ml-1 text-[12px]">{TOP_UP_CARD_CURRENCY}</span>
                 </Fact>

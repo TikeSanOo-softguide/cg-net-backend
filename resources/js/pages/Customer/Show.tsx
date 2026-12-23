@@ -638,12 +638,7 @@ export default function CustomersShow({
 
             <CustomerFormDialog open={formOpen} onOpenChange={setFormOpen} customer={customer} />
 
-            <WalletAdjustDialog
-                open={adjustOpen}
-                onOpenChange={setAdjustOpen}
-                customerId={customer.id}
-                customerName={customer.name}
-            />
+            <WalletAdjustDialog open={adjustOpen} onOpenChange={setAdjustOpen} customerId={customer.id} />
 
             <FormDialog
                 open={bindOpen}
