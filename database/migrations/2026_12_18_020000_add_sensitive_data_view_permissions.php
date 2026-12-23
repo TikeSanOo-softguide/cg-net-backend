@@ -17,7 +17,11 @@ return new class extends Migration
         $rolePermissionsTable = $tableNames['role_has_permissions'];
         $guard = 'web';
 
-        foreach ([AppPermissions::PackageOrderViewPassword, AppPermissions::TopUpCardViewPin] as $name) {
+        foreach ([
+            AppPermissions::PackageOrderViewPassword,
+            AppPermissions::TopUpCardViewPin,
+            AppPermissions::CustomerAdjustBalance,
+        ] as $name) {
             DB::table($permissionsTable)->insertOrIgnore([
                 'name' => $name,
                 'guard_name' => $guard,
@@ -51,7 +55,11 @@ return new class extends Migration
     public function down(): void
     {
         DB::table(config('permission.table_names.permissions'))
-            ->whereIn('name', [AppPermissions::PackageOrderViewPassword, AppPermissions::TopUpCardViewPin])
+            ->whereIn('name', [
+                AppPermissions::PackageOrderViewPassword,
+                AppPermissions::TopUpCardViewPin,
+                AppPermissions::CustomerAdjustBalance,
+            ])
             ->where('guard_name', 'web')
             ->delete();
     }

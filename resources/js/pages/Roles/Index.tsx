@@ -293,22 +293,24 @@ function RolePermissionPreview({ matrix, permissions }: { matrix: PermissionMatr
                             </p>
                         </div>
                         {!menuOnly ? (
-                            <div className="flex shrink-0 items-center gap-1">
-                                {PERMISSION_ACTIONS.map((action) => {
-                                    const permission = group.permissions.find((item) => item.action === action);
-                                    const meta = PERMISSION_ACTION_META[action];
+                            <div className="grid shrink-0 grid-cols-5 gap-1">
+                                {PERMISSION_ACTIONS.map((actions, index) => {
+                                    const permission = group.permissions.find((item) =>
+                                        actions.some((action) => action === item.action),
+                                    );
+                                    if (!permission) {
+                                        return <span key={index} className="size-7" />;
+                                    }
+
+                                    const meta = PERMISSION_ACTION_META[permission.action];
                                     const ActionIcon = meta.icon;
                                     const danger = Boolean(meta.danger);
-
-                                    if (!permission) {
-                                        return <span key={action} className="size-7" />;
-                                    }
 
                                     const checked = permissions.includes(permission.name);
 
                                     return (
                                         <span
-                                            key={action}
+                                            key={permission.name}
                                             title={`${t(group.labelKey)} · ${t(permission.labelKey)}`}
                                             className={cn(
                                                 'inline-flex size-7 items-center justify-center rounded-[7px] border',

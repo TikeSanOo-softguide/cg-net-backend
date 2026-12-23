@@ -16,6 +16,8 @@ final class AppPermissions
 
     public const TopUpCardViewPin = 'top-up-cards.view_pin';
 
+    public const CustomerAdjustBalance = 'customers.adjust_balance';
+
     /**
      * Permission groups matching sidebar modules.
      *
@@ -28,7 +30,7 @@ final class AppPermissions
             [
                 'module' => 'customers',
                 'labelKey' => 'menu.customer_management',
-                'actions' => ['view', 'create', 'update'],
+                'actions' => ['view', 'create', 'update', 'adjust_balance'],
             ],
             [
                 'module' => 'billing',

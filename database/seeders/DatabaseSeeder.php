@@ -20,7 +20,7 @@ class DatabaseSeeder extends Seeder
 
         $customerSeeder = app(CustomerSeeder::class);
         $customerSeeder->setContainer(app());
-        $customerSeeder->__invoke();
+        $customerSeeder->run(withRelatedRecords: true);
         $customerIds = $customerSeeder->seededUserIds;
 
         $this->call(OfficeSeeder::class);

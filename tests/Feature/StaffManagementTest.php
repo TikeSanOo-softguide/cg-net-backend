@@ -203,8 +203,9 @@ class StaffManagementTest extends TestCase
                     fn($matrix): bool => $matrix->contains(
                         fn(array $group): bool => $group['module'] === 'customers' &&
                             $group['menuPermission'] === 'customers.menu' &&
-                            count($group['permissions']) === 3 &&
-                            $group['permissions'][0]['name'] === 'customers.view',
+                            count($group['permissions']) === 4 &&
+                        $group['permissions'][0]['name'] === 'customers.view' &&
+                        $group['permissions'][3]['name'] === AppPermissions::CustomerAdjustBalance,
                     ) &&
                         $matrix->contains(
                             fn(array $group): bool => $group['module'] === 'service-requests' &&
@@ -249,8 +250,10 @@ class StaffManagementTest extends TestCase
         $staffOfficerRole = Role::query()->where('name', AppPermissions::StaffOfficer)->firstOrFail();
         $this->assertTrue($superAdminRole->hasPermissionTo(AppPermissions::PackageOrderViewPassword, 'web'));
         $this->assertTrue($superAdminRole->hasPermissionTo(AppPermissions::TopUpCardViewPin, 'web'));
+        $this->assertTrue($superAdminRole->hasPermissionTo(AppPermissions::CustomerAdjustBalance, 'web'));
         $this->assertFalse($staffOfficerRole->hasPermissionTo(AppPermissions::PackageOrderViewPassword, 'web'));
         $this->assertFalse($staffOfficerRole->hasPermissionTo(AppPermissions::TopUpCardViewPin, 'web'));
+        $this->assertFalse($staffOfficerRole->hasPermissionTo(AppPermissions::CustomerAdjustBalance, 'web'));
     }
 
     public function test_staff_create_validates_required_fields(): void

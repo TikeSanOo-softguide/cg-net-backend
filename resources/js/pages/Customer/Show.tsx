@@ -327,7 +327,7 @@ export default function CustomersShow({
                             router.get(`/customers/${customer.id}`, { transactions: 'all' }, { preserveScroll: true })
                         }
                         onToggleStatus={can('customers.update') ? () => setStatusOpen(true) : undefined}
-                        onAdjustWallet={can('customers.update') ? () => setAdjustOpen(true) : undefined}
+                        onAdjustWallet={can('customers.adjust_balance') ? () => setAdjustOpen(true) : undefined}
                     />
                 ) : null}
 

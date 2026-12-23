@@ -4,6 +4,7 @@ namespace App\Http\Requests\Customer;
 
 use App\Models\LedgerTransaction;
 use App\Models\User;
+use App\Support\AppPermissions;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -14,7 +15,7 @@ class AdjustCustomerWalletRequest extends FormRequest
     {
         $user = $this->user();
 
-        return $user !== null && ($user->can('customers.update') || $user->can('billing.update'));
+        return $user !== null && $user->can(AppPermissions::CustomerAdjustBalance);
     }
 
     /**
