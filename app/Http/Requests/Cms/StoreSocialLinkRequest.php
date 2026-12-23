@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests\Cms;
 
-use App\Rules\UniqueSocialLinkPlatform;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreSocialLinkRequest extends FormRequest
@@ -18,7 +17,7 @@ class StoreSocialLinkRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'platform' => ['required', 'string', 'max:50', new UniqueSocialLinkPlatform],
+            'platform' => ['required', 'string', 'max:50'],
             'url' => ['required', 'string', 'url:http,https', 'max:2048'],
             'is_active' => ['sometimes', 'boolean'],
         ];
