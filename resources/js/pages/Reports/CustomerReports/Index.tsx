@@ -139,20 +139,23 @@ export default function CustomerReportsIndex({
         { name: t('customers.connected'), value: summary.connected_users, color: '#0EA5E9' },
         { name: t('customers.not_connected'), value: summary.not_connected_users, color: '#F59E0B' },
     ];
-    const serviceSegments = service_distribution.map((item, index) => ({
-        name:
-            item.name === 'FTTH'
-                ? t('customer_report.service_ftth')
-                : item.name === 'CG'
-                  ? t('customer_report.service_cg')
-                  : item.name === 'CG Router'
-                    ? t('customer_report.service_cg_router')
-                    : ['CG-Net', 'CG_NET', 'CG-NET'].includes(item.name)
-                      ? t('packages.cg_net_catalog.type_cg_net')
-                      : t('customer_report.unknown'),
-        value: item.value,
-        color: ['#4F46E5', '#14B8A6', '#94A3B8', '#F59E0B'][index % 4],
-    }));
+    const serviceTypeOrder: Record<string, number> = { Unknown: 0, FTTH: 1, 'CG Router': 2, CG: 2 };
+    const serviceSegments = [...service_distribution]
+        .sort((a, b) => (serviceTypeOrder[a.name] ?? 3) - (serviceTypeOrder[b.name] ?? 3))
+        .map((item, index) => ({
+            name:
+                item.name === 'FTTH'
+                    ? t('customer_report.service_ftth')
+                    : item.name === 'CG'
+                      ? t('customer_report.service_cg')
+                      : item.name === 'CG Router'
+                        ? t('customer_report.service_cg_router')
+                        : ['CG-Net', 'CG_NET', 'CG-NET'].includes(item.name)
+                          ? t('packages.cg_net_catalog.type_cg_net')
+                          : t('customer_report.unknown'),
+            value: item.value,
+            color: ['#4F46E5', '#14B8A6', '#94A3B8', '#F59E0B'][index % 4],
+        }));
     const serviceTypeBars = serviceSegments.map(({ name, value, color }) => ({
         label: name,
         value,
@@ -168,18 +171,18 @@ export default function CustomerReportsIndex({
             distribution: network_distributions.ftth,
         },
         {
-            key: 'cg_net',
-            title: t('packages.cg_net_catalog.type_cg_net'),
-            titleClassName:
-                'inline-flex w-fit max-w-full items-center rounded-md border border-violet-500/25 bg-violet-500/10 px-2 py-1 text-[12px] font-semibold text-violet-700 dark:text-violet-300',
-            distribution: network_distributions.cg_net,
-        },
-        {
             key: 'cg_router',
             title: t('customer_report.service_cg_router'),
             titleClassName:
                 'inline-flex w-fit max-w-full items-center rounded-md border border-emerald-500/25 bg-emerald-500/10 px-2 py-1 text-[12px] font-semibold text-emerald-700 dark:text-emerald-300',
             distribution: network_distributions.cg_router,
+        },
+        {
+            key: 'cg_net',
+            title: t('packages.cg_net_catalog.type_cg_net'),
+            titleClassName:
+                'inline-flex w-fit max-w-full items-center rounded-md border border-violet-500/25 bg-violet-500/10 px-2 py-1 text-[12px] font-semibold text-violet-700 dark:text-violet-300',
+            distribution: network_distributions.cg_net,
         },
     ].map(({ key, title, titleClassName, distribution }) => {
         const activeDistribution = distribution.filter((item) => item.value > 0);
