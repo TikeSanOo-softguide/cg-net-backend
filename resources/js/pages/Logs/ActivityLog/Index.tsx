@@ -167,7 +167,7 @@ export default function ActivityLogIndex({ logs, filters, filterOptions }: Activ
                         })
                     }
                     filters={
-                        <>
+                        <div className="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap">
                             <FormField
                                 label={t('activity_logs.admin')}
                                 htmlFor="activity-log-admin"
@@ -230,41 +230,43 @@ export default function ActivityLogIndex({ logs, filters, filterOptions }: Activ
                                     triggerClassName="text-[12px]"
                                 />
                             </FormField>
-                            <FormField
-                                label={t('common.start_date')}
-                                htmlFor="activity-log-from"
-                                error={dateRangeError}
-                                icon={CalendarIcon}
-                                className="w-full shrink-0 sm:w-40 mr-3"
-                                labelClassName="text-[13px]"
-                            >
-                                <DatePicker
-                                    id="activity-log-from"
-                                    value={from}
-                                    max={to || undefined}
-                                    aria-invalid={Boolean(dateRangeError)}
-                                    className={formControlStateClass(dateRangeError ? 'error' : 'idle')}
-                                    onChange={(value) => onDateChange('from', value)}
-                                />
-                            </FormField>
-                            <FormField
-                                label={t('common.end_date')}
-                                htmlFor="activity-log-to"
-                                error={dateRangeError}
-                                icon={CalendarIcon}
-                                className="w-full shrink-0 sm:w-40 mr-3"
-                                labelClassName="text-[13px]"
-                            >
-                                <DatePicker
-                                    id="activity-log-to"
-                                    value={to}
-                                    min={from || undefined}
-                                    aria-invalid={Boolean(dateRangeError)}
-                                    className={formControlStateClass(dateRangeError ? 'error' : 'idle')}
-                                    onChange={(value) => onDateChange('to', value)}
-                                />
-                            </FormField>
-                        </>
+                            <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row sm:flex-nowrap">
+                                <FormField
+                                    label={t('common.start_date')}
+                                    htmlFor="activity-log-from"
+                                    error={dateRangeError}
+                                    icon={CalendarIcon}
+                                    className="w-full shrink-0 sm:w-40 mr-3"
+                                    labelClassName="text-[13px]"
+                                >
+                                    <DatePicker
+                                        id="activity-log-from"
+                                        value={from}
+                                        max={to || undefined}
+                                        aria-invalid={Boolean(dateRangeError)}
+                                        className={formControlStateClass(dateRangeError ? 'error' : 'idle')}
+                                        onChange={(value) => onDateChange('from', value)}
+                                    />
+                                </FormField>
+                                <FormField
+                                    label={t('common.end_date')}
+                                    htmlFor="activity-log-to"
+                                    error={dateRangeError}
+                                    icon={CalendarIcon}
+                                    className="w-full shrink-0 sm:w-40 mr-3"
+                                    labelClassName="text-[13px]"
+                                >
+                                    <DatePicker
+                                        id="activity-log-to"
+                                        value={to}
+                                        min={from || undefined}
+                                        aria-invalid={Boolean(dateRangeError)}
+                                        className={formControlStateClass(dateRangeError ? 'error' : 'idle')}
+                                        onChange={(value) => onDateChange('to', value)}
+                                    />
+                                </FormField>
+                            </div>
+                        </div>
                     }
                     columns={[
                         {

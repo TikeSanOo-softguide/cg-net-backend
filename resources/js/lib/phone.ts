@@ -9,11 +9,18 @@ export type ParsedPhone = {
     raw: string;
 };
 
-const COUNTRIES = [
+type PhoneCountryOption = {
+    country: Exclude<PhoneCountry, 'unknown'>;
+    dial: string;
+    flagSrc: string;
+    label: string;
+};
+
+const COUNTRIES: readonly PhoneCountryOption[] = [
     { country: 'mm' as const, dial: '95', label: 'Myanmar', flagSrc: '/images/flags/mm.svg' },
-    { country: 'th' as const, dial: '66', label: 'Thailand', flagSrc: '/images/flags/th.svg' },
+    // { country: 'th' as const, dial: '66', label: 'Thailand', flagSrc: '/images/flags/th.svg' },
     { country: 'cn' as const, dial: '86', label: 'China', flagSrc: '/images/flags/cn.svg' },
-] as const;
+];
 
 export const PHONE_COUNTRY_OPTIONS = COUNTRIES;
 

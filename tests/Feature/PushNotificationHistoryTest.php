@@ -94,6 +94,47 @@ class PushNotificationHistoryTest extends TestCase
             );
     }
 
+    public function test_history_can_be_filtered_by_scheduled_or_sent_date_range(): void
+    {
+        $admin = Admin::factory()->create();
+        $admin->givePermissionTo([
+            Permission::findOrCreate('notifications.menu', 'web'),
+            Permission::findOrCreate('notifications.view', 'web'),
+        ]);
+
+        $latestMatchingNotificationId = '';
+        foreach ([
+            ['2026-04-04 23:59:59', '2026-04-04 23:59:59'],
+            ['2026-04-05 00:00:00', null],
+            [null, '2026-04-05 23:59:59'],
+            ['2026-04-06 00:00:00', '2026-04-06 00:00:00'],
+        ] as $index => [$scheduledAt, $sentAt]) {
+            $notification = PushSchedule::query()->create([
+                'title_en' => "Campaign {$index}",
+                'title_zh' => '通知',
+                'title_my' => 'အသိပေးချက်',
+                'status' => PushScheduleStatus::Pending,
+                'scheduled_at' => $scheduledAt,
+                'sent_at' => $sentAt,
+            ]);
+
+            if ($index === 2) {
+                $latestMatchingNotificationId = (string) $notification->id;
+            }
+        }
+
+        $this->actingAs($admin, 'web')
+            ->get('/notifications/compose/history?from=2026-04-05&to=2026-04-05')
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('notifications.total', 2)
+                    ->where('notifications.data.0.id', $latestMatchingNotificationId)
+                    ->where('filters.from', '2026-04-05')
+                    ->where('filters.to', '2026-04-05'),
+            );
+    }
+
     public function test_schedule_list_shows_only_pending_scheduled_pushes(): void
     {
         $admin = Admin::factory()->create();

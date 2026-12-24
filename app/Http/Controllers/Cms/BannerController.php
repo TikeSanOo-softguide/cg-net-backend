@@ -23,11 +23,25 @@ class BannerController extends Controller
 {
     public function index(Request $request): Response
     {
+        $dateFilters = $request->validate([
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+        ]);
         $query = Banner::query();
 
         if ($request->filled('types')) {
             $query->whereIn('type', $request->input('types', []));
         }
+
+        $query
+            ->when(
+                ($dateFilters['from'] ?? '') !== '',
+                fn($query) => $query->whereDate('start_date', '>=', $dateFilters['from']),
+            )
+            ->when(
+                ($dateFilters['to'] ?? '') !== '',
+                fn($query) => $query->whereDate('end_date', '<=', $dateFilters['to']),
+            );
 
         $listing = CmsListing::paginate(
             $request,
@@ -40,7 +54,12 @@ class BannerController extends Controller
 
         return Inertia::render('Cms/banner/Index', [
             'items' => $listing['paginator']->through(fn(Banner $item) => $this->payload($item)),
-            'filters' => [...$listing['filters'], 'types' => $request->input('types', [])],
+            'filters' => [
+                ...$listing['filters'],
+                'types' => $request->input('types', []),
+                'from' => $dateFilters['from'] ?? '',
+                'to' => $dateFilters['to'] ?? '',
+            ],
             'bannerTypes' => collect(BannerType::cases())
                 ->map(
                     fn(BannerType $type) => [

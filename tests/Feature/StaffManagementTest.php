@@ -85,6 +85,26 @@ class StaffManagementTest extends TestCase
             );
     }
 
+    public function test_staff_can_be_filtered_by_created_at_date_range(): void
+    {
+        $actor = Admin::factory()->create(['created_at' => '2026-09-01 12:00:00']);
+        $actor->assignRole(AppPermissions::SuperAdmin);
+        Admin::factory()->create(['created_at' => '2026-09-09 23:59:59']);
+        $matchingStaff = Admin::factory()->create(['created_at' => '2026-09-10 00:00:00']);
+        Admin::factory()->create(['created_at' => '2026-09-11 00:00:00']);
+
+        $this->actingAs($actor, 'web')
+            ->get('/staff?from=2026-09-10&to=2026-09-10')
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('staff.total', 1)
+                    ->where('staff.data.0.id', $matchingStaff->id)
+                    ->where('filters.from', '2026-09-10')
+                    ->where('filters.to', '2026-09-10'),
+            );
+    }
+
     public function test_only_super_admins_can_assign_super_admin_role_to_staff(): void
     {
         $this->autoGrantPermissions = false;
@@ -183,9 +203,15 @@ class StaffManagementTest extends TestCase
                     fn($matrix): bool => $matrix->contains(
                         fn(array $group): bool => $group['module'] === 'customers' &&
                             $group['menuPermission'] === 'customers.menu' &&
-                            count($group['permissions']) === 3 &&
-                            $group['permissions'][0]['name'] === 'customers.view',
+                            count($group['permissions']) === 4 &&
+                        $group['permissions'][0]['name'] === 'customers.view' &&
+                        $group['permissions'][3]['name'] === AppPermissions::CustomerAdjustBalance,
                     ) &&
+                        $matrix->contains(
+                            fn(array $group): bool => $group['module'] === 'billing' &&
+                                count($group['permissions']) === 4 &&
+                                $group['permissions'][3]['name'] === AppPermissions::BillingAdjustBalance,
+                        ) &&
                         $matrix->contains(
                             fn(array $group): bool => $group['module'] === 'service-requests' &&
                                 count($group['permissions']) === 2 &&
@@ -229,8 +255,12 @@ class StaffManagementTest extends TestCase
         $staffOfficerRole = Role::query()->where('name', AppPermissions::StaffOfficer)->firstOrFail();
         $this->assertTrue($superAdminRole->hasPermissionTo(AppPermissions::PackageOrderViewPassword, 'web'));
         $this->assertTrue($superAdminRole->hasPermissionTo(AppPermissions::TopUpCardViewPin, 'web'));
+        $this->assertTrue($superAdminRole->hasPermissionTo(AppPermissions::CustomerAdjustBalance, 'web'));
+        $this->assertTrue($superAdminRole->hasPermissionTo(AppPermissions::BillingAdjustBalance, 'web'));
         $this->assertFalse($staffOfficerRole->hasPermissionTo(AppPermissions::PackageOrderViewPassword, 'web'));
         $this->assertFalse($staffOfficerRole->hasPermissionTo(AppPermissions::TopUpCardViewPin, 'web'));
+        $this->assertFalse($staffOfficerRole->hasPermissionTo(AppPermissions::CustomerAdjustBalance, 'web'));
+        $this->assertFalse($staffOfficerRole->hasPermissionTo(AppPermissions::BillingAdjustBalance, 'web'));
     }
 
     public function test_staff_create_validates_required_fields(): void
@@ -268,6 +298,36 @@ class StaffManagementTest extends TestCase
             ])
             ->assertRedirect('/staff')
             ->assertSessionHasErrors('username');
+    }
+
+    public function test_staff_usernames_accept_chinese_and_myanmar_characters(): void
+    {
+        $actor = Admin::factory()->create();
+        $actor->assignRole(AppPermissions::SuperAdmin);
+        $staffRole = Role::query()->where('name', AppPermissions::StaffOfficer)->firstOrFail();
+
+        $this->actingAs($actor, 'web')
+            ->post('/staff', [
+                'username' => '中文用户',
+                'password' => 'password',
+                'password_confirmation' => 'password',
+                'status' => 'active',
+                'role_ids' => [$staffRole->id],
+            ])
+            ->assertRedirect('/staff');
+
+        $staff = Admin::query()->where('username', '中文用户')->firstOrFail();
+
+        $this->actingAs($actor, 'web')
+            ->put('/staff/' . $staff->id, [
+                'username' => 'မြန်မာစာ',
+                'password' => '',
+                'status' => 'active',
+                'role_ids' => [$staffRole->id],
+            ])
+            ->assertRedirect('/staff/' . $staff->id);
+
+        $this->assertSame('မြန်မာစာ', $staff->fresh()->username);
     }
 
     public function test_admins_can_create_update_and_delete_a_role_with_permission_matrix(): void

@@ -357,7 +357,7 @@ export default function CardImportPage({
                             />
                             <BackButton href={batchListUrl} />
                         </div>
-                        <StatCard items={cardStatItems} className="mb-3 xl:grid-cols-5" />
+                        <StatCard items={cardStatItems} className="mb-3 xl:grid-cols-3" />
                         <TopUpCardBatchCardsTable
                             cards={cardPage}
                             batchId={selectedBatch.id}

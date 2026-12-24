@@ -1,4 +1,4 @@
-import { FormEvent, useState } from 'react';
+import { useState } from 'react';
 import { router, useForm } from '@inertiajs/react';
 import { LinkIcon, SquarePenIcon, Trash2Icon } from 'lucide-react';
 import { FaLinkedin } from 'react-icons/fa';
@@ -17,23 +17,14 @@ import type { IconType } from 'react-icons';
 
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { FormDialog } from '@/components/FormDialog';
-import { CmsFormShell } from '@/components/cms/shared/CmsFormShell';
+import { SocialLinkForm, type SocialLinkItem } from '@/components/cms/contact/SocialLinkForm';
 import { DataTable } from '@/components/DataTable';
-import { FormField } from '@/components/ui/form-field';
-import { Input } from '@/components/ui/input';
 import { TableActionButton } from '@/components/TableActionButton';
 import { useCan } from '@/hooks/useCan';
 import { useTranslation } from '@/hooks/useTranslation';
 import { cmsModalVisit } from '@/lib/cms-modal';
 
-export type SocialLinkItem = {
-    id: number;
-    platform: string;
-    url: string;
-    is_active: boolean;
-    created_at: string | null;
-    updated_at: string | null;
-};
+export type { SocialLinkItem } from '@/components/cms/contact/SocialLinkForm';
 
 type Props = {
     items: SocialLinkItem[];
@@ -269,76 +260,5 @@ export function SocialLinksSection({ items }: Props) {
                 }}
             />
         </section>
-    );
-}
-
-function SocialLinkForm({ item, onClose }: { item: SocialLinkItem | null; onClose: () => void }) {
-    const { t } = useTranslation();
-    const form = useForm({ platform: item?.platform ?? '', url: item?.url ?? '' });
-
-    const submit = (event: FormEvent) => {
-        event.preventDefault();
-
-        const options = {
-            ...cmsModalVisit,
-            onSuccess: onClose,
-        };
-
-        if (item) {
-            form.put(`/cms/social-links/${item.id}`, options);
-            return;
-        }
-
-        form.post('/cms/social-links', options);
-    };
-
-    return (
-        <CmsFormShell
-            onSubmit={submit}
-            onCancel={onClose}
-            processing={form.processing}
-            mode={item ? 'edit' : 'create'}
-            createdAt={item?.created_at}
-            updatedAt={item?.updated_at}
-        >
-            <FormField
-                label={t('cms.contact.platform')}
-                htmlFor="social-platform"
-                error={form.errors.platform}
-                icon={LinkIcon}
-                required
-            >
-                <Input
-                    id="social-platform"
-                    value={form.data.platform}
-                    maxLength={50}
-                    placeholder="Facebook, TikTok, Website"
-                    onChange={(event) => {
-                        form.setData('platform', event.target.value);
-                        form.clearErrors('platform');
-                    }}
-                />
-            </FormField>
-            <FormField
-                label={t('cms.contact.url')}
-                htmlFor="social-url"
-                error={form.errors.url}
-                icon={LinkIcon}
-                required
-                className="sm:col-span-2"
-            >
-                <Input
-                    id="social-url"
-                    type="url"
-                    value={form.data.url}
-                    maxLength={2048}
-                    placeholder="https://example.com"
-                    onChange={(event) => {
-                        form.setData('url', event.target.value);
-                        form.clearErrors('url');
-                    }}
-                />
-            </FormField>
-        </CmsFormShell>
     );
 }

@@ -308,8 +308,10 @@ export default function CustomersShow({
         <>
             <Head title={customer.name} />
             <PageContent className="gap-4 pb-24 sm:pb-8">
-                <div className="flex items-center justify-between gap-3">
-                    <PageHeader title={customer.name} description={formatPhoneInternational(customer.phone)} />
+                <div className="flex min-w-0 items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                        <PageHeader title={customer.name} description={formatPhoneInternational(customer.phone)} />
+                    </div>
                     <BackButton onClick={goBackToCustomerList} fallback={returnTo} />
                 </div>
 
@@ -327,7 +329,7 @@ export default function CustomersShow({
                             router.get(`/customers/${customer.id}`, { transactions: 'all' }, { preserveScroll: true })
                         }
                         onToggleStatus={can('customers.update') ? () => setStatusOpen(true) : undefined}
-                        onAdjustWallet={can('customers.update') ? () => setAdjustOpen(true) : undefined}
+                        onAdjustWallet={can('customers.adjust_balance') ? () => setAdjustOpen(true) : undefined}
                     />
                 ) : null}
 
@@ -638,12 +640,7 @@ export default function CustomersShow({
 
             <CustomerFormDialog open={formOpen} onOpenChange={setFormOpen} customer={customer} />
 
-            <WalletAdjustDialog
-                open={adjustOpen}
-                onOpenChange={setAdjustOpen}
-                customerId={customer.id}
-                customerName={customer.name}
-            />
+            <WalletAdjustDialog open={adjustOpen} onOpenChange={setAdjustOpen} customerId={customer.id} />
 
             <FormDialog
                 open={bindOpen}

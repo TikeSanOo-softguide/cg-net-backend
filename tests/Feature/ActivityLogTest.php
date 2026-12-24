@@ -12,6 +12,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Inertia\Testing\AssertableInertia as Assert;
+use Maatwebsite\Excel\Facades\Excel;
 use Spatie\Activitylog\Models\Activity;
 use Tests\TestCase;
 
@@ -182,6 +183,46 @@ class ActivityLogTest extends TestCase
                     ->where('logs.data.0.meta_data.ip_address', '192.168.10.148')
                     ->where('logs.data.0.meta_data.user_agent', 'cg-admin'),
             );
+    }
+
+    public function test_activity_log_export_includes_ip_address(): void
+    {
+        $admin = Admin::factory()->create();
+
+        activity(ActivityLogName::Customers->value)
+            ->causedBy($admin)
+            ->withProperties(['ip_address' => '192.0.2.10'])
+            ->log('customer_created');
+
+        Excel::fake();
+
+        $this->actingAs($admin, 'web')->get('/logs/activity/export')->assertOk();
+
+        Excel::assertDownloaded('activity-logs.xlsx', function ($export): bool {
+            $headings = $export->headings();
+            $ipAddressIndex = array_search('IP Address', $headings, true);
+
+            if (
+                $headings !== [
+                    'Actor',
+                    'Device name',
+                    'IP Address',
+                    'Event',
+                    'Action',
+                    'Subject',
+                    'Log',
+                    'Occurred At',
+                    'Metadata',
+                ] ||
+                $ipAddressIndex === false
+            ) {
+                return false;
+            }
+
+            $activity = $export->query()->first();
+
+            return $activity !== null && $export->map($activity)[$ipAddressIndex] === '192.0.2.10';
+        });
     }
 
     public function test_activity_log_index_shows_properties_for_logs_without_old_and_new_diff(): void

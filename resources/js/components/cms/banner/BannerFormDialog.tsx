@@ -53,6 +53,7 @@ export function BannerFormDialog({ open, onOpenChange, item, bannerTypeCounts }:
             description={isEdit ? t('cms.banner.edit_description') : t('cms.banner.create_description')}
             icon={isEdit ? SquarePenIcon : ImageIcon}
             size="3xl"
+            className="sm:h-[min(90vh,720px)]"
         >
             {open ? (
                 <BannerFormDialogBody

@@ -40,12 +40,15 @@ class ServiceRequestIndexTest extends TestCase
         $catalog->shouldReceive('productsForServiceType')->once()->with('CG Router')->andReturn($products);
         $this->app->instance(CgNetProductCatalog::class, $catalog);
 
-        foreach ([
-            'p1' => ['count' => 1, 'quantity' => 1],
-            'p3' => ['count' => 2, 'quantity' => 2],
-            'p6' => ['count' => 5, 'quantity' => 3],
-            'p12' => ['count' => 6, 'quantity' => 4],
-        ] as $productId => $package) {
+        foreach (
+            [
+                'p1' => ['count' => 1, 'quantity' => 1],
+                'p3' => ['count' => 2, 'quantity' => 2],
+                'p6' => ['count' => 5, 'quantity' => 3],
+                'p12' => ['count' => 6, 'quantity' => 4],
+            ]
+            as $productId => $package
+        ) {
             for ($index = 0; $index < $package['count']; $index++) {
                 InstallationApplication::factory()->create([
                     'service_type' => 'CG Router',
@@ -61,7 +64,7 @@ class ServiceRequestIndexTest extends TestCase
         }
 
         $this->actingAs($admin, 'web')
-            ->get('/reports/service-requests?type=installation_application&year='.now()->year)
+            ->get('/reports/service-requests?type=installation_application&year=' . now()->year)
             ->assertOk()
             ->assertInertia(
                 fn(Assert $page) => $page
@@ -216,58 +219,67 @@ class ServiceRequestIndexTest extends TestCase
             ->assertJsonPath('data.0.is_read', false);
     }
 
-    public function test_request_type_pages_ignore_date_range_query_parameters(): void
+    public function test_failure_reports_can_be_filtered_by_created_date_range(): void
     {
         $admin = Admin::factory()->create();
-        $pages = [
-            [
-                '/service-requests/installations',
-                'requests',
-                fn(string $date) => InstallationApplication::factory()->create([
-                    'created_at' => $date,
-                ]),
-            ],
-            [
-                '/service-requests/failures',
-                'reports',
-                fn(string $date) => FailureReport::factory()->create([
-                    'created_at' => $date,
-                ]),
-            ],
-            [
-                '/service-requests/relocations',
-                'requests',
-                fn(string $date) => RelocationRequest::factory()->create([
-                    'created_at' => $date,
-                ]),
-            ],
-            [
-                '/service-requests/change-plan',
-                'requests',
-                fn(string $date) => ChangePlanRequest::factory()->create([
-                    'created_at' => $date,
-                ]),
-            ],
-            [
-                '/service-requests/change-password',
-                'requests',
-                fn(string $date) => ChangePasswordRequest::factory()->create([
-                    'created_at' => $date,
-                ]),
-            ],
-        ];
+        FailureReport::factory()->create([
+            'created_at' => '2026-09-10 12:00:00',
+        ]);
+        FailureReport::factory()->create([
+            'created_at' => '2026-08-31 12:00:00',
+        ]);
 
-        foreach ($pages as [$path, $rowsProp, $createRequest]) {
-            $createRequest('2026-09-10 12:00:00');
-            $createRequest('2026-08-31 12:00:00');
+        $this->actingAs($admin, 'web')
+            ->get('/service-requests/failures?from=2026-09-10&to=2026-09-10&status=all')
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('reports.total', 1)
+                    ->where('filters.from', '2026-09-10')
+                    ->where('filters.to', '2026-09-10'),
+            );
+    }
 
-            $this->actingAs($admin, 'web')
-                ->get($path . '?from=2026-09-10&to=2026-09-10&status=all')
-                ->assertOk()
-                ->assertInertia(
-                    fn(Assert $page) => $page->where($rowsProp . '.total', 2)->where('stats.total_requests', 2),
-                );
-        }
+    public function test_change_plan_requests_can_be_filtered_by_created_date_range(): void
+    {
+        $admin = Admin::factory()->create();
+        ChangePlanRequest::factory()->create([
+            'created_at' => '2026-09-10 12:00:00',
+        ]);
+        ChangePlanRequest::factory()->create([
+            'created_at' => '2026-08-31 12:00:00',
+        ]);
+
+        $this->actingAs($admin, 'web')
+            ->get('/service-requests/change-plan?from=2026-09-10&to=2026-09-10&status=all')
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('requests.total', 1)
+                    ->where('filters.from', '2026-09-10')
+                    ->where('filters.to', '2026-09-10'),
+            );
+    }
+
+    public function test_change_password_requests_can_be_filtered_by_created_date_range(): void
+    {
+        $admin = Admin::factory()->create();
+        ChangePasswordRequest::factory()->create([
+            'created_at' => '2026-09-10 12:00:00',
+        ]);
+        ChangePasswordRequest::factory()->create([
+            'created_at' => '2026-08-31 12:00:00',
+        ]);
+
+        $this->actingAs($admin, 'web')
+            ->get('/service-requests/change-password?from=2026-09-10&to=2026-09-10&status=all')
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('requests.total', 1)
+                    ->where('filters.from', '2026-09-10')
+                    ->where('filters.to', '2026-09-10'),
+            );
     }
 
     public function test_all_status_is_preserved_in_service_request_pagination_links(): void
@@ -379,6 +391,53 @@ class ServiceRequestIndexTest extends TestCase
                 ->assertOk()
                 ->assertInertia(fn(Assert $page) => $page->where($rowsProp . '.total', 1));
         }
+    }
+
+    public function test_installation_requests_can_be_filtered_by_created_at_date_range(): void
+    {
+        $admin = Admin::factory()->create();
+
+        foreach (
+            ['2026-02-09 23:59:59', '2026-02-10 00:00:00', '2026-02-20 23:59:59', '2026-02-21 00:00:00']
+            as $createdAt
+        ) {
+            InstallationApplication::factory()->create([
+                'created_at' => $createdAt,
+                'status' => RequestStatus::UnderReview,
+            ]);
+        }
+
+        $this->actingAs($admin, 'web')
+            ->get('/service-requests/installations?from=2026-02-10&to=2026-02-20&status=all')
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('requests.total', 2)
+                    ->where('filters.from', '2026-02-10')
+                    ->where('filters.to', '2026-02-20'),
+            );
+    }
+
+    public function test_relocation_requests_can_be_filtered_by_preferred_date_range(): void
+    {
+        $admin = Admin::factory()->create();
+
+        foreach (['2026-02-09', '2026-02-10', '2026-02-20', '2026-02-21', null] as $preferredDate) {
+            RelocationRequest::factory()->create([
+                'preferred_date' => $preferredDate,
+                'status' => RequestStatus::UnderReview,
+            ]);
+        }
+
+        $this->actingAs($admin, 'web')
+            ->get('/service-requests/relocations?from=2026-02-10&to=2026-02-20&status=all')
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('requests.total', 2)
+                    ->where('filters.from', '2026-02-10')
+                    ->where('filters.to', '2026-02-20'),
+            );
     }
 
     public function test_search_does_not_match_failure_description_or_change_password_wifi_name(): void

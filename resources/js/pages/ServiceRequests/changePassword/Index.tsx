@@ -25,6 +25,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
+import { DatePicker } from '@/components/ui/date-picker';
 import { StaffListAvatar } from '@/components/staff/StaffListAvatar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { FormDialog } from '@/components/FormDialog';
@@ -51,7 +52,7 @@ type RequestItem = {
     admin: { id: number; username: string } | null;
 };
 
-type Filters = { search: string; status: string };
+type Filters = { search: string; status: string; from: string; to: string };
 
 type Props = {
     requests: Paginated<RequestItem>;
@@ -65,12 +66,14 @@ type Props = {
     };
 };
 
-function visit(filters: Filters) {
+function visit(next: Partial<Filters>, filters: Filters, from: string, to: string) {
     router.get(
         '/service-requests/change-password',
         {
-            search: filters.search || undefined,
-            status: filters.status || 'all',
+            search: (next.search ?? filters.search) || undefined,
+            status: (next.status ?? filters.status) || 'all',
+            from: (next.from ?? from) || undefined,
+            to: (next.to ?? to) || undefined,
         },
         { preserveState: true, preserveScroll: true, replace: true },
     );
@@ -80,6 +83,9 @@ export default function ChangePasswordIndex({ requests, filters, statuses, stats
     const { t } = useTranslation();
     const can = useCan();
     const [search, setSearch] = useState(filters.search);
+    const [from, setFrom] = useState(filters.from);
+    const [to, setTo] = useState(filters.to);
+    const [dateError, setDateError] = useState<string>();
     const [selectedRequest, setSelectedRequest] = useState<RequestItem | null>(null);
     const debounce = useRef<number>(0);
     const closeRequestDetails = useOpenRequestFromQuery(
@@ -117,12 +123,28 @@ export default function ChangePasswordIndex({ requests, filters, statuses, stats
     ];
 
     useEffect(() => setSearch(filters.search), [filters.search]);
+    useEffect(() => setFrom(filters.from), [filters.from]);
+    useEffect(() => setTo(filters.to), [filters.to]);
     useEffect(() => () => window.clearTimeout(debounce.current), []);
 
     const onSearchChange = (value: string) => {
         setSearch(value);
         window.clearTimeout(debounce.current);
-        debounce.current = window.setTimeout(() => visit({ ...filters, search: value }), 300);
+        debounce.current = window.setTimeout(() => visit({ search: value }, filters, from, to), 300);
+    };
+
+    const updateDate = (field: 'from' | 'to', value: string) => {
+        const nextFrom = field === 'from' ? value : from;
+        const nextTo = field === 'to' ? value : to;
+
+        if (nextFrom && nextTo && nextTo < nextFrom) {
+            setDateError(t('transactions.invalid_date_range'));
+            return;
+        }
+
+        setDateError(undefined);
+        field === 'from' ? setFrom(value) : setTo(value);
+        visit({ from: nextFrom, to: nextTo }, filters, nextFrom, nextTo);
     };
 
     return (
@@ -164,7 +186,7 @@ export default function ChangePasswordIndex({ requests, filters, statuses, stats
                             >
                                 <Select
                                     value={filters.status || 'all'}
-                                    onValueChange={(status) => visit({ ...filters, status })}
+                                    onValueChange={(status) => visit({ status }, filters, from, to)}
                                 >
                                     <SelectTrigger id="change-password-status" className="w-full">
                                         <SelectValue placeholder={t('common.status')} />
@@ -179,12 +201,44 @@ export default function ChangePasswordIndex({ requests, filters, statuses, stats
                                     </SelectContent>
                                 </Select>
                             </FormField>
+                            <FormField
+                                label={t('common.start_date')}
+                                htmlFor="change-password-from"
+                                error={dateError}
+                                icon={CalendarIcon}
+                                className="w-full shrink-0 sm:w-40  mr-3"
+                                labelClassName="text-[13px]"
+                            >
+                                <DatePicker
+                                    id="change-password-from"
+                                    value={from}
+                                    max={to || undefined}
+                                    onChange={(value) => updateDate('from', value)}
+                                />
+                            </FormField>
+                            <FormField
+                                label={t('common.end_date')}
+                                htmlFor="change-password-to"
+                                error={dateError}
+                                icon={CalendarIcon}
+                                className="w-full shrink-0 sm:w-40"
+                                labelClassName="text-[13px]"
+                            >
+                                <DatePicker
+                                    id="change-password-to"
+                                    value={to}
+                                    min={from || undefined}
+                                    onChange={(value) => updateDate('to', value)}
+                                />
+                            </FormField>
                         </div>
                     }
                     columns={[
                         {
                             id: 'customer',
                             header: t('menu.customer_management'),
+                            className: 'min-w-[200px]',
+                            headerClassName: 'min-w-[200px]',
                             mobile: 'title',
                             cell: (request) => (
                                 <span className="flex min-w-0 items-center gap-2.5">
@@ -199,7 +253,7 @@ export default function ChangePasswordIndex({ requests, filters, statuses, stats
                                                 }
                                             />
                                         </div>
-                                        <span className="line-clamp-2 min-w-0 font-medium leading-5">
+                                        <span className="min-w-0 whitespace-normal break-words font-medium leading-6 text-foreground">
                                             {request.user?.name || ''}
                                         </span>
                                         <p className="truncate font-mono text-xs text-muted-foreground">
@@ -230,13 +284,17 @@ export default function ChangePasswordIndex({ requests, filters, statuses, stats
                         {
                             id: 'contact',
                             header: t('requests.contact_information'),
+                            className: 'min-w-[170px]',
+                            headerClassName: 'min-w-[170px]',
                             mobile: 'subtitle',
                             cell: (request) => (
-                                <div className="min-w-0 text-xs text-muted-foreground">
-                                    <p className="truncate font-medium leading-6 text-foreground">
+                                <div className="min-w-0">
+                                    <p className="min-w-0 whitespace-normal break-words font-medium leading-6 text-foreground">
                                         {request.contact_name}
                                     </p>
-                                    <p className="truncate">{formatPhoneInternational(request.contact_phone)}</p>
+                                    <p className="truncate text-xs text-muted-foreground">
+                                        {formatPhoneInternational(request.contact_phone)}
+                                    </p>
                                 </div>
                             ),
                             searchValue: (request) => `${request.contact_name ?? ''} ${request.contact_phone ?? ''}`,

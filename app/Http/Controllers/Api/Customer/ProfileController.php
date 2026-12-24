@@ -63,6 +63,11 @@ class ProfileController extends Controller
         return response()->json(ApiMessage::attach(MessageCode::UserDeactivated));
     }
 
+    public function deleteAccount(): JsonResponse
+    {
+        return response()->json(['message' => 'Delete account request submitted successfully.']);
+    }
+
     public function updateLanguage(UpdateLanguageRequest $request): JsonResponse
     {
         /** @var User $user */

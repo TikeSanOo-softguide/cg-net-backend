@@ -1,7 +1,7 @@
 import { SquarePenIcon, UserIcon, XIcon } from 'lucide-react';
 
 import { FormDialog } from '@/components/FormDialog';
-import { formActionBarClass, formActionButtonClass, formActionSubmitClass } from '@/components/FormActionBar';
+import { formActionBarClass, formActionCancelClass, formActionSubmitClass } from '@/components/FormActionBar';
 import type { StaffFormMember } from '@/components/staff/StaffFormDialog';
 import { StaffViewFields } from '@/components/staff/StaffViewFields';
 import { Button } from '@/components/ui/button';
@@ -42,8 +42,8 @@ export function StaffDetailDialog({ open, onOpenChange, staff, onEdit }: StaffDe
                         <Button
                             type="button"
                             size="sm"
-                            variant="ghost"
-                            className={formActionButtonClass}
+                            variant="destructive"
+                            className={formActionCancelClass}
                             onClick={() => onOpenChange(false)}
                         >
                             <XIcon className="size-3.5" strokeWidth={1.85} />

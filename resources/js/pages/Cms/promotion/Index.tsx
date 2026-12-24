@@ -1,13 +1,16 @@
 import { useState } from 'react';
-import { Head } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 
 import { CmsIndexPage, type CmsFilters } from '@/components/cms/shared/CmsIndexPage';
 import { PromotionFormDialog, type PromotionItem } from '@/components/cms/promotion/PromotionFormDialog';
 import { NoImage } from '@/components/ui/no-image';
 import type { Paginated } from '@/components/Pagination';
 import { StatusBadge } from '@/components/StatusBadge';
+import { DatePicker } from '@/components/ui/date-picker';
+import { FormField } from '@/components/ui/form-field';
 import { useTranslation } from '@/hooks/useTranslation';
 import { formatDate, todayInTimezone, truncateText } from '@/lib/utils';
+import { CalendarIcon } from 'lucide-react';
 
 type Props = {
     items: Paginated<PromotionItem>;
@@ -61,6 +64,64 @@ export default function PromotionsIndex({ items, filters, basePath = '/cms/promo
                 deleteDescriptionKey="cms.promotions.delete_description"
                 bulkDeleteTitleKey="cms.promotions.bulk_delete_title"
                 bulkDeleteDescriptionKey="cms.promotions.bulk_delete_description"
+                extraFilters={
+                    <>
+                        <FormField
+                            label={t('common.start_date')}
+                            htmlFor="promotion-from"
+                            icon={CalendarIcon}
+                            className="mr-3 w-full shrink-0 sm:w-40"
+                            labelClassName="text-[13px]"
+                        >
+                            <DatePicker
+                                id="promotion-from"
+                                value={filters.from ?? ''}
+                                max={filters.to || undefined}
+                                onChange={(from) =>
+                                    router.get(
+                                        basePath,
+                                        {
+                                            search: filters.search || undefined,
+                                            status: filters.status || undefined,
+                                            from: from || undefined,
+                                            to: filters.to || undefined,
+                                            sort: filters.sort,
+                                            direction: filters.direction,
+                                        },
+                                        { preserveState: true, preserveScroll: true, replace: true },
+                                    )
+                                }
+                            />
+                        </FormField>
+                        <FormField
+                            label={t('common.end_date')}
+                            htmlFor="promotion-to"
+                            icon={CalendarIcon}
+                            className="mr-3 w-full shrink-0 sm:w-40"
+                            labelClassName="text-[13px]"
+                        >
+                            <DatePicker
+                                id="promotion-to"
+                                value={filters.to ?? ''}
+                                min={filters.from || undefined}
+                                onChange={(to) =>
+                                    router.get(
+                                        basePath,
+                                        {
+                                            search: filters.search || undefined,
+                                            status: filters.status || undefined,
+                                            from: filters.from || undefined,
+                                            to: to || undefined,
+                                            sort: filters.sort,
+                                            direction: filters.direction,
+                                        },
+                                        { preserveState: true, preserveScroll: true, replace: true },
+                                    )
+                                }
+                            />
+                        </FormField>
+                    </>
+                }
                 onCreate={() => {
                     setEditingItem(null);
                     setFormOpen(true);

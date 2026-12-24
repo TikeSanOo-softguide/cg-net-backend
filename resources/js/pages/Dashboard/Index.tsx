@@ -85,9 +85,9 @@ export default function DashboardIndex({
             <PageContent className="gap-3 lg:gap-3.5">
                 <PageHeader />
 
-                <StatCard items={cards} />
+                <StatCard items={cards} className="xl:grid-cols-3 2xl:grid-cols-5" />
 
-                <div className="grid grid-cols-1 items-stretch gap-3 md:grid-cols-2 xl:grid-cols-3">
+                <div className="grid grid-cols-1 items-stretch gap-3 md:grid-cols-2 xl:grid-cols-2 2xl:grid-cols-3">
                     <DashboardTrendChart
                         data={chart}
                         titleKey="dashboard.top_up_usage"
@@ -169,10 +169,15 @@ export default function DashboardIndex({
                         {
                             id: 'customer',
                             header: t('dashboard.customer'),
-                            className: 'font-medium',
+                            className: 'min-w-[200px]',
+                            headerClassName: 'min-w-[200px]',
                             mobile: 'title',
                             searchValue: (row) => row.customer,
-                            cell: (row) => row.customer,
+                            cell: (row) => (
+                                <span className="min-w-0 whitespace-normal break-words font-medium leading-6 text-foreground">
+                                    {row.customer}
+                                </span>
+                            ),
                         },
                         {
                             id: 'type',

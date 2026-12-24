@@ -2,10 +2,12 @@ import {
     CheckIcon,
     DownloadIcon,
     EyeIcon,
+    LockKeyholeIcon,
     PlusIcon,
     ShieldIcon,
     SquarePenIcon,
     Trash2Icon,
+    WalletIcon,
     type LucideIcon,
 } from 'lucide-react';
 
@@ -35,15 +37,22 @@ type PermissionMatrixProps = {
     locked?: boolean;
 };
 
-export const PERMISSION_ACTIONS = ['view', 'create', 'update', 'delete'] as const;
+export const PERMISSION_ACTIONS = [
+    ['view'],
+    ['create'],
+    ['update'],
+    ['delete'],
+    ['adjust_balance', 'view_password', 'view_pin'],
+] as const;
 export const SYSTEM_EXPORT_PERMISSION = 'system.export';
 
 export const PERMISSION_ACTION_META: Record<string, { icon: LucideIcon; danger?: boolean }> = {
     view: { icon: EyeIcon },
-    view_password: { icon: EyeIcon },
-    view_pin: { icon: EyeIcon },
+    view_password: { icon: LockKeyholeIcon },
+    view_pin: { icon: LockKeyholeIcon },
     create: { icon: PlusIcon },
     update: { icon: SquarePenIcon },
+    adjust_balance: { icon: WalletIcon },
     delete: { icon: Trash2Icon, danger: true },
 };
 

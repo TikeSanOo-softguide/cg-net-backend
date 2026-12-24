@@ -194,30 +194,45 @@ export default function RegionIndex({
                             id: 'title',
                             header: t('regions.area_name'),
                             mobile: 'title',
-                            className: 'font-medium',
-                            cell: (row) => truncateText(getName(row), 30),
+                            className: 'w-[320px] max-w-[320px] font-medium',
+                            headerClassName: 'w-[320px] max-w-[320px]',
+                            cell: (row) => (
+                                <span className="block max-w-full truncate">{truncateText(getName(row), 50)}</span>
+                            ),
                         },
                         {
                             id: 'region',
                             header: t('regions.region_name'),
                             mobile: 'subtitle',
-                            cell: (row) =>
-                                locale === 'my'
-                                    ? truncateText(row.region_name_my ?? row.region_name_en ?? '-', 30)
-                                    : locale === 'zh'
-                                      ? truncateText(row.region_name_zh ?? row.region_name_en ?? '-', 30)
-                                      : truncateText(row.region_name_en ?? '-', 30),
+                            className: 'w-[180px] max-w-[180px]',
+                            headerClassName: 'w-[180px] max-w-[180px]',
+                            cell: (row) => {
+                                const name =
+                                    locale === 'my'
+                                        ? row.region_name_my ?? row.region_name_en ?? '-'
+                                        : locale === 'zh'
+                                          ? row.region_name_zh ?? row.region_name_en ?? '-'
+                                          : row.region_name_en ?? '-';
+
+                                return <span className="block max-w-full truncate">{truncateText(name, 30)}</span>;
+                            },
                         },
                         {
                             id: 'state',
                             header: t('regions.state_name'),
                             mobile: 'meta',
-                            cell: (row) =>
-                                locale === 'my'
-                                    ? truncateText(row.state_name_my ?? row.state_name_en ?? '-', 30)
-                                    : locale === 'zh'
-                                      ? truncateText(row.state_name_zh ?? row.state_name_en ?? '-', 30)
-                                      : truncateText(row.state_name_en ?? '-', 30),
+                            className: 'w-[180px] max-w-[180px]',
+                            headerClassName: 'w-[180px] max-w-[180px]',
+                            cell: (row) => {
+                                const name =
+                                    locale === 'my'
+                                        ? row.state_name_my ?? row.state_name_en ?? '-'
+                                        : locale === 'zh'
+                                          ? row.state_name_zh ?? row.state_name_en ?? '-'
+                                          : row.state_name_en ?? '-';
+
+                                return <span className="block max-w-full truncate">{truncateText(name, 30)}</span>;
+                            },
                         },
                     ]}
                 />

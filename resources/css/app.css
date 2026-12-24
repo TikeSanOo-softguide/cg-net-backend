@@ -385,6 +385,10 @@ input.hide-native-password-reveal::-ms-reveal {
         font-synthesis: none;
     }
 
+    html[lang='my'] * {
+        line-height: 1.75;
+    }
+
     html.dark {
         color-scheme: dark;
     }

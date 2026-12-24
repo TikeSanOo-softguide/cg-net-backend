@@ -1,4 +1,4 @@
-import { ExternalLinkIcon, SmartphoneIcon } from 'lucide-react';
+import { ExternalLinkIcon, SmartphoneIcon, SquarePenIcon, XIcon } from 'lucide-react';
 
 import {
     FormActionBar,
@@ -153,6 +153,7 @@ export function AppVersionDetailDialog({ open, canEdit, onOpenChange, item, onEd
                     className={formActionCancelClass}
                     onClick={() => onOpenChange(false)}
                 >
+                    <XIcon className="size-3.5" strokeWidth={1.85} />
                     {t('common.close')}
                 </Button>
                 {canEdit ? (
@@ -163,6 +164,7 @@ export function AppVersionDetailDialog({ open, canEdit, onOpenChange, item, onEd
                         className={formActionSubmitClass}
                         onClick={() => onEdit(item)}
                     >
+                        <SquarePenIcon className="size-3.5" strokeWidth={1.85} />
                         {t('common.edit')}
                     </Button>
                 ) : null}

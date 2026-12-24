@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, usePage } from '@inertiajs/react';
 import { ChevronDownIcon } from 'lucide-react';
@@ -81,18 +81,20 @@ function RailFlyout({
     const [pos, setPos] = useState({ top: 0, left: 0 });
     const closeTimer = useRef<number>(0);
 
-    const place = () => {
-        if (! triggerRef.current) {
+    const place = useCallback(() => {
+        if (!triggerRef.current) {
             return;
         }
 
         const rect = triggerRef.current.getBoundingClientRect();
         const panelWidth = 220;
+        const estimatedPanelHeight = Math.min(childrenItems.length * 42 + 48, window.innerHeight - 16);
+        const panelHeight = panelRef.current?.offsetHeight ?? estimatedPanelHeight;
         const left = Math.min(rect.right + 12, window.innerWidth - panelWidth - 8);
-        const top = Math.min(rect.top, window.innerHeight - 280);
+        const top = Math.min(rect.top, window.innerHeight - panelHeight - 8);
 
         setPos({ top: Math.max(8, top), left: Math.max(8, left) });
-    };
+    }, [childrenItems.length]);
 
     const show = () => {
         window.clearTimeout(closeTimer.current);
@@ -122,8 +124,19 @@ function RailFlyout({
         }
     };
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         if (! open) {
+            return;
+        }
+
+        place();
+        window.addEventListener('resize', place);
+
+        return () => window.removeEventListener('resize', place);
+    }, [open, place]);
+
+    useEffect(() => {
+        if (!open) {
             return;
         }
 
@@ -157,7 +170,7 @@ function RailFlyout({
                 ? createPortal(
                       <div
                           ref={panelRef}
-                          className="fixed z-[90] max-h-[min(80vh,360px)] min-w-[220px] overflow-y-auto rounded-[6px] border border-border bg-surface p-1.5 shadow-card"
+                          className="fixed z-[90] max-h-[calc(100dvh-1rem)] min-w-[220px] overflow-y-auto rounded-[6px] border border-border bg-surface p-1.5 shadow-card"
                           style={{ top: pos.top, left: pos.left }}
                           onMouseEnter={canHover ? show : undefined}
                           onMouseLeave={canHover ? hide : undefined}

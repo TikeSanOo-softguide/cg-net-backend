@@ -411,10 +411,10 @@ export function DataTable<T>({
                             </CardTitle>
                         ) : null}
                         {description ? <CardDescription>{description}</CardDescription> : null}
-                        <div className="flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
+                        <div className="flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                             <div
                                 className={cn(
-                                    'flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center',
+                                    'flex min-w-0 flex-1 flex-col gap-2 px-0 py-0 sm:flex-row sm:flex-wrap sm:items-center sm:px-1 sm:py-1',
                                     toolbarFiltersWrapperClass,
                                 )}
                             >

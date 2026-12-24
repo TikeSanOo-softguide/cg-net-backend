@@ -86,8 +86,8 @@ const localeTags: Record<SupportedLocale, string> = {
     zh: 'zh-CN',
 };
 
-function amount(value: number | string, _locale: SupportedLocale): string {
-    return `${String(value)} ${TOP_UP_CARD_CURRENCY}`;
+function amount(value: number | string, locale: SupportedLocale): string {
+    return `${new Intl.NumberFormat(localeTags[locale], { maximumFractionDigits: 2 }).format(Number(value))} ${TOP_UP_CARD_CURRENCY}`;
 }
 
 function transactionStatusHref(status: string, date: string): string {
@@ -217,6 +217,8 @@ export default function EodReportIndex({ date, summary, breakdown, entries, filt
                 ) : (
                     (entry.customer ?? '—')
                 ),
+            className: 'min-w-[200px] font-medium whitespace-normal break-words [overflow-wrap:anywhere]',
+            headerClassName: 'min-w-[200px]',
         },
         {
             id: 'transaction_type',
@@ -323,6 +325,8 @@ export default function EodReportIndex({ date, summary, breakdown, entries, filt
                     {line.customer ?? '—'}
                 </>
             ),
+            className: 'min-w-[200px] font-medium whitespace-normal break-words [overflow-wrap:anywhere]',
+            headerClassName: 'min-w-[200px]',
         },
         {
             id: 'debit',
@@ -383,7 +387,7 @@ export default function EodReportIndex({ date, summary, breakdown, entries, filt
                     </FormField>
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     {metrics.map(({ label, value, icon: Icon, href, statusColor }) => {
                         const card = (
                             <Card className="gap-2 py-4">

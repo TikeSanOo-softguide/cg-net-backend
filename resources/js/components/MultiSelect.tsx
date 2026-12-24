@@ -30,6 +30,7 @@ type MultiSelectProps = {
     invalid?: boolean;
     disabled?: boolean;
     className?: string;
+    triggerClassName?: string;
     showFullOptionLabels?: boolean;
 };
 
@@ -44,6 +45,7 @@ export function MultiSelect({
     invalid = false,
     disabled = false,
     className,
+    triggerClassName,
     showFullOptionLabels = false,
 }: MultiSelectProps) {
     const [open, setOpen] = useState(false);
@@ -84,6 +86,7 @@ export function MultiSelect({
                         className={cn(
                             formControlClass,
                             'relative flex min-w-60 rounded-[10px] min-h-8 h-auto items-center py-1.5 text-left leading-[1.7]',
+                            triggerClassName,
                             icon && 'pl-10',
                         )}
                     >

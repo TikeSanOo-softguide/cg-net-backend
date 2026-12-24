@@ -1,8 +1,8 @@
 import { PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 
+import { ToolbarIconButton } from '@/components/data-table/toolbar';
 import type { FaqItem } from '@/components/settings/general-settings/faq/FaqFormDialog';
 import { TableActionButton } from '@/components/TableActionButton';
-import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/useTranslation';
 import type { SupportedLocale } from '@/types';
 import { truncateText } from '@/lib/utils';
@@ -30,10 +30,7 @@ export function FaqTable({ items, canCreate, canUpdate, canDelete, onCreate, onE
                 <h2 className="text-sm font-semibold">{t('settings.general_settings.faq')}</h2>
 
                 {canCreate ? (
-                    <Button type="button" size="sm" variant="outline" onClick={onCreate}>
-                        <PlusIcon className="size-4" />
-                        {t('common.create')}
-                    </Button>
+                    <ToolbarIconButton label={t('common.create')} icon={PlusIcon} prominent onClick={onCreate} />
                 ) : null}
             </div>
 
@@ -42,9 +39,7 @@ export function FaqTable({ items, canCreate, canUpdate, canDelete, onCreate, onE
                     {items.map((item) => (
                         <article key={item.id} className="flex items-start justify-between gap-4 px-5 py-4">
                             <div className="min-w-0 space-y-1">
-                                <h3 className="text-sm font-medium">
-                                    {truncateText(localizedValue(item, 'title', locale), 20)}
-                                </h3>
+                                <h3 className="text-sm font-medium">{localizedValue(item, 'title', locale)}</h3>
 
                                 <p className="whitespace-pre-wrap text-sm text-muted-foreground">
                                     {truncateText(localizedValue(item, 'description', locale), 100)}

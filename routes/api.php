@@ -82,7 +82,7 @@ Route::middleware('throttle:60,1')->group(function () {
         Route::get('/terms', [TermController::class, 'index']);
         Route::get('/addons', [AddonController::class, 'index']);
     });
-
+    Route::post('/delete-account', [ProfileController::class, 'deleteAccount']);
     Route::get('/offices', [OfficeController::class, 'index']);
     Route::get('/locations', [RegionController::class, 'locations']);
     Route::get('/states', [RegionController::class, 'states']);

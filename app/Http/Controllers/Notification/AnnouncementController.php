@@ -21,6 +21,10 @@ class AnnouncementController extends Controller
 {
     public function index(Request $request): Response
     {
+        $dateFilters = $request->validate([
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+        ]);
         $search = trim((string) $request->string('search'));
         $status = $request->string('status')->toString();
         $type = $request->string('type')->toString();
@@ -59,6 +63,14 @@ class AnnouncementController extends Controller
                 },
             )
             ->when($type !== '', fn($query) => $query->where('type', $type))
+            ->when(
+                ($dateFilters['from'] ?? '') !== '',
+                fn($query) => $query->whereDate('start_date', '>=', $dateFilters['from']),
+            )
+            ->when(
+                ($dateFilters['to'] ?? '') !== '',
+                fn($query) => $query->whereDate('end_date', '<=', $dateFilters['to']),
+            )
             ->orderBy($sort, $direction)
             ->paginate(15)
             ->withQueryString()
@@ -72,6 +84,8 @@ class AnnouncementController extends Controller
                 'type' => $type,
                 'sort' => $sort,
                 'direction' => $direction,
+                'from' => $dateFilters['from'] ?? '',
+                'to' => $dateFilters['to'] ?? '',
             ],
         ]);
     }
@@ -89,9 +103,7 @@ class AnnouncementController extends Controller
             ->event(ActivityLogEvent::Created->value)
             ->log('announcement_created');
 
-        return redirect()
-            ->back()
-            ->with('success', 'notification.announcement.created');
+        return redirect()->back()->with('success', 'notification.announcement.created');
     }
 
     public function update(UpdateAnnouncementRequest $request, Announcement $announcement): RedirectResponse
@@ -107,9 +119,7 @@ class AnnouncementController extends Controller
             ->event(ActivityLogEvent::Updated->value)
             ->log('announcement_updated');
 
-        return redirect()
-            ->back()
-            ->with('success', 'notification.announcement.updated');
+        return redirect()->back()->with('success', 'notification.announcement.updated');
     }
 
     public function destroy(Request $request, Announcement $announcement): RedirectResponse
@@ -122,9 +132,7 @@ class AnnouncementController extends Controller
             ->event(ActivityLogEvent::Deleted->value)
             ->log('announcement_deleted');
 
-        return redirect()
-            ->back()
-            ->with('success', 'notification.announcement.deleted');
+        return redirect()->back()->with('success', 'notification.announcement.deleted');
     }
 
     public function bulkDestroy(Request $request): RedirectResponse
@@ -146,10 +154,7 @@ class AnnouncementController extends Controller
             $deleted++;
         }
 
-        $redirect = redirect()
-            ->back()
-            ->with('success', 'common.bulk_deleted')
-            ->with('deleted_count', $deleted);
+        $redirect = redirect()->back()->with('success', 'common.bulk_deleted')->with('deleted_count', $deleted);
 
         return $redirect;
     }

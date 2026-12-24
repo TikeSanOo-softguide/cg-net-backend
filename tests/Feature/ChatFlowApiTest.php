@@ -115,6 +115,65 @@ class ChatFlowApiTest extends TestCase
             ->assertJsonPath('data.can_start_new_conversation', false);
     }
 
+    public function test_current_staff_chat_includes_messages_from_previous_conversations(): void
+    {
+        $user = User::factory()->create();
+        $oldConversation = ChatConversation::factory()->create([
+            'user_id' => $user->id,
+            'channel' => ChatConversationChannel::Staff,
+            'status' => ChatConversationStatus::Closed,
+            'current_step_id' => null,
+        ]);
+        $oldMessage = $oldConversation->messages()->create([
+            'sender_type' => 'customer',
+            'message' => 'Question from the previous chat',
+            'is_read' => true,
+        ]);
+
+        $currentConversation = ChatConversation::factory()->create([
+            'user_id' => $user->id,
+            'channel' => ChatConversationChannel::Staff,
+            'status' => ChatConversationStatus::WaitingAgent,
+            'current_step_id' => null,
+        ]);
+        $currentMessage = $currentConversation->messages()->create([
+            'sender_type' => 'system',
+            'message' => 'A new support conversation has started.',
+            'is_read' => true,
+        ]);
+        ChatConversation::factory()->create([
+            'user_id' => User::factory()->create()->id,
+            'channel' => ChatConversationChannel::Staff,
+            'status' => ChatConversationStatus::Closed,
+            'current_step_id' => null,
+        ])->messages()->create([
+            'sender_type' => 'customer',
+            'message' => 'Another customer message',
+        ]);
+
+        $token = $user->createToken('chat')->plainTextToken;
+        $this->withToken($token)
+            ->getJson('/api/chat/current?channel=staff&limit=1')
+            ->assertOk()
+            ->assertJsonPath('data.conversation_id', $currentConversation->id)
+            ->assertJsonPath('data.messages.0.id', $currentMessage->id)
+            ->assertJsonCount(1, 'data.messages')
+            ->assertJsonPath('data.has_more', true);
+
+        $this->withToken($token)
+            ->getJson("/api/chat/current?channel=staff&limit=1&before_id={$currentMessage->id}")
+            ->assertOk()
+            ->assertJsonPath('data.messages.0.id', $oldMessage->id)
+            ->assertJsonPath('data.has_more', false);
+
+        $this->withToken($token)
+            ->getJson('/api/chat/current?channel=staff&limit=10')
+            ->assertOk()
+            ->assertJsonPath('data.messages.0.id', $oldMessage->id)
+            ->assertJsonPath('data.messages.1.id', $currentMessage->id)
+            ->assertJsonCount(2, 'data.messages');
+    }
+
     public function test_customer_chat_flow_requires_authentication(): void
     {
         $this->postJson('/api/chat/start')->assertUnauthorized();

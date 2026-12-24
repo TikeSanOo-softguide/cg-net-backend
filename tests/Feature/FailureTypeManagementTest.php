@@ -66,6 +66,39 @@ class FailureTypeManagementTest extends TestCase
         $this->assertSoftDeleted('failure_types', ['id' => $secondId]);
     }
 
+    public function test_admin_can_reuse_code_from_soft_deleted_failure_type(): void
+    {
+        $admin = Admin::factory()->create();
+        $deletedType = FailureType::query()->create($this->typeAttributes('reusable_code'));
+        $deletedType->delete();
+
+        $this->actingAs($admin, 'web')
+            ->postJson('/service-requests/failure-types', [
+                'code' => 'reusable_code',
+                'name_en' => 'Reused code',
+                'name_my' => 'ပြန်သုံးသော ကုဒ်',
+                'name_zh' => '重复使用的代码',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.code', 'reusable_code');
+    }
+
+    public function test_admin_cannot_reuse_code_from_active_failure_type(): void
+    {
+        $admin = Admin::factory()->create();
+        FailureType::query()->create($this->typeAttributes('active_code'));
+
+        $this->actingAs($admin, 'web')
+            ->postJson('/service-requests/failure-types', [
+                'code' => 'active_code',
+                'name_en' => 'Duplicate code',
+                'name_my' => 'ထပ်နေသော ကုဒ်',
+                'name_zh' => '重复代码',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['code']);
+    }
+
     public function test_admin_can_bulk_soft_delete_failure_types(): void
     {
         $admin = Admin::factory()->create();

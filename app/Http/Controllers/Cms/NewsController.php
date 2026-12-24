@@ -22,9 +22,23 @@ class NewsController extends Controller
 {
     public function index(Request $request): Response
     {
+        $dateFilters = $request->validate([
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+        ]);
+        $query = News::query()
+            ->with('category:id,name_en,name_zh,name_my')
+            ->when(
+                ($dateFilters['from'] ?? '') !== '',
+                fn($query) => $query->whereDate('created_at', '>=', $dateFilters['from']),
+            )
+            ->when(
+                ($dateFilters['to'] ?? '') !== '',
+                fn($query) => $query->whereDate('created_at', '<=', $dateFilters['to']),
+            );
         $listing = CmsListing::paginate(
             $request,
-            News::query()->with('category:id,name_en,name_zh,name_my'),
+            $query,
             ['title_en', 'title_zh', 'title_my', 'slug'],
             ['title_en', 'title_zh', 'title_my', 'status', 'created_at'],
             statusColumn: 'status',
@@ -32,7 +46,11 @@ class NewsController extends Controller
 
         return Inertia::render('Cms/news/Index', [
             'items' => $listing['paginator']->through(fn(News $item) => $this->payload($item)),
-            'filters' => $listing['filters'],
+            'filters' => [
+                ...$listing['filters'],
+                'from' => $dateFilters['from'] ?? '',
+                'to' => $dateFilters['to'] ?? '',
+            ],
             ...$this->formOptions(),
         ]);
     }

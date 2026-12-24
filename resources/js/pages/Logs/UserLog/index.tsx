@@ -200,8 +200,13 @@ export default function UserLogIndex({ logs, filters, filterOptions }: UserLogPr
                         {
                             id: 'user',
                             header: t('user_logs.user') || 'User',
-                            className: 'font-medium',
-                            cell: (row) => row.user?.name || t('user_logs.unknown'),
+                            className: 'min-w-[200px] font-medium',
+                            headerClassName: 'min-w-[200px]',
+                            cell: (row) => (
+                                <span className="block min-w-0 whitespace-normal break-words font-medium leading-6 text-foreground">
+                                    {row.user?.name || t('user_logs.unknown')}
+                                </span>
+                            ),
                         },
                         {
                             id: 'device_name',

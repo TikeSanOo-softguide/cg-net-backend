@@ -18,7 +18,6 @@ export type WalletAdjustDialogProps = {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     customerId: number;
-    customerName?: string | null;
     relatedTransaction?: {
         id: number;
         transaction_no: string;
@@ -38,7 +37,6 @@ export function WalletAdjustDialog({
     open,
     onOpenChange,
     customerId,
-    customerName,
     relatedTransaction = null,
 }: WalletAdjustDialogProps) {
     const { t } = useTranslation();
@@ -96,9 +94,7 @@ export function WalletAdjustDialog({
             description={
                 relatedTransaction
                     ? `${t('customers.wallet_adjust.description_related')} ${relatedTransaction.transaction_no}`
-                    : customerName
-                      ? `${t('customers.wallet_adjust.description')} (${customerName})`
-                      : t('customers.wallet_adjust.description')
+                    : t('customers.wallet_adjust.description')
             }
             icon={SlidersHorizontalIcon}
             size="md"

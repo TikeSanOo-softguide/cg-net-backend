@@ -2,8 +2,8 @@ import { PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 
 import type { SupportContactItem } from '@/components/settings/general-settings/support-contact/SupportContactFormDialog';
 import { PhoneDisplay } from '@/components/customer/PhoneDisplay';
+import { ToolbarIconButton } from '@/components/data-table/toolbar';
 import { TableActionButton } from '@/components/TableActionButton';
-import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/useTranslation';
 
 type Props = {
@@ -25,10 +25,7 @@ export function SupportContactTable({ items, canCreate, canUpdate, canDelete, on
                 <h2 className="text-sm font-semibold">{t('settings.general_settings.support_contact')}</h2>
 
                 {canCreate ? (
-                    <Button type="button" size="sm" variant="outline" onClick={onCreate}>
-                        <PlusIcon className="size-4" />
-                        {t('common.create')}
-                    </Button>
+                    <ToolbarIconButton label={t('common.create')} icon={PlusIcon} prominent onClick={onCreate} />
                 ) : null}
             </div>
 

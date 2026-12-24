@@ -20,6 +20,12 @@ class ChangePlanRequestController extends Controller
 {
     public function index(Request $request, AdminNotificationReadStatus $readStatus): Response
     {
+        $dateFilters = $request->validate([
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+        ]);
+        $from = $dateFilters['from'] ?? '';
+        $to = $dateFilters['to'] ?? '';
         $search = trim((string) $request->string('search'));
         $serviceType = $request->string('service_type')->toString();
         if (! in_array($serviceType, ['FTTH', 'CG'], true)) {
@@ -64,6 +70,8 @@ class ChangePlanRequestController extends Controller
                     in_array($status, array_column(RequestStatus::cases(), 'value'), true),
                 fn($query) => $query->where('status', $status),
             )
+            ->when($openRequestId < 1 && $from !== '', fn($query) => $query->whereDate('created_at', '>=', $from))
+            ->when($openRequestId < 1 && $to !== '', fn($query) => $query->whereDate('created_at', '<=', $to))
             ->when($openRequestId > 0, fn($query) => $query->whereKey($openRequestId))
             ->orderBy('preferred_date')
             ->latest('id')
@@ -86,6 +94,8 @@ class ChangePlanRequestController extends Controller
                 'search' => $search,
                 'status' => $status,
                 'service_type' => $serviceType,
+                'from' => $from,
+                'to' => $to,
             ],
             'statuses' => array_column(RequestStatus::cases(), 'value'),
             'stats' => $this->stats($status, $serviceType),

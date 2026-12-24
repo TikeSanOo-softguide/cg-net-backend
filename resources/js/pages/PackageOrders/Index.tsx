@@ -273,17 +273,24 @@ export default function PackageOrdersIndex({
         {
             id: 'customer',
             header: t('transactions.customer'),
-            cell: (row) =>
-                row.customer.id && row.customer.name ? (
-                    <Link
-                        href={`/customers/${row.customer.id}`}
-                        className="font-medium text-primary underline-offset-4 hover:underline"
-                    >
-                        {row.customer.name}
-                    </Link>
-                ) : (
-                    (row.customer.name ?? '—')
-                ),
+            className: 'min-w-[150px]',
+            headerClassName: 'min-w-[150px]',
+            cell: (row) => (
+                <span className="flex min-w-0 items-start">
+                    {row.customer.id && row.customer.name ? (
+                        <Link
+                            href={`/customers/${row.customer.id}`}
+                            className="min-w-0 flex-1 whitespace-normal break-words [overflow-wrap:anywhere] font-medium text-primary underline-offset-4 hover:underline"
+                        >
+                            {row.customer.name}
+                        </Link>
+                    ) : (
+                        <span className="min-w-0 flex-1 whitespace-normal break-words [overflow-wrap:anywhere]">
+                            {row.customer.name ?? '—'}
+                        </span>
+                    )}
+                </span>
+            ),
             searchValue: (row) => `${row.customer.name ?? ''} ${row.customer.phone ?? ''}`,
         },
         {
@@ -425,34 +432,38 @@ export default function PackageOrdersIndex({
                                     </SelectContent>
                                 </Select>
                             </FormField>
-                            <FormField
-                                label={t('common.start_date')}
-                                htmlFor="package-order-from"
-                                icon={CalendarIcon}
-                                className="w-full shrink-0 sm:w-40 mr-3"
-                                labelClassName="text-[13px]"
-                            >
-                                <DatePicker
-                                    id="package-order-from"
-                                    value={filters.from}
-                                    max={filters.to || undefined}
-                                    onChange={(value) => visitOrders(search, productId, status, value, filters.to)}
-                                />
-                            </FormField>
-                            <FormField
-                                label={t('common.end_date')}
-                                htmlFor="package-order-to"
-                                icon={CalendarIcon}
-                                className="w-full shrink-0 sm:w-40 mr-3"
-                                labelClassName="text-[13px]"
-                            >
-                                <DatePicker
-                                    id="package-order-to"
-                                    value={filters.to}
-                                    min={filters.from || undefined}
-                                    onChange={(value) => visitOrders(search, productId, status, filters.from, value)}
-                                />
-                            </FormField>
+                            <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row sm:flex-nowrap">
+                                <FormField
+                                    label={t('common.start_date')}
+                                    htmlFor="package-order-from"
+                                    icon={CalendarIcon}
+                                    className="w-full shrink-0 sm:w-40 mr-3"
+                                    labelClassName="text-[13px]"
+                                >
+                                    <DatePicker
+                                        id="package-order-from"
+                                        value={filters.from}
+                                        max={filters.to || undefined}
+                                        onChange={(value) => visitOrders(search, productId, status, value, filters.to)}
+                                    />
+                                </FormField>
+                                <FormField
+                                    label={t('common.end_date')}
+                                    htmlFor="package-order-to"
+                                    icon={CalendarIcon}
+                                    className="w-full shrink-0 sm:w-40 mr-3"
+                                    labelClassName="text-[13px]"
+                                >
+                                    <DatePicker
+                                        id="package-order-to"
+                                        value={filters.to}
+                                        min={filters.from || undefined}
+                                        onChange={(value) =>
+                                            visitOrders(search, productId, status, filters.from, value)
+                                        }
+                                    />
+                                </FormField>
+                            </div>
                         </div>
                     }
                     pagination={orders}

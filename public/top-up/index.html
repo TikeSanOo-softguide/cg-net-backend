@@ -279,7 +279,7 @@
                     </div>
                     <div class="field">
                         <label for="pin">Top-up card PIN</label>
-                        <input id="pin" name="pin" type="password" autocomplete="new-password" spellcheck="false" required>
+                        <input id="pin" name="pin" type="password" inputmode="numeric" maxlength="16" autocomplete="new-password" spellcheck="false" required>
                     </div>
                     <div class="field full">
                         <label for="second-phone">Second account phone</label>
@@ -433,6 +433,18 @@
     const serialCheckButton = document.querySelector('#serial-check-button');
     const serialClearButton = document.querySelector('#serial-clear-button');
     const statusLine = document.querySelector('#status');
+
+    pinInput.addEventListener('paste', (event) => {
+        const pastedValue = event.clipboardData?.getData('text');
+        if (pastedValue === undefined) return;
+
+        event.preventDefault();
+        const start = pinInput.selectionStart ?? pinInput.value.length;
+        const end = pinInput.selectionEnd ?? start;
+        const availableLength = Math.max(0, 16 - (pinInput.value.length - (end - start)));
+        const normalizedPin = pastedValue.replace(/\D/g, '').slice(0, availableLength);
+        pinInput.setRangeText(normalizedPin, start, end, 'end');
+    });
     const serialStatusLine = document.querySelector('#serial-status');
     const results = document.querySelector('#results');
     const empty = document.querySelector('#empty');
@@ -600,6 +612,10 @@
 
     async function submitRequests(count, retry = false) {
         if (!form.reportValidity()) return;
+
+        if (count === 1 && !retry) {
+            idempotencyInput.value = createIdempotencyKey();
+        }
 
         const token = tokenInput.value.trim();
         const phone = phoneInput.value.trim();

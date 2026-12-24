@@ -190,7 +190,7 @@ export default function RolesIndex({ roles, matrix, filters }: RolesIndexProps) 
                                             <DropdownMenuContent
                                                 align="end"
                                                 side="bottom"
-                                                className="z-[90] w-[min(calc(100vw-2rem),420px)] max-h-[min(70vh,520px)] overflow-y-auto overflow-x-hidden p-2.5"
+                                                className="z-[90] w-[min(calc(100vw-2rem),420px)] max-h-[min(70vh,520px,var(--radix-dropdown-menu-content-available-height))] overflow-x-hidden overflow-y-auto overscroll-contain p-2.5"
                                                 onCloseAutoFocus={(event) => event.preventDefault()}
                                             >
                                                 <p className="mb-2 px-0.5 text-[11px] font-medium text-muted-foreground">
@@ -270,6 +270,10 @@ function RolePermissionPreview({ matrix, permissions }: { matrix: PermissionMatr
                 const selectedCount = group.permissions.filter((permission) =>
                     permissions.includes(permission.name),
                 ).length;
+                const billingWalletPermission =
+                    group.module === 'billing'
+                        ? group.permissions.find((permission) => permission.action === 'adjust_balance')
+                        : undefined;
 
                 return (
                     <div
@@ -293,22 +297,30 @@ function RolePermissionPreview({ matrix, permissions }: { matrix: PermissionMatr
                             </p>
                         </div>
                         {!menuOnly ? (
-                            <div className="flex shrink-0 items-center gap-1">
-                                {PERMISSION_ACTIONS.map((action) => {
-                                    const permission = group.permissions.find((item) => item.action === action);
-                                    const meta = PERMISSION_ACTION_META[action];
-                                    const ActionIcon = meta.icon;
-                                    const danger = Boolean(meta.danger);
+                            <div className="grid w-max shrink-0 grid-cols-[repeat(5,1.75rem)] gap-1">
+                                {PERMISSION_ACTIONS.map((actions, index) => {
+                                    const matchingPermissions =
+                                        billingWalletPermission && actions.some((action) => action === 'delete')
+                                            ? [billingWalletPermission]
+                                            : group.permissions.filter(
+                                                  (permission) =>
+                                                      permission !== billingWalletPermission &&
+                                                      actions.some((action) => action === permission.action),
+                                              );
 
-                                    if (!permission) {
-                                        return <span key={action} className="size-7" />;
+                                    if (matchingPermissions.length === 0) {
+                                        return <span key={index} className="size-7" />;
                                     }
 
+                                    const [permission] = matchingPermissions;
+                                    const meta = PERMISSION_ACTION_META[permission.action];
+                                    const ActionIcon = meta.icon;
+                                    const danger = Boolean(meta.danger);
                                     const checked = permissions.includes(permission.name);
 
                                     return (
                                         <span
-                                            key={action}
+                                            key={index}
                                             title={`${t(group.labelKey)} · ${t(permission.labelKey)}`}
                                             className={cn(
                                                 'inline-flex size-7 items-center justify-center rounded-[7px] border',

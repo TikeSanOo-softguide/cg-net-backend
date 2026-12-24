@@ -12,23 +12,6 @@ class StoreSocialLinkRequest extends FormRequest
     }
 
     /**
-     * @return array<string, string>
-     */
-    public function messages(): array
-    {
-        return [
-            'platform.required' => __('cms.contact.validation.platform_required'),
-            'platform.string' => __('cms.contact.validation.platform_string'),
-            'platform.max' => __('cms.contact.validation.platform_max'),
-            'url.required' => __('cms.contact.validation.url_required'),
-            'url.string' => __('cms.contact.validation.url_string'),
-            'url.url' => __('cms.contact.validation.url_invalid'),
-            'url.max' => __('cms.contact.validation.url_max'),
-            'is_active.boolean' => __('cms.contact.validation.is_active_boolean'),
-        ];
-    }
-
-    /**
      * @return array<string, mixed>
      */
     public function rules(): array

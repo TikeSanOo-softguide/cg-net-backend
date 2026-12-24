@@ -21,9 +21,22 @@ class PromotionController extends Controller
 {
     public function index(Request $request): Response
     {
+        $dateFilters = $request->validate([
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+        ]);
+        $query = Promotion::query()
+            ->when(
+                ($dateFilters['from'] ?? '') !== '',
+                fn($query) => $query->whereDate('start_date', '>=', $dateFilters['from']),
+            )
+            ->when(
+                ($dateFilters['to'] ?? '') !== '',
+                fn($query) => $query->whereDate('end_date', '<=', $dateFilters['to']),
+            );
         $listing = CmsListing::paginate(
             $request,
-            Promotion::query(),
+            $query,
             ['title_en', 'title_my', 'title_zh'],
             ['title_en', 'title_my', 'title_zh', 'start_date', 'end_date', 'created_at'],
             statusColumn: 'is_active',
@@ -31,7 +44,11 @@ class PromotionController extends Controller
 
         return Inertia::render('Cms/promotion/Index', [
             'items' => $listing['paginator']->through(fn(Promotion $item) => $this->payload($item)),
-            'filters' => $listing['filters'],
+            'filters' => [
+                ...$listing['filters'],
+                'from' => $dateFilters['from'] ?? '',
+                'to' => $dateFilters['to'] ?? '',
+            ],
             'basePath' => $this->promotionsBasePath(),
         ]);
     }

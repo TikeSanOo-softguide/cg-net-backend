@@ -21,6 +21,8 @@ export type CmsFilters = {
     status: string;
     sort: string;
     types?: string[];
+    from?: string;
+    to?: string;
     direction: 'asc' | 'desc';
 };
 
@@ -88,6 +90,8 @@ export function CmsIndexPage<T extends { id: number }>({
                 search: showSearch ? (next.search ?? filters.search) || undefined : undefined,
                 status: (next.status ?? filters.status) || undefined,
                 types: next.types ?? filters.types ?? undefined,
+                from: next.from ?? filters.from ?? undefined,
+                to: next.to ?? filters.to ?? undefined,
                 sort: next.sort ?? filters.sort,
                 direction: next.direction ?? filters.direction,
             },

@@ -137,7 +137,7 @@ export default function CardHistory({ cards, batches, canViewPins, amounts, offi
                     <PageHeader />
                     {returnTo ? <BackButton href={returnTo} /> : null}
                 </div>
-                <StatCard items={cardList} className="xl:grid-cols-5" />
+                <StatCard items={cardList} className="xl:grid-cols-3" />
                 {exportStatus ? (
                     <div
                         role="status"

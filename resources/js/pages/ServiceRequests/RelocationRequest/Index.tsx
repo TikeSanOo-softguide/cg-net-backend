@@ -11,10 +11,12 @@ import { PageContent } from '@/components/PageContent';
 import { PageHeader } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/date-picker';
 import { FormField } from '@/components/ui/form-field';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useCan } from '@/hooks/useCan';
 import { useTranslation } from '@/hooks/useTranslation';
+import { formControlStateClass } from '@/lib/form-control';
 import { formatPhoneInternational } from '@/lib/phone';
 import { cn, formatDate, truncateText } from '@/lib/utils';
 import { StatCard } from '@/components/StatCard';
@@ -54,6 +56,8 @@ type RelocationRequest = {
 type Filters = {
     search: string;
     status: string;
+    from: string;
+    to: string;
 };
 
 type Props = {
@@ -72,6 +76,9 @@ export default function RelocationRequestIndex({ requests, filters, statuses, st
     const { t } = useTranslation();
     const can = useCan();
     const [search, setSearch] = useState(filters.search);
+    const [from, setFrom] = useState(filters.from);
+    const [to, setTo] = useState(filters.to);
+    const [dateRangeError, setDateRangeError] = useState<string>();
     const [selectedRequest, setSelectedRequest] = useState<RelocationRequest | null>(null);
     const debounce = useRef<number>(0);
 
@@ -112,6 +119,8 @@ export default function RelocationRequestIndex({ requests, filters, statuses, st
     useEffect(() => {
         setSearch(filters.search);
     }, [filters.search]);
+    useEffect(() => setFrom(filters.from), [filters.from]);
+    useEffect(() => setTo(filters.to), [filters.to]);
     useEffect(() => {
         return () => {
             window.clearTimeout(debounce.current);
@@ -126,6 +135,8 @@ export default function RelocationRequestIndex({ requests, filters, statuses, st
             {
                 search: (next.search ?? filters.search) || undefined,
                 status: status || 'all',
+                from: (next.from ?? from) || undefined,
+                to: (next.to ?? to) || undefined,
             },
             {
                 preserveState: true,
@@ -141,6 +152,20 @@ export default function RelocationRequestIndex({ requests, filters, statuses, st
         debounce.current = window.setTimeout(() => {
             visit({ search: value });
         }, 300);
+    };
+
+    const onDateChange = (field: 'from' | 'to', value: string) => {
+        const nextFrom = field === 'from' ? value : from;
+        const nextTo = field === 'to' ? value : to;
+
+        if (nextFrom && nextTo && nextTo < nextFrom) {
+            setDateRangeError(t('transactions.invalid_date_range'));
+            return;
+        }
+
+        setDateRangeError(undefined);
+        field === 'from' ? setFrom(value) : setTo(value);
+        visit({ from: nextFrom, to: nextTo });
     };
 
     return (
@@ -207,33 +232,70 @@ export default function RelocationRequestIndex({ requests, filters, statuses, st
                                     </SelectContent>
                                 </Select>
                             </FormField>
+                            <FormField
+                                label={t('common.start_date')}
+                                htmlFor="relocation-from"
+                                error={dateRangeError}
+                                icon={CalendarIcon}
+                                className="w-full shrink-0 sm:w-40 mr-3"
+                                labelClassName="text-[13px]"
+                            >
+                                <DatePicker
+                                    id="relocation-from"
+                                    value={from}
+                                    max={to || undefined}
+                                    aria-invalid={Boolean(dateRangeError)}
+                                    className={formControlStateClass(dateRangeError ? 'error' : 'idle')}
+                                    onChange={(value) => onDateChange('from', value)}
+                                />
+                            </FormField>
+                            <FormField
+                                label={t('common.end_date')}
+                                htmlFor="relocation-to"
+                                error={dateRangeError}
+                                icon={CalendarIcon}
+                                className="w-full shrink-0 sm:w-40 mr-3"
+                                labelClassName="text-[13px]"
+                            >
+                                <DatePicker
+                                    id="relocation-to"
+                                    value={to}
+                                    min={from || undefined}
+                                    aria-invalid={Boolean(dateRangeError)}
+                                    className={formControlStateClass(dateRangeError ? 'error' : 'idle')}
+                                    onChange={(value) => onDateChange('to', value)}
+                                />
+                            </FormField>
                         </div>
                     }
                     columns={[
                         {
                             id: 'customer',
                             header: t('menu.customer_management'),
-                            mobile: 'title' as const,
+                            mobile: 'title',
+                            className: 'min-w-[200px]',
+                            headerClassName: 'min-w-[200px]',
                             cell: (request) => (
-                                <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-2.5">
-                                    <div className="row-span-2">
-                                        <StaffListAvatar
-                                            username={request.user.name}
-                                            unreadLabel={
-                                                request.notification_unread
-                                                    ? t('admin_notifications.unread')
-                                                    : undefined
-                                            }
-                                        />
+                                <span className="flex min-w-0 items-center gap-2.5">
+                                    <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-2.5">
+                                        <div className="row-span-2">
+                                            <StaffListAvatar
+                                                username={request.user?.name || ''}
+                                                unreadLabel={
+                                                    request.notification_unread
+                                                        ? t('admin_notifications.unread')
+                                                        : undefined
+                                                }
+                                            />
+                                        </div>
+                                        <span className="min-w-0 whitespace-normal break-words font-medium leading-6 text-foreground">
+                                            {request.user?.name || ''}
+                                        </span>
+                                        <p className="truncate font-mono text-xs text-muted-foreground">
+                                            {request.broadband_account_number ?? '—'}
+                                        </p>
                                     </div>
-                                    <span className="line-clamp-2 min-w-0 font-medium leading-5">
-                                        {request.user.name}
-                                    </span>
-
-                                    <p className="truncate font-mono mt-1 text-xs text-muted-foreground">
-                                        {request.broadband_account_number ?? '—'}
-                                    </p>
-                                </div>
+                                </span>
                             ),
                             searchValue: (request) =>
                                 `${request.user.name} ${request.broadband_account_number ?? ''} ${request.contact_phone}`,
@@ -258,13 +320,17 @@ export default function RelocationRequestIndex({ requests, filters, statuses, st
                         {
                             id: 'contact',
                             header: t('requests.contact_information'),
-                            mobile: 'meta' as const,
+                            mobile: 'meta',
+                            className: 'min-w-[170px]',
+                            headerClassName: 'min-w-[170px]',
                             cell: (request) => (
                                 <div className="min-w-0 text-xs text-muted-foreground">
-                                    <p className="truncate font-medium leading-6 text-foreground">
+                                    <p className="min-w-0 whitespace-normal break-words font-medium leading-6 text-foreground">
                                         {request.contact_name}
                                     </p>
-                                    <p className="truncate">{formatPhoneInternational(request.contact_phone)}</p>
+                                    <p className="min-w-0 whitespace-normal break-words">
+                                        {formatPhoneInternational(request.contact_phone)}
+                                    </p>
                                 </div>
                             ),
                             searchValue: (request) => `${request.contact_name} ${request.contact_phone}`,

@@ -2,7 +2,7 @@ import type { StaffFormValues } from '@/components/staff/StaffForm';
 
 type Translate = (key: string) => string;
 
-const usernamePattern = /^[A-Za-z][A-Za-z0-9]*(?:[ ._ -][A-Za-z0-9]+)*$/;
+const usernamePattern = /^\p{L}[\p{L}\p{M}\p{N}]*(?:[ ._-][\p{L}\p{N}][\p{L}\p{M}\p{N}]*)*$/u;
 
 type StaffValidationOptions = {
     passwordRequired?: boolean;

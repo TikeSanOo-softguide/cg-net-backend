@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MessageSquarePlusIcon, SearchIcon, XIcon } from 'lucide-react';
 
 import { Input } from '@/components/ui/input';
@@ -48,6 +48,8 @@ export function ConversationList({
     const { t } = useTranslation();
     const [search, setSearch] = useState(filters.search ?? '');
     const { notify, requestPermission } = useChatAlerts();
+    const selectedIdRef = useRef(selectedId);
+    selectedIdRef.current = selectedId;
     const guestLabel = t('support.chat_conversations.guest');
     const attachmentLabel = t('support.chat_conversations.attachment');
     const visit = (params: Record<string, string | undefined>) => {
@@ -70,7 +72,7 @@ export function ConversationList({
             const channelName = `chat.conversation.${conversation.id}`;
             const channel = echo.private(channelName);
 
-            channel.listen('.chat.message.created', (event: ChatMessageCreatedEvent) => {
+            const onMessageCreated = (event: ChatMessageCreatedEvent) => {
                 if (event.message.sender_type === 'customer') {
                     const conversation = conversations.find((item) => item.id === event.conversation_id);
                     const customerName = conversation?.user?.name ?? guestLabel;
@@ -82,14 +84,18 @@ export function ConversationList({
                 router.reload({
                     only: ['conversations', 'totalConversationCount'],
                 });
-            });
+            };
+            channel.listen('.chat.message.created', onMessageCreated);
 
-            return channelName;
+            return { channel, channelName, conversationId: conversation.id, onMessageCreated };
         });
 
         return () => {
-            channels.forEach((channelName) => {
-                echo.leave(channelName);
+            channels.forEach(({ channel, channelName, conversationId, onMessageCreated }) => {
+                channel.stopListening('.chat.message.created', onMessageCreated);
+                if (conversationId !== selectedIdRef.current) {
+                    echo.leave(channelName);
+                }
             });
         };
     }, [attachmentLabel, conversations, guestLabel, notify, selectedId]);

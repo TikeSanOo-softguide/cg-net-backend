@@ -23,6 +23,7 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { StaffStatusSwitch } from '@/components/staff/StaffStatusSwitch';
 import { TableActionButton } from '@/components/TableActionButton';
 import { Card } from '@/components/ui/card';
+import { DatePicker } from '@/components/ui/date-picker';
 import { DateTimePicker } from '@/components/ui/date-time-picker';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
@@ -44,6 +45,8 @@ type Filters = {
     search: string;
     status: string;
     type: string;
+    from: string;
+    to: string;
 };
 
 type Props = {
@@ -51,13 +54,15 @@ type Props = {
     filters: Filters;
 };
 
-function visitIndex(search: string, status: string, type: string) {
+function visitIndex(search: string, status: string, type: string, from: string, to: string) {
     router.get(
         '/notifications/announcement',
         {
             search: search || undefined,
             status: status || undefined,
             type: type || undefined,
+            from: from || undefined,
+            to: to || undefined,
         },
         { preserveState: true, preserveScroll: true, replace: true },
     );
@@ -134,7 +139,7 @@ export default function AnnouncementsIndex({ announcement, filters }: Props) {
                                     setSearch(value);
                                     window.clearTimeout(debounce.current);
                                     debounce.current = window.setTimeout(
-                                        () => visitIndex(value, status, filters.type),
+                                        () => visitIndex(value, status, filters.type, filters.from, filters.to),
                                         300,
                                     );
                                 }}
@@ -150,7 +155,9 @@ export default function AnnouncementsIndex({ announcement, filters }: Props) {
                         >
                             <Select
                                 value={filters.type || 'all'}
-                                onValueChange={(value) => visitIndex(search, status, value === 'all' ? '' : value)}
+                                onValueChange={(value) =>
+                                    visitIndex(search, status, value === 'all' ? '' : value, filters.from, filters.to)
+                                }
                             >
                                 <SelectTrigger id="announcement-type" className="w-full">
                                     <SelectValue placeholder={t('notification.announcement.type')} />
@@ -175,7 +182,13 @@ export default function AnnouncementsIndex({ announcement, filters }: Props) {
                             <Select
                                 value={status || 'all'}
                                 onValueChange={(value) =>
-                                    visitIndex(search, value === 'all' ? '' : value, filters.type)
+                                    visitIndex(
+                                        search,
+                                        value === 'all' ? '' : value,
+                                        filters.type,
+                                        filters.from,
+                                        filters.to,
+                                    )
                                 }
                             >
                                 <SelectTrigger id="announcement-status" className="w-full">
@@ -187,6 +200,34 @@ export default function AnnouncementsIndex({ announcement, filters }: Props) {
                                     <SelectItem value="inactive">{t('status.inactive')}</SelectItem>
                                 </SelectContent>
                             </Select>
+                        </FormField>
+                        <FormField
+                            label={t('common.start_date')}
+                            htmlFor="announcement-from"
+                            icon={CalendarClockIcon}
+                            className="w-full shrink-0 sm:w-40 mr-3"
+                            labelClassName="text-[13px]"
+                        >
+                            <DatePicker
+                                id="announcement-from"
+                                value={filters.from}
+                                max={filters.to || undefined}
+                                onChange={(from) => visitIndex(search, status, filters.type, from, filters.to)}
+                            />
+                        </FormField>
+                        <FormField
+                            label={t('common.end_date')}
+                            htmlFor="announcement-to"
+                            icon={CalendarClockIcon}
+                            className="w-full shrink-0 sm:w-40 mr-3"
+                            labelClassName="text-[13px]"
+                        >
+                            <DatePicker
+                                id="announcement-to"
+                                value={filters.to}
+                                min={filters.from || undefined}
+                                onChange={(to) => visitIndex(search, status, filters.type, filters.from, to)}
+                            />
                         </FormField>
                         <div className="flex shrink-0 items-center justify-end sm:ms-auto">
                             {can('notifications.create') ? (
@@ -213,7 +254,7 @@ export default function AnnouncementsIndex({ announcement, filters }: Props) {
                         {announcement.data.map((item) => (
                             <article
                                 key={item.id}
-                                className="flex items-start gap-2.5 rounded-[12px] border border-border/70 bg-white p-3 shadow-[0_2px_8px_rgb(23_50_54/0.06)] dark:bg-card dark:shadow-[0_2px_8px_rgb(0_0_0/0.22)] sm:p-4"
+                                className="flex min-w-0 items-start gap-2.5 rounded-[12px] border border-border/70 bg-white p-3 shadow-[0_2px_8px_rgb(23_50_54/0.06)] dark:bg-card dark:shadow-[0_2px_8px_rgb(0_0_0/0.22)] sm:p-4"
                             >
                                 <span className="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-primary/12 text-primary">
                                     {item.type === 'system' ? (
@@ -223,15 +264,15 @@ export default function AnnouncementsIndex({ announcement, filters }: Props) {
                                     )}
                                 </span>
                                 <div className="min-w-0 flex-1">
-                                    <div className="flex flex-wrap items-center gap-2">
+                                    <div className="flex min-w-0 flex-col items-start gap-1">
                                         <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-primary uppercase">
                                             {t(`notification.announcement.types.${item.type}`)}
                                         </span>
-                                        <h2 className="min-w-0 truncate text-[15px] font-semibold text-primary">
+                                        <h2 className="w-full min-w-0 truncate text-[15px] font-semibold text-primary">
                                             {localized(item, 'title') || '—'}
                                         </h2>
                                     </div>
-                                    <p className="mt-1 line-clamp-2 text-sm leading-6 text-foreground">
+                                    <p className="mt-1 min-w-0 line-clamp-2 break-words [overflow-wrap:anywhere] text-sm leading-6 text-foreground">
                                         {localized(item, 'content')}
                                     </p>
                                     <p className="mt-1 text-[11px] text-muted-foreground">
@@ -360,17 +401,10 @@ function AnnouncementDetailDialog({
                 <div className="flex min-h-0 flex-1 flex-col">
                     <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5 sm:py-5">
                         <div className="mb-3">
-                            <p
-                                id="view-type-label"
-                                className="mb-2 text-[12px] font-medium text-foreground"
-                            >
+                            <p id="view-type-label" className="mb-2 text-[12px] font-medium text-foreground">
                                 {t('notification.announcement.type')}
                             </p>
-                            <div
-                                role="group"
-                                aria-labelledby="view-type-label"
-                                className="grid grid-cols-2 gap-x-3.5"
-                            >
+                            <div role="group" aria-labelledby="view-type-label" className="grid grid-cols-2 gap-x-3.5">
                                 {['announce', 'system'].map((type) => {
                                     const selected = item.type === type;
                                     const Icon = type === 'system' ? SettingsIcon : MegaphoneIcon;
@@ -546,17 +580,13 @@ function AnnouncementDetailDialog({
                             <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 pt-3 text-xs text-muted-foreground">
                                 {item.created_at ? (
                                     <p>
-                                        <span className="font-medium text-foreground">
-                                            {t('common.created_at')}:{' '}
-                                        </span>
+                                        <span className="font-medium text-foreground">{t('common.created_at')}: </span>
                                         {formatDateTime(item.created_at, false, timezone)}
                                     </p>
                                 ) : null}
                                 {item.updated_at ? (
                                     <p>
-                                        <span className="font-medium text-foreground">
-                                            {t('common.updated_at')}:{' '}
-                                        </span>
+                                        <span className="font-medium text-foreground">{t('common.updated_at')}: </span>
                                         {formatDateTime(item.updated_at, false, timezone)}
                                     </p>
                                 ) : null}
