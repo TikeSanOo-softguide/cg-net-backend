@@ -81,6 +81,12 @@ class TransactionService
                         ->orWhereHas('packageOrder', function ($packageOrder) use ($filters): void {
                             $packageOrder->whereLike('order_no', '%' . $filters['search'] . '%');
                         })
+                        ->orWhereHas('reversalOf', function ($reversalOf) use ($filters): void {
+                            $reversalOf->whereLike('transaction_no', '%' . $filters['search'] . '%');
+                        })
+                        ->orWhereHas('relatedTransaction', function ($relatedTransaction) use ($filters): void {
+                            $relatedTransaction->whereLike('transaction_no', '%' . $filters['search'] . '%');
+                        })
                         ->orWhereHas('wallet.user', function ($user) use ($filters): void {
                             $user
                                 ->whereLike('name', '%' . $filters['search'] . '%')

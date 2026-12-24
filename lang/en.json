@@ -689,6 +689,7 @@
         "account_number": "Account Number",
         "account_number_max": "Account number may not exceed 32 characters.",
         "account_number_required": "Account number is required.",
+        "retry": "Retry",
         "account_unbound": "Wifi account removed",
         "accounts": "Accounts",
         "active_session": "Active session",

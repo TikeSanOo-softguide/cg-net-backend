@@ -122,6 +122,9 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
     Route::get('/customers/{customer}/transactions/export', [TransactionController::class, 'exportCustomer'])
         ->middleware(['can:customers.menu', 'can:' . AppPermissions::SystemExport])
         ->name('customers.transactions.export');
+    Route::get('/customers/{customer}/account-binding', [CustomerController::class, 'accountBinding'])
+        ->middleware('can:customers.view')
+        ->name('customers.account-binding');
     Route::get('/customers/{customer}', [CustomerController::class, 'show'])
         ->middleware('can:customers.view')
         ->name('customers.show');

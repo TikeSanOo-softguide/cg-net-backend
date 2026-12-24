@@ -118,16 +118,16 @@ function visitIndex(filters: Filters, baseUrl: string, embeddedCustomer = false,
     router.get(
         baseUrl,
         {
-            customer_id: filters.customer_id || undefined,
+            customer_id: embeddedCustomer ? undefined : filters.customer_id || undefined,
             search: filters.search || undefined,
             actor_type: filters.actor_type || undefined,
             type: filters.type || undefined,
             status: filters.status || undefined,
             direction: filters.direction || undefined,
-            from: filters.from,
-            to: filters.to,
+            from: filters.from || undefined,
+            to: filters.to || undefined,
             transactions: embeddedCustomer ? 'all' : undefined,
-            return_to: returnTo || undefined,
+            return_to: embeddedCustomer ? undefined : returnTo || undefined,
         },
         { preserveState: true, preserveScroll: true, replace: true },
     );
@@ -247,6 +247,9 @@ export function TransactionsTable({
     const transactionIdToOpen = new URLSearchParams(window.location.search).get('open_transaction_id');
     const canExport = can('system.export') && can(embeddedCustomer ? 'customers.view' : 'billing.view');
     const canAdjust = can('billing.adjust_balance');
+    const canAdjustSelectedTransaction = Boolean(
+        canAdjust && (selected?.status === 'completed' || selected?.status === 'failed'),
+    );
     const displayedNote = selected?.note ?? (selected?.type === 'refund' ? selected.reversal_of_note : null);
 
     useEffect(() => setSearch(filters.search), [filters.search]);
@@ -825,9 +828,7 @@ export function TransactionsTable({
                                 />
                             </dl>
                         </div>
-                        {canAdjust &&
-                        (selected.status === 'completed' || selected.status === 'failed') &&
-                        selected.customer ? (
+                        {canAdjustSelectedTransaction && selected?.customer ? (
                             <div className="flex shrink-0 justify-end border-t border-border/70 px-4 py-3 sm:px-5">
                                 <Button
                                     type="button"
@@ -844,7 +845,7 @@ export function TransactionsTable({
                 ) : null}
             </FormDialog>
 
-            {selected?.customer ? (
+            {canAdjustSelectedTransaction && selected?.customer ? (
                 <WalletAdjustDialog
                     open={adjustOpen}
                     onOpenChange={setAdjustOpen}
