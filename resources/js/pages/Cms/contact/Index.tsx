@@ -12,9 +12,10 @@ type Props = {
     items: Paginated<ContactItem & { created_at: string | null; updated_at: string | null }>;
     filters: CmsFilters;
     socialLinks: SocialLinkItem[];
+    socialLinkPlatforms: string[];
 };
 
-export default function ContactsIndex({ items, filters, socialLinks }: Props) {
+export default function ContactsIndex({ items, filters, socialLinks, socialLinkPlatforms }: Props) {
     const { t } = useTranslation();
     const [formOpen, setFormOpen] = useState(false);
     const [editingItem, setEditingItem] = useState<ContactItem | null>(null);
@@ -59,7 +60,7 @@ export default function ContactsIndex({ items, filters, socialLinks }: Props) {
                         item={editingItem}
                     />
                 }
-                extraContent={<SocialLinksSection items={socialLinks} />}
+                extraContent={<SocialLinksSection items={socialLinks} platforms={socialLinkPlatforms} />}
                 columns={[
                     {
                         id: 'contact_point',

@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Cms;
 
 use App\Enums\ActivityLogEvent;
-
 use App\Enums\ActivityLogName;
+use App\Enums\SocialLinkPlatform;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Cms\StoreContactRequest;
 use App\Http\Requests\Cms\UpdateContactRequest;
@@ -35,6 +35,7 @@ class ContactController extends Controller
                 ->orderBy('platform')
                 ->orderBy('id')
                 ->get(['id', 'platform', 'url', 'is_active', 'created_at', 'updated_at']),
+            'socialLinkPlatforms' => SocialLinkPlatform::values(),
         ]);
     }
 

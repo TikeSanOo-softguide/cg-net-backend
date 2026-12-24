@@ -806,7 +806,7 @@ class CmsManagementTest extends TestCase
         $this->assertDatabaseCount('social_links', 0);
     }
 
-    public function test_social_link_platform_names_can_be_repeated_on_create_and_update(): void
+    public function test_social_link_platform_must_be_supported_and_unique_on_create_and_update(): void
     {
         $admin = Admin::factory()->create();
         $existing = SocialLink::query()->create([
@@ -817,7 +817,7 @@ class CmsManagementTest extends TestCase
             'platform' => 'TikTok',
             'url' => 'https://tiktok.com/@cgnet',
         ]);
-        SocialLink::query()->create([
+        $youtube = SocialLink::query()->create([
             'platform' => 'YouTube',
             'url' => 'https://youtube.com/@cgnet',
         ]);
@@ -829,48 +829,57 @@ class CmsManagementTest extends TestCase
                 'url' => 'https://facebook.com/another',
             ])
             ->assertRedirect('/cms/contacts')
-            ->assertSessionHasNoErrors();
-
-        foreach (['You Tube', 'youtube', 'YouTube'] as $platform) {
-            $this->actingAs($admin, 'web')
-                ->from('/cms/contacts')
-                ->post('/cms/social-links', [
-                    'platform' => $platform,
-                    'url' => 'https://youtube.com/@another',
-                ])
-                ->assertRedirect('/cms/contacts')
-                ->assertSessionHasNoErrors();
-        }
+            ->assertSessionHasErrors('platform');
 
         $this->actingAs($admin, 'web')
             ->from('/cms/contacts')
-            ->put('/cms/social-links/' . $other->id, [
-                'platform' => 'Facebook',
-                'url' => 'https://facebook.com/another',
-            ])
-            ->assertRedirect('/cms/contacts')
-            ->assertSessionHasNoErrors();
-
-        $this->actingAs($admin, 'web')
-            ->from('/cms/contacts')
-            ->put('/cms/social-links/' . $other->id, [
+            ->post('/cms/social-links', [
                 'platform' => 'You Tube',
                 'url' => 'https://youtube.com/@another',
             ])
             ->assertRedirect('/cms/contacts')
+            ->assertSessionHasErrors('platform');
+
+        $this->actingAs($admin, 'web')
+            ->from('/cms/contacts')
+            ->put('/cms/social-links/' . $other->id, [
+                'platform' => 'YouTube',
+                'url' => 'https://facebook.com/another',
+            ])
+            ->assertRedirect('/cms/contacts')
+            ->assertSessionHasErrors('platform');
+
+        $this->actingAs($admin, 'web')
+            ->from('/cms/contacts')
+            ->put('/cms/social-links/' . $existing->id, [
+                'platform' => 'Facebook',
+                'url' => 'https://facebook.com/cgnet',
+            ])
+            ->assertRedirect('/cms/contacts')
             ->assertSessionHasNoErrors();
 
         $this->actingAs($admin, 'web')
             ->from('/cms/contacts')
             ->put('/cms/social-links/' . $other->id, [
-                'platform' => 'TikTok',
-                'url' => 'https://tiktok.com/@cgnet',
+                'platform' => 'Website',
+                'url' => 'https://example.com',
             ])
             ->assertRedirect('/cms/contacts')
             ->assertSessionHasNoErrors();
 
         $this->assertSame('Facebook', $existing->fresh()->platform);
-        $this->assertSame('TikTok', $other->fresh()->platform);
+        $this->assertSame('Website', $other->fresh()->platform);
+
+        $youtube->delete();
+
+        $this->actingAs($admin, 'web')
+            ->from('/cms/contacts')
+            ->post('/cms/social-links', [
+                'platform' => 'YouTube',
+                'url' => 'https://youtube.com/@another',
+            ])
+            ->assertRedirect('/cms/contacts')
+            ->assertSessionHasNoErrors();
     }
 
     public function test_social_link_required_fields_are_validated_for_all_locales(): void
