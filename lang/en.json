@@ -1362,6 +1362,8 @@
     "packages": {
         "addon": "Add-ons",
         "addons": {
+            "delete_title": "Delete this addon?",
+            "delete_description": "This add-on will be removed from the add-ons list.",
             "bulk_delete_title": "Delete selected addons?",
             "bulk_deleted": "Selected addons deleted",
             "create": "Create add-on",
@@ -1386,6 +1388,8 @@
             "discard_changes": "Discard changes",
             "discard": "Discard",
             "discard_all": "Discard all",
+            "discard_all_update": "Discard all updates",
+            "saving_all_update": "Saving all updates",
             "empty": "No packages found. Use Sync packages to load the list.",
             "hidden": "Hidden",
             "installation_fee": "Installation fee",
