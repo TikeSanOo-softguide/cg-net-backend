@@ -2159,7 +2159,7 @@
             "last_read": "Last read",
             "search_customers": "Search by customer name or phone...",
             "search_customers_hint": "Enter at least 2 characters to search.",
-            "search_conversations": "Search conversations...",
+            "search_conversations": "Search by customer name",
             "searching_customers": "Searching customers...",
             "select_chat_flow_option": "Please select a chat flow option. Free-text messages are not available yet.",
             "select_conversation": "Select a conversation",
