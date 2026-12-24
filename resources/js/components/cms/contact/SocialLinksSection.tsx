@@ -28,6 +28,7 @@ export type { SocialLinkItem } from '@/components/cms/contact/SocialLinkForm';
 
 type Props = {
     items: SocialLinkItem[];
+    platforms: string[];
 };
 
 const socialPlatformIcons: Record<string, { icon: IconType; color: string }> = {
@@ -45,7 +46,7 @@ const socialPlatformIcons: Record<string, { icon: IconType; color: string }> = {
     youtube: { icon: SiYoutube, color: '#FF0000' },
 };
 
-export function SocialLinksSection({ items }: Props) {
+export function SocialLinksSection({ items, platforms }: Props) {
     const { t } = useTranslation();
     const can = useCan();
     const [formOpen, setFormOpen] = useState(false);
@@ -229,6 +230,7 @@ export function SocialLinksSection({ items }: Props) {
                     <SocialLinkForm
                         key={editingItem ? `edit-${editingItem.id}` : 'create'}
                         item={editingItem}
+                        platforms={platforms}
                         onClose={closeForm}
                     />
                 ) : null}

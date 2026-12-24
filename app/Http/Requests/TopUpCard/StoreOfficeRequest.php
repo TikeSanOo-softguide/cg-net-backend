@@ -36,6 +36,12 @@ class StoreOfficeRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'name_en.required' => __('top_up_cards.validation.office_name_en_required'),
+            'name_mm.required' => __('top_up_cards.validation.office_name_mm_required'),
+            'name_zh.required' => __('top_up_cards.validation.office_name_zh_required'),
+            'address_en.required' => __('top_up_cards.validation.office_address_en_required'),
+            'address_mm.required' => __('top_up_cards.validation.office_address_mm_required'),
+            'address_zh.required' => __('top_up_cards.validation.office_address_zh_required'),
             'cd.unique' => __('top_up_cards.validation.office_cd_unique'),
             'phone_num1.regex' => __('top_up_cards.validation.office_phone_invalid'),
             'phone_num2.regex' => __('top_up_cards.validation.office_phone_invalid'),
