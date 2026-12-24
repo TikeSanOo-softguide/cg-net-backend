@@ -1362,6 +1362,8 @@
     "packages": {
         "addon": "附加服务",
         "addons": {
+            "delete_title": "确定要删除此附加组件吗？",
+            "delete_description": "此附加组件将从附加组件列表中移除。",
             "bulk_delete_title": "删除选中的插件？",
             "bulk_deleted": "已删除所选附加服务",
             "create": "创建附加服务",
