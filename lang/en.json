@@ -1388,8 +1388,6 @@
             "discard_changes": "Discard changes",
             "discard": "Discard",
             "discard_all": "Discard all",
-            "discard_all_update": "Discard all updates",
-            "saving_all_update": "Saving all updates",
             "empty": "No packages found. Use Sync packages to load the list.",
             "hidden": "Hidden",
             "installation_fee": "Installation fee",
