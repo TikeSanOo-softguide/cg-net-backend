@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Api\Package;
 
 use App\Http\Controllers\Controller;
-use App\Http\Resources\Package\PackageResource;
-use App\Models\Package;
+use App\Http\Resources\Package\CgNetProductResource;
+use App\Models\CgNetProduct;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -15,13 +15,13 @@ class PackageController extends Controller
      */
     public function index(Request $request): JsonResource
     {
-        $packages = Package::query()
-            ->with(['network', 'speed', 'term'])
+        $products = CgNetProduct::query()
             ->where('is_active', true)
+            ->where('is_available', true)
             ->orderBy('sort_order')
             ->get();
 
-        return PackageResource::collection($packages);
+        return CgNetProductResource::collection($products);
     }
 
     /**
@@ -29,14 +29,14 @@ class PackageController extends Controller
      */
     public function recommended(Request $request): JsonResource
     {
-        $packages = Package::query()
-            ->with(['network', 'speed', 'term'])
+        $products = CgNetProduct::query()
             ->where('is_active', true)
-            ->where('recommended', true)
+            ->where('is_available', true)
+            ->where('is_special', true)
             ->orderBy('sort_order')
             ->get();
 
-        return PackageResource::collection($packages);
+        return CgNetProductResource::collection($products);
     }
 
     /**
@@ -44,10 +44,11 @@ class PackageController extends Controller
      */
     public function show(int $id): JsonResource
     {
-        $package = Package::with(['network', 'speed', 'term'])
+        $product = CgNetProduct::query()
             ->where('is_active', true)
+            ->where('is_available', true)
             ->findOrFail($id);
 
-        return PackageResource::make($package);
+        return CgNetProductResource::make($product);
     }
 }

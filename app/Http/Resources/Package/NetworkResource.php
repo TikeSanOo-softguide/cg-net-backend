@@ -10,14 +10,12 @@ class NetworkResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
-            'id' => $this->id,
             'name' => [
                 'en' => $this->name_en,
                 'zh' => $this->name_zh,
                 'my' => $this->name_my,
+                'original' => $this->product_line ?? $this->name_en,
             ],
-            'created_at' => $this->created_at,
-            'updated_at' => $this->updated_at,
         ];
     }
 }
