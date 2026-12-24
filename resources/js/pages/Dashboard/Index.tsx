@@ -169,10 +169,15 @@ export default function DashboardIndex({
                         {
                             id: 'customer',
                             header: t('dashboard.customer'),
-                            className: 'font-medium',
+                            className: 'min-w-[200px]',
+                            headerClassName: 'min-w-[200px]',
                             mobile: 'title',
                             searchValue: (row) => row.customer,
-                            cell: (row) => row.customer,
+                            cell: (row) => (
+                                <span className="min-w-0 whitespace-normal break-words font-medium leading-6 text-foreground">
+                                    {row.customer}
+                                </span>
+                            ),
                         },
                         {
                             id: 'type',

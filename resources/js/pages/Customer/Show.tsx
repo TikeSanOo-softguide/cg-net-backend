@@ -308,8 +308,10 @@ export default function CustomersShow({
         <>
             <Head title={customer.name} />
             <PageContent className="gap-4 pb-24 sm:pb-8">
-                <div className="flex items-center justify-between gap-3">
-                    <PageHeader title={customer.name} description={formatPhoneInternational(customer.phone)} />
+                <div className="flex min-w-0 items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                        <PageHeader title={customer.name} description={formatPhoneInternational(customer.phone)} />
+                    </div>
                     <BackButton onClick={goBackToCustomerList} fallback={returnTo} />
                 </div>
 

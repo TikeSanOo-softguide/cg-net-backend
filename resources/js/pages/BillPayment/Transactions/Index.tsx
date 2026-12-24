@@ -246,7 +246,7 @@ export function TransactionsTable({
     const transactionToOpen = new URLSearchParams(window.location.search).get('open_transaction');
     const transactionIdToOpen = new URLSearchParams(window.location.search).get('open_transaction_id');
     const canExport = can('system.export') && can(embeddedCustomer ? 'customers.view' : 'billing.view');
-    const canAdjust = can('customers.update') || (!embeddedCustomer && can('billing.update'));
+    const canAdjust = can('billing.adjust_balance');
     const displayedNote = selected?.note ?? (selected?.type === 'refund' ? selected.reversal_of_note : null);
 
     useEffect(() => setSearch(filters.search), [filters.search]);

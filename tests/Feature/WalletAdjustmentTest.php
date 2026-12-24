@@ -82,6 +82,29 @@ class WalletAdjustmentTest extends TestCase
         $this->assertSame(1500, (int) $wallet->fresh()->balance);
     }
 
+    public function test_billing_adjust_balance_permission_can_adjust_customer_wallet(): void
+    {
+        RolePermissionSeeder::sync();
+        $admin = Admin::factory()->create();
+        $admin->givePermissionTo(AppPermissions::BillingAdjustBalance);
+
+        $customer = User::factory()->create();
+        $wallet = Wallet::factory()->create(['user_id' => $customer->id, 'balance' => 1000]);
+        $poster = app(LedgerPoster::class);
+        $poster->ensureSystemAccounts();
+        $poster->ensureCustomerLiabilityAccount($wallet);
+
+        $this->actingAs($admin, 'web')
+            ->post("/customers/{$customer->id}/wallet/adjust", [
+                'direction' => 'credit',
+                'amount' => 500,
+                'note' => 'Billing history adjustment',
+            ])
+            ->assertSessionHas('success', 'customers.wallet_adjust.success');
+
+        $this->assertSame(1500, (int) $wallet->fresh()->balance);
+    }
+
     public function test_customer_update_and_billing_update_permissions_do_not_allow_wallet_adjustment(): void
     {
         RolePermissionSeeder::sync();

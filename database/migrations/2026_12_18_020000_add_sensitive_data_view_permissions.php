@@ -21,6 +21,7 @@ return new class extends Migration
             AppPermissions::PackageOrderViewPassword,
             AppPermissions::TopUpCardViewPin,
             AppPermissions::CustomerAdjustBalance,
+            AppPermissions::BillingAdjustBalance,
         ] as $name) {
             DB::table($permissionsTable)->insertOrIgnore([
                 'name' => $name,
@@ -59,6 +60,7 @@ return new class extends Migration
                 AppPermissions::PackageOrderViewPassword,
                 AppPermissions::TopUpCardViewPin,
                 AppPermissions::CustomerAdjustBalance,
+                AppPermissions::BillingAdjustBalance,
             ])
             ->where('guard_name', 'web')
             ->delete();

@@ -421,7 +421,7 @@
         },
         "gallery_description": "管理图库图片。",
         "image": "图片",
-        "image_upload_hint": "支持 JPEG、PNG 或 WebP。",
+        "image_upload_hint": "支持 JPEG、PNG 或 JPG。",
         "label": "标签",
         "link_url": "链接 URL",
         "name": "名称",

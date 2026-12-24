@@ -18,6 +18,8 @@ final class AppPermissions
 
     public const CustomerAdjustBalance = 'customers.adjust_balance';
 
+    public const BillingAdjustBalance = 'billing.adjust_balance';
+
     /**
      * Permission groups matching sidebar modules.
      *
@@ -35,7 +37,7 @@ final class AppPermissions
             [
                 'module' => 'billing',
                 'labelKey' => 'menu.billing',
-                'actions' => ['view', 'update', 'view_password'],
+                'actions' => ['view', 'update', 'view_password', 'adjust_balance'],
             ],
 
             [

@@ -208,6 +208,11 @@ class StaffManagementTest extends TestCase
                         $group['permissions'][3]['name'] === AppPermissions::CustomerAdjustBalance,
                     ) &&
                         $matrix->contains(
+                            fn(array $group): bool => $group['module'] === 'billing' &&
+                                count($group['permissions']) === 4 &&
+                                $group['permissions'][3]['name'] === AppPermissions::BillingAdjustBalance,
+                        ) &&
+                        $matrix->contains(
                             fn(array $group): bool => $group['module'] === 'service-requests' &&
                                 count($group['permissions']) === 2 &&
                                 $group['permissions'][1]['name'] === 'service-requests.update',
@@ -251,9 +256,11 @@ class StaffManagementTest extends TestCase
         $this->assertTrue($superAdminRole->hasPermissionTo(AppPermissions::PackageOrderViewPassword, 'web'));
         $this->assertTrue($superAdminRole->hasPermissionTo(AppPermissions::TopUpCardViewPin, 'web'));
         $this->assertTrue($superAdminRole->hasPermissionTo(AppPermissions::CustomerAdjustBalance, 'web'));
+        $this->assertTrue($superAdminRole->hasPermissionTo(AppPermissions::BillingAdjustBalance, 'web'));
         $this->assertFalse($staffOfficerRole->hasPermissionTo(AppPermissions::PackageOrderViewPassword, 'web'));
         $this->assertFalse($staffOfficerRole->hasPermissionTo(AppPermissions::TopUpCardViewPin, 'web'));
         $this->assertFalse($staffOfficerRole->hasPermissionTo(AppPermissions::CustomerAdjustBalance, 'web'));
+        $this->assertFalse($staffOfficerRole->hasPermissionTo(AppPermissions::BillingAdjustBalance, 'web'));
     }
 
     public function test_staff_create_validates_required_fields(): void

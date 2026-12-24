@@ -15,7 +15,8 @@ class AdjustCustomerWalletRequest extends FormRequest
     {
         $user = $this->user();
 
-        return $user !== null && $user->can(AppPermissions::CustomerAdjustBalance);
+        return $user !== null &&
+            $user->canAny([AppPermissions::CustomerAdjustBalance, AppPermissions::BillingAdjustBalance]);
     }
 
     /**
