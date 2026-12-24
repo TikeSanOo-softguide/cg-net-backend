@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
 import {
     BanIcon,
@@ -6,6 +6,7 @@ import {
     HistoryIcon,
     Link2Icon,
     LogOutIcon,
+    RefreshCwIcon,
     SmartphoneIcon,
     TicketIcon,
     UnlinkIcon,
@@ -170,6 +171,10 @@ export default function CustomersShow({
     const [packageSort, setPackageSort] = useState<PackageSort>('starts_at');
     const [packageDirection, setPackageDirection] = useState<'asc' | 'desc'>('desc');
     const showAllTransactions = transactionPage !== null;
+    const [accountBindingData, setAccountBindingData] = useState(accountBinding);
+    const [accountLookupLoading, setAccountLookupLoading] = useState(accountBinding !== null && !showAllTransactions);
+    const [accountLookupFailed, setAccountLookupFailed] = useState(false);
+    const [accountLookupAttempt, setAccountLookupAttempt] = useState(0);
     const returnTo = useReturnTo('/customers');
     const goBackToCustomerList = () => {
         if (showAllTransactions) {
@@ -198,6 +203,48 @@ export default function CustomersShow({
     const [sessionProcessing, setSessionProcessing] = useState(false);
     const [bindTouched, setBindTouched] = useState(false);
     const bindForm = useForm({ service_type: 'FTTH', account_number: '' });
+
+    useEffect(() => {
+        if (showAllTransactions || !accountBinding) {
+            setAccountBindingData(accountBinding);
+            setAccountLookupLoading(false);
+            setAccountLookupFailed(false);
+            return;
+        }
+
+        const controller = new AbortController();
+        setAccountLookupLoading(true);
+
+        void (async () => {
+            try {
+                const response = await fetch(`/customers/${customer.id}/account-binding`, {
+                    headers: { Accept: 'application/json' },
+                    signal: controller.signal,
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Account lookup failed with status ${response.status}.`);
+                }
+
+                const result: { accountBinding: AccountBinding | null } = await response.json();
+                if (result.accountBinding) {
+                    setAccountBindingData(result.accountBinding);
+                }
+                setAccountLookupFailed(false);
+            } catch (error) {
+                if (!controller.signal.aborted) {
+                    console.error('Could not load customer broadband account information.', error);
+                    setAccountLookupFailed(true);
+                }
+            } finally {
+                if (!controller.signal.aborted) {
+                    setAccountLookupLoading(false);
+                }
+            }
+        })();
+
+        return () => controller.abort();
+    }, [accountBinding, accountLookupAttempt, customer.id, showAllTransactions]);
 
     const openBindDialog = () => {
         bindForm.setData({ service_type: 'FTTH', account_number: '' });
@@ -411,15 +458,37 @@ export default function CustomersShow({
                             icon={WifiIcon}
                             title={t('customers.broadband_account')}
                             description={t('customers.broadband_hint')}
-                            actions={can('customers.update') ? (!accountBinding ? bindFilters : undefined) : null}
+                            actions={
+                                accountLookupFailed ? (
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="primary"
+                                        className="h-8 gap-1.5 text-[11px]"
+                                        disabled={accountLookupLoading}
+                                        aria-label={t('customers.retry')}
+                                        title={t('customers.retry')}
+                                        onClick={() => setAccountLookupAttempt((attempt) => attempt + 1)}
+                                    >
+                                        <RefreshCwIcon
+                                            className={cn('size-3.5', accountLookupLoading && 'animate-spin')}
+                                            strokeWidth={1.85}
+                                        />
+                                        {t('customers.retry')}
+                                    </Button>
+                                ) : can('customers.update') && !accountBinding ? (
+                                    bindFilters
+                                ) : null
+                            }
                         >
                             <DataTable
-                                data={accountBinding ? [accountBinding] : []}
+                                data={accountBindingData ? [accountBindingData] : []}
                                 getRowId={(row) => row.account_number}
                                 emptyLabel={t('customers.no_accounts')}
                                 numbered={false}
                                 showSearch={false}
                                 directActions
+                                loading={accountLookupLoading}
                                 className="shadow-none"
                                 actions={(row) =>
                                     can('customers.update') ? (
@@ -640,7 +709,9 @@ export default function CustomersShow({
 
             <CustomerFormDialog open={formOpen} onOpenChange={setFormOpen} customer={customer} />
 
-            <WalletAdjustDialog open={adjustOpen} onOpenChange={setAdjustOpen} customerId={customer.id} />
+            {can('customers.adjust_balance') ? (
+                <WalletAdjustDialog open={adjustOpen} onOpenChange={setAdjustOpen} customerId={customer.id} />
+            ) : null}
 
             <FormDialog
                 open={bindOpen}

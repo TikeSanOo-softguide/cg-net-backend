@@ -1481,7 +1481,7 @@ function CatalogProductRow({
             <TooltipTrigger asChild>
                 <TableRow className={!product.is_available ? 'bg-warning/20 hover:bg-warning/25' : undefined}>
                     <TableCell>{product.product_id}</TableCell>
-                    <TableCell className="w-[260px] min-w-[220px] max-w-[260px] whitespace-normal">
+                    <TableCell className="w-[240px] min-w-[220px] max-w-[240px] whitespace-normal">
                         <div className="flex min-w-0 items-start gap-1.5 font-medium text-foreground">
                             <span className="min-w-0 break-words">{product.product_name}</span>
                             {canUpdate ? (

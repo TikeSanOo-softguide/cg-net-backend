@@ -17,6 +17,7 @@ use App\Models\TopUpCard;
 use App\Models\User;
 use App\Models\UserLog;
 use App\Models\Wallet;
+use App\Services\BroarbandAccount\AccountInfoService;
 use App\Services\Ledger\LedgerPoster;
 use App\Support\AppPermissions;
 use Database\Seeders\RolePermissionSeeder;
@@ -194,6 +195,14 @@ class CustomerManagementTest extends TestCase
                     ->where('wallet.balance', '15000.00')
                     ->has('wallet.transactions', 1),
             );
+
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), 'provider.test'));
+
+        $this->actingAs($admin, 'web')
+            ->getJson('/customers/' . $customer->id . '/account-binding')
+            ->assertOk()
+            ->assertJsonPath('accountBinding.account_number', '12345678')
+            ->assertJsonPath('accountBinding.service_type', 'CG');
     }
 
     public function test_admin_can_revoke_a_customers_active_session(): void
@@ -261,9 +270,15 @@ class CustomerManagementTest extends TestCase
             ->assertInertia(
                 fn(Assert $page) => $page
                     ->component('Customer/Show')
-                    ->where('accountBinding.account_number', null)
+                    ->where('accountBinding.account_number', '0000007')
                     ->where('accountBinding.address', null),
             );
+
+        Http::assertNothingSent();
+
+        $this->actingAs($admin, 'web')
+            ->getJson('/customers/' . $customer->id . '/account-binding')
+            ->assertStatus(502);
     }
 
     public function test_customer_detail_summarizes_adjustment_credits_and_debits_separately(): void
@@ -317,6 +332,29 @@ class CustomerManagementTest extends TestCase
                 fn(Assert $page) => $page
                     ->component('Customer/Show')
                     ->where('customer.id', $customer->id)
+                    ->where('accountBinding', null)
+                    ->has('transactionPage.data'),
+            );
+    }
+
+    public function test_customer_transaction_search_does_not_lookup_broadband_account(): void
+    {
+        $accountInfo = $this->mock(AccountInfoService::class);
+        $accountInfo->shouldNotReceive('findAccount');
+
+        $admin = Admin::factory()->create();
+        $customer = User::factory()->create([
+            'service_type' => 'CG',
+            'broadband_account_number' => '12345678',
+        ]);
+        Wallet::factory()->create(['user_id' => $customer->id]);
+
+        $this->actingAs($admin, 'web')
+            ->get('/customers/' . $customer->id . '?transactions=all&search=500')
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->component('Customer/Show')
                     ->where('accountBinding', null)
                     ->has('transactionPage.data'),
             );
@@ -471,11 +509,13 @@ class CustomerManagementTest extends TestCase
 
         $this->actingAs($admin, 'web')
             ->get('/customers/' . $customer->id)
-            ->assertInertia(
-                fn(Assert $page) => $page
-                    ->where('accountBinding.account_number', '99999999')
-                    ->where('accountBinding.service_type', 'CG Router'),
-            );
+            ->assertInertia(fn(Assert $page) => $page->where('accountBinding.account_number', '99999999'));
+
+        $this->actingAs($admin, 'web')
+            ->getJson('/customers/' . $customer->id . '/account-binding')
+            ->assertOk()
+            ->assertJsonPath('accountBinding.account_number', '99999999')
+            ->assertJsonPath('accountBinding.service_type', 'CG Router');
 
         $this->actingAs($admin, 'web')
             ->delete('/customers/' . $customer->id . '/accounts')

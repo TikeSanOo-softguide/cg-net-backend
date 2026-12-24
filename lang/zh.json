@@ -689,6 +689,7 @@
         "account_number": "账户号码",
         "account_number_max": "账户号码不能超过 32 个字符。",
         "account_number_required": "请输入账户号码。",
+        "retry": "重试",
         "account_unbound": "宽带账户已解绑",
         "accounts": "账户",
         "active_session": "当前会话",

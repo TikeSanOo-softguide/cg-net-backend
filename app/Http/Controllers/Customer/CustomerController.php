@@ -25,6 +25,7 @@ use App\Services\Ledger\LedgerPoster;
 use App\Services\Transaction\TransactionService;
 use App\Support\PackageLabel;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -134,12 +135,8 @@ class CustomerController extends Controller
         return redirect()->route('customers.show', $customer)->with('success', 'customers.created');
     }
 
-    public function show(
-        Request $request,
-        User $customer,
-        TransactionService $transactions,
-        AccountInfoService $accountInfoService,
-    ): Response {
+    public function show(Request $request, User $customer, TransactionService $transactions): Response
+    {
         $locale = app()->getLocale();
         $activeToken = $customer
             ->tokens()
@@ -282,28 +279,18 @@ class CustomerController extends Controller
                 ];
             });
 
+        $showAllTransactions = $request->string('transactions')->toString() === 'all';
         $accountBinding = null;
 
-        if ($customer->service_type !== null && $customer->broadband_account_number !== null) {
-            $accountNumber = $customer->broadband_account_number;
-            $serviceType = $customer->service_type;
-
+        if (!$showAllTransactions && $customer->service_type !== null && $customer->broadband_account_number !== null) {
             $accountBinding = [
-                'account_number' => $accountNumber,
-                'service_type' => $serviceType,
-                'status' => 'unknown',
+                'account_number' => $customer->broadband_account_number,
+                'service_type' => $customer->service_type,
+                'package_name' => null,
+                'address' => null,
+                'starttime' => null,
+                'endtime' => null,
             ];
-
-            try {
-                $accountBinding = $accountInfoService->findAccount($serviceType, $accountNumber) ?? $accountBinding;
-            } catch (ConnectionException | BroadbandApiException) {
-                $accountBinding['status'] = 'unknown';
-            }
-
-            if ($accountBinding !== null) {
-                $accountBinding['account_number'] = $accountNumber;
-                $accountBinding['service_type'] = $serviceType;
-            }
         }
 
         return Inertia::render('Customer/Show', [
@@ -318,16 +305,7 @@ class CustomerController extends Controller
                     'expires_at' => $activeToken->expires_at,
                 ]
                 : null,
-            'accountBinding' => $accountBinding
-                ? [
-                    'account_number' => $accountBinding['account'] ?? null,
-                    'service_type' => $accountBinding['service_type'] ?? null,
-                    'package_name' => $accountBinding['productName'] ?? null,
-                    'address' => $accountBinding['address'] ?? null,
-                    'starttime' => $accountBinding['starttime'] ?? null,
-                    'endtime' => $accountBinding['endtime'] ?? null,
-                ]
-                : null,
+            'accountBinding' => $accountBinding,
             'packageHistory' => $packageRows->values(),
             'wallet' => [
                 'balance' => $customer->wallet?->balance ?? '0.00',
@@ -364,6 +342,35 @@ class CustomerController extends Controller
                 'statuses' => array_column(LedgerTransactionStatus::cases(), 'value'),
             ],
             'topUpHistory' => $topUpHistory,
+        ]);
+    }
+
+    public function accountBinding(User $customer, AccountInfoService $accountInfoService): JsonResponse
+    {
+        $accountNumber = $customer->broadband_account_number;
+        $serviceType = $customer->service_type;
+
+        if ($accountNumber === null || $accountNumber === '' || $serviceType === null || $serviceType === '') {
+            return response()->json(['accountBinding' => null]);
+        }
+
+        try {
+            $account = $accountInfoService->findAccount($serviceType, $accountNumber);
+        } catch (ConnectionException | BroadbandApiException $exception) {
+            report($exception);
+
+            return response()->json(['message' => 'Unable to load broadband account information.'], 502);
+        }
+
+        return response()->json([
+            'accountBinding' => [
+                'account_number' => $account['account'] ?? $accountNumber,
+                'service_type' => $serviceType,
+                'package_name' => $account['productName'] ?? null,
+                'address' => $account['address'] ?? null,
+                'starttime' => $account['starttime'] ?? null,
+                'endtime' => $account['endtime'] ?? null,
+            ],
         ]);
     }
 
