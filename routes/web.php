@@ -115,7 +115,6 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
         ->middleware('can:customers.update')
         ->name('customers.accounts.unbind');
     Route::post('/customers/{customer}/wallet/adjust', [CustomerController::class, 'adjustWallet'])
-        ->middleware('can:' . AppPermissions::CustomerAdjustBalance)
         ->name('customers.wallet.adjust');
     Route::delete('/customers/{customer}', [CustomerController::class, 'destroy'])
         ->middleware('can:customers.delete')

@@ -131,18 +131,20 @@ export function CustomerProfileCard({
                 'dark:bg-card dark:shadow-[0_8px_24px_rgb(0_0_0/0.28),0_20px_48px_rgb(0_0_0/0.32)]',
             )}
         >
-            <div className="flex flex-col gap-4 border-b border-border/70 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-                <div className="flex min-w-0 items-center gap-3">
+            <div className="flex flex-col gap-4 border-b border-border/70 px-4 py-4 sm:px-5 lg:flex-row lg:items-start lg:justify-between">
+                <div className="flex min-w-0 flex-1 items-start gap-3">
                     <StaffListAvatar username={name} className="size-12 text-sm" />
-                    <div className="min-w-0">
-                        <div className="flex flex-col items-start gap-1">
-                            <h2 className="truncate text-[15px] font-semibold leading-[1.7] text-foreground">{name}</h2>
+                    <div className="min-w-0 flex-1">
+                        <div className="flex min-w-0 flex-col items-start gap-1">
+                            <h2 className="whitespace-normal break-words text-[15px] font-semibold leading-[1.7] text-foreground">
+                                {name}
+                            </h2>
                             <StatusBadge status={status} />
                         </div>
                     </div>
                 </div>
 
-                <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                <div className="flex w-full flex-wrap items-center gap-1.5 lg:w-auto lg:max-w-[60%] lg:justify-end">
                     <Button
                         type="button"
                         size="sm"
@@ -208,7 +210,7 @@ export function CustomerProfileCard({
                     </span>
                 </Fact>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
                 <Fact
                     icon={WalletIcon}
                     label={t('customers.wallet_balance')}

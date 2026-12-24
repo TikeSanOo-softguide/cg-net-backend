@@ -488,14 +488,9 @@ export default function CgNetCatalog({ products, filters }: Props) {
                                     >
                                         {t('packages.cg_net_catalog.type_label')}
                                     </span>
-                                    <div
-                                        className={cn(
-                                            'mt-3 w-full max-w-full overflow-x-auto',
-                                            locale === 'my' && '-translate-y-px',
-                                        )}
-                                    >
+                                    <div className={cn('mt-3 w-full max-w-full', locale === 'my' && '-translate-y-px')}>
                                         <div
-                                            className="flex h-8 w-max flex-nowrap gap-1 rounded-[8px] bg-muted/70 p-0.5 shadow-inner"
+                                            className="flex h-auto w-full flex-wrap gap-1 rounded-[8px] bg-muted/70 p-0.5 shadow-inner"
                                             role="tablist"
                                             aria-labelledby="package-type-filter-label"
                                         >
@@ -883,11 +878,16 @@ function LinesCatalog({
             )}
         >
             <div className="flex flex-col gap-3 border-b border-border/70 bg-card/95 px-4 py-3.5 backdrop-blur sm:px-5 lg:flex-row lg:items-start lg:justify-between">
-                <div className={cn('flex flex-col gap-2 sm:flex-row sm:items-start', toolbarFiltersWrapperClass)}>
+                <div
+                    className={cn(
+                        'flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap lg:flex-1',
+                        toolbarFiltersWrapperClass,
+                    )}
+                >
                     <FormField
                         label={t('packages.cg_net_catalog.search_label')}
                         htmlFor="network-search"
-                        className="sm:w-64"
+                        className="w-full shrink-0 sm:w-60"
                         labelClassName="text-[13px]"
                     >
                         <SearchInput
@@ -899,7 +899,7 @@ function LinesCatalog({
                             size="sm"
                         />
                     </FormField>
-                    <div className="group/field mt-1 flex min-w-0 flex-col">
+                    <div className="group/field mt-1 flex w-full min-w-0 flex-col sm:w-auto sm:max-w-full">
                         <span
                             id="line-type-filter-label"
                             className={cn(
@@ -910,14 +910,9 @@ function LinesCatalog({
                         >
                             {t('packages.cg_net_catalog.type_label')}
                         </span>
-                        <div
-                            className={cn(
-                                'mt-3 w-full max-w-full overflow-x-auto',
-                                locale === 'my' && '-translate-y-px',
-                            )}
-                        >
+                        <div className={cn('mt-3 w-full max-w-full', locale === 'my' && '-translate-y-px')}>
                             <div
-                                className="flex h-8 w-max flex-nowrap gap-1 rounded-[8px] bg-muted/70 p-0.5 shadow-inner"
+                                className="flex h-auto w-full flex-wrap gap-1 rounded-[8px] bg-muted/70 p-0.5 shadow-inner"
                                 role="tablist"
                                 aria-labelledby="line-type-filter-label"
                             >

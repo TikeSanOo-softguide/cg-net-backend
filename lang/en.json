@@ -421,7 +421,7 @@
         },
         "gallery_description": "Manage gallery images.",
         "image": "Image",
-        "image_upload_hint": "JPEG, PNG or WebP.",
+        "image_upload_hint": "JPEG, PNG or JPG.",
         "label": "Label",
         "link_url": "Link URL",
         "name": "Name",

@@ -60,6 +60,7 @@ class RolePermissionSeeder extends Seeder
                             AppPermissions::PackageOrderViewPassword,
                             AppPermissions::TopUpCardViewPin,
                             AppPermissions::CustomerAdjustBalance,
+                            AppPermissions::BillingAdjustBalance,
                         ],
                         true,
                     );
