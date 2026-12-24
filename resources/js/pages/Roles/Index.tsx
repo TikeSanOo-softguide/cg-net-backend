@@ -270,6 +270,10 @@ function RolePermissionPreview({ matrix, permissions }: { matrix: PermissionMatr
                 const selectedCount = group.permissions.filter((permission) =>
                     permissions.includes(permission.name),
                 ).length;
+                const billingWalletPermission =
+                    group.module === 'billing'
+                        ? group.permissions.find((permission) => permission.action === 'adjust_balance')
+                        : undefined;
 
                 return (
                     <div
@@ -293,24 +297,30 @@ function RolePermissionPreview({ matrix, permissions }: { matrix: PermissionMatr
                             </p>
                         </div>
                         {!menuOnly ? (
-                            <div className="grid shrink-0 grid-cols-5 gap-1">
+                            <div className="grid w-max shrink-0 grid-cols-[repeat(5,1.75rem)] gap-1">
                                 {PERMISSION_ACTIONS.map((actions, index) => {
-                                    const permission = group.permissions.find((item) =>
-                                        actions.some((action) => action === item.action),
-                                    );
-                                    if (!permission) {
+                                    const matchingPermissions =
+                                        billingWalletPermission && actions.some((action) => action === 'delete')
+                                            ? [billingWalletPermission]
+                                            : group.permissions.filter(
+                                                  (permission) =>
+                                                      permission !== billingWalletPermission &&
+                                                      actions.some((action) => action === permission.action),
+                                              );
+
+                                    if (matchingPermissions.length === 0) {
                                         return <span key={index} className="size-7" />;
                                     }
 
+                                    const [permission] = matchingPermissions;
                                     const meta = PERMISSION_ACTION_META[permission.action];
                                     const ActionIcon = meta.icon;
                                     const danger = Boolean(meta.danger);
-
                                     const checked = permissions.includes(permission.name);
 
                                     return (
                                         <span
-                                            key={permission.name}
+                                            key={index}
                                             title={`${t(group.labelKey)} · ${t(permission.labelKey)}`}
                                             className={cn(
                                                 'inline-flex size-7 items-center justify-center rounded-[7px] border',
