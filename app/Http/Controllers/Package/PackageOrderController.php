@@ -116,7 +116,7 @@ class PackageOrderController extends Controller
             )
             ->values();
 
-        return Inertia::render('PackageOrders/Index', [
+        $props = [
             'orders' => $orders,
             'search' => $filters['search'],
             'filters' => [
@@ -134,8 +134,13 @@ class PackageOrderController extends Controller
             ],
             'open_order_id' => $filters['open_order_id'],
             'canViewPassword' => $canViewPassword,
-            'return_to' => is_string($returnTo) ? NavigationStack::sanitize($returnTo) : null,
-        ]);
+        ];
+
+        if ($request->query->has('return_to')) {
+            $props['return_to'] = is_string($returnTo) ? NavigationStack::sanitize($returnTo) : null;
+        }
+
+        return Inertia::render('PackageOrders/Index', $props);
     }
 
     public function export(Request $request)

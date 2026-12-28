@@ -666,9 +666,7 @@ export function TopUpCardHistoryTable({
 
 function transactionHref(transactionNo: string): string {
     const query = new URLSearchParams({
-        search: transactionNo,
         open_transaction: transactionNo,
-        return_to: `${window.location.pathname}${window.location.search}`,
     });
 
     return `/billing/transactions?${query.toString()}`;

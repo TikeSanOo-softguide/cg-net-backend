@@ -118,7 +118,7 @@ function amount(value: number, _locale: SupportedLocale): string {
 }
 
 function transactionHref(transactionNo: string): string {
-    const query = new URLSearchParams({ search: transactionNo, open_transaction: transactionNo });
+    const query = new URLSearchParams({ open_transaction: transactionNo });
 
     return `/billing/transactions?${query.toString()}`;
 }
