@@ -3,6 +3,7 @@ import type { AppVersionFormData } from '@/components/settings/app-version/AppVe
 type Translate = (key: string) => string;
 
 const VERSION_RE = /^\d{1,9}(\.\d{1,9}){0,2}$/;
+export const APP_VERSION_RELEASE_NOTES_MAX_LENGTH = 5000;
 
 function compareVersions(a: string, b: string): number {
     const partsA = a.split('.').map(Number);
@@ -72,6 +73,9 @@ export function validateAppVersionField(
             }
             if (value.trim() === '') {
                 return t(`settings.app_version.validation.${field}_required`);
+            }
+            if (value.trim().length > APP_VERSION_RELEASE_NOTES_MAX_LENGTH) {
+                return t(`settings.app_version.validation.${field}_max`);
             }
             break;
         }

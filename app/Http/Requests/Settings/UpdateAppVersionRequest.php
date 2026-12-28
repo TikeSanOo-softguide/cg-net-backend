@@ -27,9 +27,9 @@ class UpdateAppVersionRequest extends FormRequest
             'minimum_version' => ['required', 'string', 'max:20'],
             'download_url' => ['required', 'url', 'max:2048'],
 
-            'release_notes_en' => ['required', 'string'],
-            'release_notes_zh' => ['required', 'string'],
-            'release_notes_my' => ['required', 'string'],
+            'release_notes_en' => ['required', 'string', 'max:5000'],
+            'release_notes_zh' => ['required', 'string', 'max:5000'],
+            'release_notes_my' => ['required', 'string', 'max:5000'],
 
             'force_update' => ['required', 'boolean'],
             'status' => ['required', 'in:active,inactive'],
