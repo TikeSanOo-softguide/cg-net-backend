@@ -91,6 +91,29 @@ class CmsManagementTest extends TestCase
             );
     }
 
+    public function test_admins_can_filter_promotions_by_expired_status(): void
+    {
+        $admin = Admin::factory()->create();
+        $expiredPromotion = Promotion::factory()->create([
+            'title_en' => 'Expired promotion',
+            'end_date' => today()->subDay()->toDateString(),
+        ]);
+        Promotion::factory()->create([
+            'title_en' => 'Active promotion',
+            'end_date' => today()->addDay()->toDateString(),
+        ]);
+
+        $this->actingAs($admin, 'web')
+            ->get('/cms/promotions?status=expired')
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('filters.status', 'expired')
+                    ->has('items.data', 1)
+                    ->where('items.data.0.id', $expiredPromotion->id),
+            );
+    }
+
     public function test_news_can_be_filtered_by_created_at_date_range(): void
     {
         $admin = Admin::factory()->create();

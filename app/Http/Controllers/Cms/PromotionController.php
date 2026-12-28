@@ -25,7 +25,23 @@ class PromotionController extends Controller
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
         ]);
+        $status = $request->string('status')->toString();
+        $today = today()->toDateString();
         $query = Promotion::query()
+            ->when(
+                $status === 'expired',
+                fn($query) => $query->whereDate('end_date', '<', $today),
+            )
+            ->when(
+                in_array($status, ['active', 'inactive'], true),
+                function ($query) use ($status, $today): void {
+                    $query
+                        ->where('is_active', $status === 'active')
+                        ->where(function ($query) use ($today): void {
+                            $query->whereNull('end_date')->orWhereDate('end_date', '>=', $today);
+                        });
+                },
+            )
             ->when(
                 ($dateFilters['from'] ?? '') !== '',
                 fn($query) => $query->whereDate('start_date', '>=', $dateFilters['from']),
@@ -39,7 +55,6 @@ class PromotionController extends Controller
             $query,
             ['title_en', 'title_my', 'title_zh'],
             ['title_en', 'title_my', 'title_zh', 'start_date', 'end_date', 'created_at'],
-            statusColumn: 'is_active',
         );
 
         return Inertia::render('Cms/promotion/Index', [

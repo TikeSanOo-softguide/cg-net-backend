@@ -22,11 +22,22 @@ export function validateWalletAdjustField(
         if (amount < 1) {
             return t('customers.wallet_adjust.amount_min');
         }
+        if (amount > 10000) {
+            return t('customers.wallet_adjust.amount_max');
+        }
 
         return undefined;
     }
 
-    return data.note.trim() ? undefined : t('customers.wallet_adjust.note_required');
+    const note = data.note.trim();
+    if (!note) {
+        return t('customers.wallet_adjust.note_required');
+    }
+    if (Array.from(note).length > 500) {
+        return t('customers.wallet_adjust.note_max');
+    }
+
+    return undefined;
 }
 
 export function validateWalletAdjustForm(
