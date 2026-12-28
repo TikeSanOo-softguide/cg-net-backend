@@ -126,6 +126,15 @@ export function PermissionMatrix({ groups, value, onChange, locked = false }: Pe
         }
 
         if (value.includes(name)) {
+            const permission = group?.permissions.find((item) => item.name === name);
+
+            if (group && permission?.action === 'view') {
+                const groupPermissions = new Set([group.menuPermission, ...group.permissions.map((item) => item.name)]);
+                onChange(value.filter((item) => !groupPermissions.has(item)));
+
+                return;
+            }
+
             onChange(value.filter((item) => item !== name));
 
             return;
@@ -139,7 +148,12 @@ export function PermissionMatrix({ groups, value, onChange, locked = false }: Pe
             return;
         }
 
-        if (value.includes(group.menuPermission)) {
+        const viewPermission = group.permissions.find((permission) => permission.action === 'view');
+        const menuEnabled =
+            value.includes(group.menuPermission) &&
+            (isMenuOnlyPermissionGroup(group) || Boolean(viewPermission && value.includes(viewPermission.name)));
+
+        if (menuEnabled) {
             onChange(
                 value.filter(
                     (item) =>
@@ -151,9 +165,7 @@ export function PermissionMatrix({ groups, value, onChange, locked = false }: Pe
             return;
         }
 
-        const viewPermissions = isMenuOnlyPermissionGroup(group) ? group.permissions.map(({ name }) => name) : [];
-
-        onChange([...new Set([...value, group.menuPermission, ...viewPermissions])]);
+        onChange([...new Set([...value, group.menuPermission, ...group.permissions.map(({ name }) => name)])]);
     };
 
     return (
@@ -162,7 +174,10 @@ export function PermissionMatrix({ groups, value, onChange, locked = false }: Pe
                 const menuOnly = isMenuOnlyPermissionGroup(group);
                 const names = group.permissions.map((permission) => permission.name);
                 const selectedCount = names.filter((name) => value.includes(name)).length;
-                const menuEnabled = value.includes(group.menuPermission);
+                const viewPermission = group.permissions.find((permission) => permission.action === 'view');
+                const menuEnabled =
+                    value.includes(group.menuPermission) &&
+                    (menuOnly || Boolean(viewPermission && value.includes(viewPermission.name)));
                 const Icon = permissionModuleIcon(group.module);
 
                 return (
