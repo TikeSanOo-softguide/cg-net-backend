@@ -1362,6 +1362,8 @@
     "packages": {
         "addon": "Add-ons",
         "addons": {
+            "delete_title": "Delete this addon?",
+            "delete_description": "This add-on will be removed from the add-ons list.",
             "bulk_delete_title": "Delete selected addons?",
             "bulk_deleted": "Selected addons deleted",
             "create": "Create add-on",

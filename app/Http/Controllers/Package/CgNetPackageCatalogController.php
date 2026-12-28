@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Package;
 use App\Enums\ActivityLogEvent;
 use App\Enums\ActivityLogName;
 use App\Http\Controllers\Controller;
+use App\Models\Addon;
 use App\Models\CgNetProduct;
 use App\Services\Package\CgNetPackageCatalog;
 use App\Services\Package\CgNetPackageCatalogSync;
@@ -67,6 +68,20 @@ class CgNetPackageCatalogController extends Controller
                 'visibility' => $filters['visibility'] ?? 'all',
                 'special' => $filters['special'] ?? 'all',
             ],
+            'addons' => Addon::query()
+                ->orderBy('name_en')
+                ->get(['id', 'name_en', 'name_my', 'name_zh', 'price'])
+                ->map(
+                    fn(Addon $addon): array => [
+                        'id' => $addon->id,
+                        'name_en' => $addon->name_en,
+                        'name_my' => $addon->name_my,
+                        'name_zh' => $addon->name_zh,
+                        'price' => (float) $addon->price,
+                    ],
+                )
+                ->values()
+                ->all(),
         ]);
     }
 
