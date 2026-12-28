@@ -40,6 +40,7 @@ import { formControlStateClass } from '@/lib/form-control';
 import { formatTopUpAmount, formatTopUpNumber, TOP_UP_CARD_CURRENCY } from '@/lib/top-up-cards';
 import { cn, formatDateTime, formatNumberWithCommas } from '@/lib/utils';
 import { formatPhoneInternational } from '@/lib/phone';
+import { navigationPushHeaders } from '@/lib/navigation-stack';
 
 type Customer = {
     id: number;
@@ -178,6 +179,7 @@ function DetailItem({
     className,
     secondary,
     status,
+    headers,
 }: {
     label: string;
     value: string | number | null | undefined;
@@ -189,6 +191,7 @@ function DetailItem({
     className?: string;
     secondary?: ReactNode;
     status?: string;
+    headers?: Record<string, string>;
 }) {
     return (
         <div className={cn('rounded-xl border border-border/60 bg-muted/20 p-3.5', className)}>
@@ -202,6 +205,7 @@ function DetailItem({
                     ) : href && value !== null && value !== undefined && value !== '' ? (
                         <Link
                             href={href}
+                            headers={headers}
                             className={cn(
                                 'min-w-0 text-primary underline-offset-4 hover:underline',
                                 bold && 'font-semibold',
@@ -244,7 +248,6 @@ export function TransactionsTable({
     const [dateError, setDateError] = useState<string>();
     const debounce = useRef<number>(0);
     const transactionToOpen = new URLSearchParams(window.location.search).get('open_transaction');
-    const transactionIdToOpen = new URLSearchParams(window.location.search).get('open_transaction_id');
     const canExport = can('system.export') && can(embeddedCustomer ? 'customers.view' : 'billing.view');
     const canAdjust = can('billing.adjust_balance');
     const canAdjustSelectedTransaction = Boolean(
@@ -252,17 +255,33 @@ export function TransactionsTable({
     );
     const displayedNote = selected?.note ?? (selected?.type === 'refund' ? selected.reversal_of_note : null);
 
+    const closeTransactionDetails = () => {
+        setSelected(null);
+
+        const currentUrl = new URL(window.location.href);
+        const hadOpenTransaction = currentUrl.searchParams.has('open_transaction');
+
+        if (!hadOpenTransaction) {
+            return;
+        }
+
+        currentUrl.searchParams.delete('open_transaction');
+        router.visit(`${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`, {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+        });
+    };
+
     useEffect(() => setSearch(filters.search), [filters.search]);
     useEffect(() => setFrom(filters.from), [filters.from]);
     useEffect(() => setTo(filters.to), [filters.to]);
     useEffect(() => {
         const transaction = transactions.data.find(
-            (row) =>
-                row.transaction_no === transactionToOpen ||
-                (transactionIdToOpen !== null && String(row.id) === transactionIdToOpen),
+            (row) => row.transaction_no === transactionToOpen,
         );
         if (transaction) setSelected(transaction);
-    }, [transactionIdToOpen, transactionToOpen, transactions.data]);
+    }, [transactionToOpen, transactions.data]);
     useEffect(() => () => window.clearTimeout(debounce.current), []);
 
     const updateSearch = (value: string) => {
@@ -310,7 +329,7 @@ export function TransactionsTable({
     };
 
     function transactionHref(transactionNo: string): string {
-        const query = new URLSearchParams({ search: transactionNo, open_transaction: transactionNo });
+        const query = new URLSearchParams({ open_transaction: transactionNo });
 
         return `/billing/transactions?${query.toString()}`;
     }
@@ -622,7 +641,7 @@ export function TransactionsTable({
             <FormDialog
                 open={selected !== null}
                 onOpenChange={(open) => {
-                    if (!open) setSelected(null);
+                    if (!open) closeTransactionDetails();
                 }}
                 title={t('transactions.detail')}
                 description={t('transactions.detail_description')}
@@ -662,6 +681,7 @@ export function TransactionsTable({
                                         label={t('transactions.detail_fields.reversal_of')}
                                         value={selected.reversal_of}
                                         href={selected.reversal_of ? transactionHref(selected.reversal_of) : undefined}
+                                        headers={navigationPushHeaders}
                                         copyable
                                         mono
                                     />
@@ -675,6 +695,7 @@ export function TransactionsTable({
                                                 ? transactionHref(selected.related_transaction.transaction_no)
                                                 : undefined
                                         }
+                                        headers={navigationPushHeaders}
                                         copyable
                                         mono
                                     />
@@ -699,7 +720,6 @@ export function TransactionsTable({
                                             selected.related.bill_payment_id
                                                 ? `/billing/bill-payments?${new URLSearchParams({
                                                       payment_id: String(selected.related.bill_payment_id),
-                                                      return_to: `${window.location.pathname}${window.location.search}`,
                                                   }).toString()}`
                                                 : undefined
                                         }
@@ -863,7 +883,6 @@ export function TransactionsTable({
 function packageOrderHref(packageOrderId: number): string {
     const query = new URLSearchParams({
         open_package_order: String(packageOrderId),
-        return_to: `${window.location.pathname}${window.location.search}`,
     });
 
     return `/billing/package-orders?${query.toString()}`;

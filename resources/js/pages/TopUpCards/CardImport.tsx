@@ -144,6 +144,7 @@ export default function CardImportPage({
     const { t } = useTranslation();
     const { flash } = usePage<PageProps>().props;
     const [importError, setImportError] = useState<ImportError | null>(null);
+    const [importErrorOpen, setImportErrorOpen] = useState(false);
     const [importSubmitting, setImportSubmitting] = useState(false);
     const [batchFilter, setBatchFilter] = useState(filters.batch);
     const [statusFilter, setStatusFilter] = useState(filters.status);
@@ -209,6 +210,7 @@ export default function CardImportPage({
     useEffect(() => {
         if (flash?.import_error) {
             setImportError(flash.import_error);
+            setImportErrorOpen(true);
         }
     }, [flash?.import_error_token]);
 
@@ -232,6 +234,7 @@ export default function CardImportPage({
                 key: importProgress.message,
                 replace: importProgress.message_replace,
             });
+            setImportErrorOpen(true);
         }
     }, [importProgress?.status, importProgress?.message, importProgress?.total_cards, t]);
 
@@ -312,6 +315,7 @@ export default function CardImportPage({
                 preserveScroll: true,
                 onStart: () => {
                     setImportError(null);
+                    setImportErrorOpen(false);
                 },
                 onFinish: () => {
                     setImportSubmitting(false);
@@ -419,14 +423,17 @@ export default function CardImportPage({
                 )}
             </PageContent>
             <Dialog
-                open={importError !== null}
+                open={importErrorOpen}
                 onOpenChange={(open) => {
-                    if (!open) {
-                        setImportError(null);
-                    }
+                    setImportErrorOpen(open);
                 }}
             >
-                <DialogContent dismissOnOutsideClick dismissOnEscape className="w-[min(100%-2rem,520px)]">
+                <DialogContent
+                    dismissOnOutsideClick
+                    dismissOnEscape
+                    overlayClassName="fixed inset-0 z-[100] h-dvh w-full bg-[#173236]/40 backdrop-blur-[4px]"
+                    className="z-[101] w-[min(100%-2rem,520px)]"
+                >
                     <DialogHeader className="text-left">
                         <DialogTitle className="flex items-center gap-2 text-danger">
                             <CircleAlertIcon className="size-5" />
