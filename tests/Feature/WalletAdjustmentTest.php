@@ -61,6 +61,34 @@ class WalletAdjustmentTest extends TestCase
         $this->assertSame(LedgerTransactionStatus::Completed, $adjustment->status);
     }
 
+    public function test_wallet_adjustment_amount_cannot_exceed_ten_thousand(): void
+    {
+        $admin = $this->adminWithWalletAdjustmentPermission();
+        $customer = User::factory()->create();
+        $wallet = Wallet::factory()->create(['user_id' => $customer->id, 'balance' => 1000]);
+
+        $this->actingAs($admin, 'web')
+            ->post("/customers/{$customer->id}/wallet/adjust", [
+                'direction' => 'credit',
+                'amount' => 10000,
+                'note' => 'At the limit',
+            ])
+            ->assertSessionHas('success', 'customers.wallet_adjust.success');
+
+        $this->actingAs($admin, 'web')
+            ->from("/customers/{$customer->id}")
+            ->post("/customers/{$customer->id}/wallet/adjust", [
+                'direction' => 'credit',
+                'amount' => 10001,
+                'note' => 'Over the limit',
+            ])
+            ->assertRedirect("/customers/{$customer->id}")
+            ->assertSessionHasErrors('amount');
+
+        $this->assertSame(11000, (int) $wallet->fresh()->balance);
+        $this->assertDatabaseCount('ledger_transactions', 1);
+    }
+
     public function test_wallet_adjustment_permission_can_adjust_customer_wallet(): void
     {
         $admin = $this->adminWithWalletAdjustmentPermission();

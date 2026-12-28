@@ -792,6 +792,7 @@
             "action": "Adjust balance",
             "amount": "Amount",
             "amount_integer": "Amount must be a whole number.",
+            "amount_max": "Amount cannot exceed 10,000.",
             "amount_min": "Amount must be at least 1.",
             "amount_required": "Please enter an amount.",
             "credit": "Credit (add balance)",
@@ -801,6 +802,7 @@
             "direction": "Direction",
             "no_wallet": "This customer does not have a wallet.",
             "note": "Reason",
+            "note_max": "The reason cannot exceed 500 characters.",
             "note_placeholder": "Why is this adjustment needed?",
             "note_required": "Please enter a reason.",
             "related_mismatch": "Related transaction must belong to this customer.",
@@ -2180,6 +2182,7 @@
             "type_message": "Type a message...",
             "unread": "Unread",
             "unassigned": "Unassigned",
+            "user_joined": ":name joined the conversation.",
             "waiting_for_agent": "Please wait for an agent to join the conversation."
         },
         "chatbot_flows": {
