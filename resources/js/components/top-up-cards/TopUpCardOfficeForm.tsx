@@ -190,7 +190,6 @@ export function TopUpCardOfficeForm({ item, onClose }: TopUpCardOfficeFormProps)
                                         <Textarea
                                             id={`office-${field}`}
                                             rows={2}
-                                            maxLength={255}
                                             value={form.data[field]}
                                             aria-invalid={Boolean(error)}
                                             onBlur={() => markTouched(field)}

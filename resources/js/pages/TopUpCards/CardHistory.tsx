@@ -9,7 +9,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useReturnTo } from '@/hooks/useReturnTo';
 import { CardHistoryFilters, type TopUpCardRow } from '@/lib/top-up-cards';
-import { Ban, CalendarX, ClipboardCheck, CreditCard, TicketIcon } from 'lucide-react';
+import { Ban, CalendarX, CircleDot, ClipboardCheck, CreditCard, TicketIcon } from 'lucide-react';
 import { StatCard } from '@/components/StatCard';
 import { TopUpCardHistoryTable, type CardHistoryExportStatus } from '@/components/top-up-cards/TopUpCardHistoryTable';
 
@@ -106,6 +106,13 @@ export default function CardHistory({ cards, batches, canViewPins, amounts, offi
             icon: TicketIcon,
         },
         {
+            key: 'cards.blocked',
+            title: t('top_up_cards.statuses.blocked'),
+            value: `${stats.blocked_value.toLocaleString()} Points`,
+            detail: t('top_up_cards.card_count_detail').replace(':count', stats.blocked.toLocaleString()),
+            icon: Ban,
+        },
+        {
             key: 'cards.expired',
             title: t('top_up_cards.statuses.expired'),
             value: `${stats.expired_value.toLocaleString()} Points`,
@@ -113,11 +120,11 @@ export default function CardHistory({ cards, batches, canViewPins, amounts, offi
             icon: CalendarX,
         },
         {
-            key: 'cards.blocked',
-            title: t('top_up_cards.statuses.blocked'),
-            value: `${stats.blocked_value.toLocaleString()} Points`,
-            detail: t('top_up_cards.card_count_detail').replace(':count', stats.blocked.toLocaleString()),
-            icon: Ban,
+            key: 'cards.pending',
+            title: t('top_up_cards.statuses.pending'),
+            value: `${stats.pending_value.toLocaleString()} Points`,
+            detail: t('top_up_cards.card_count_detail').replace(':count', stats.pending.toLocaleString()),
+            icon: CircleDot,
         },
     ];
 
