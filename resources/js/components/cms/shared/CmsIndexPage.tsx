@@ -33,7 +33,7 @@ type CmsIndexPageProps<T extends { id: number }> = {
     items: Paginated<T>;
     filters: CmsFilters;
     columns: DataTableColumn<T>[];
-    statusFilter?: 'active' | 'news';
+    statusFilter?: 'active' | 'news' | 'promotion';
     searchPlaceholderKey?: string;
     onCreate?: () => void;
     onEdit?: (row: T) => void;
@@ -124,6 +124,7 @@ export function CmsIndexPage<T extends { id: number }>({
             : [
                   { value: 'active', label: t('status.active') },
                   { value: 'inactive', label: t('status.inactive') },
+                  ...(statusFilter === 'promotion' ? [{ value: 'expired', label: t('status.expired') }] : []),
               ];
 
     const filterControls: ReactNode = (

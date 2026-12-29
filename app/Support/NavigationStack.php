@@ -22,6 +22,8 @@ final class NavigationStack
 
     public const POP = 'pop';
 
+    public const PUSH = 'push';
+
     private const SESSION_KEY = 'navigation.stack';
 
     private const PREVIEW_KEY = 'navigation.stack.preview';
@@ -184,6 +186,14 @@ final class NavigationStack
 
         if ($intent === self::RESET) {
             return [$current];
+        }
+
+        if ($intent === self::PUSH) {
+            if ($stack !== [] && $stack[array_key_last($stack)] === $current) {
+                return $stack;
+            }
+
+            return array_slice([...$stack, $current], -self::MAX_DEPTH);
         }
 
         $top = $stack === [] ? null : $stack[array_key_last($stack)];

@@ -80,13 +80,19 @@ export function validateOfficeField(field: OfficeField, data: OfficeFormValues, 
     const isRequired = isName || isAddress || field === 'phone_num1';
 
     if (isRequired && value === '') {
-        return t(`top_up_cards.validation.office_${isName ? 'name' : isAddress ? 'address' : 'phone'}_required`);
+        if (isName) {
+            return t(`top_up_cards.validation.office_${field}_required`);
+        }
+        if (isAddress) {
+            return t(`top_up_cards.validation.office_${field}_required`);
+        }
+        return t('top_up_cards.validation.office_phone_required');
     }
     if (isName && value.length > 50) {
-        return t('top_up_cards.validation.office_name_max');
+        return t(`top_up_cards.validation.office_${field}_max`);
     }
     if (isAddress && value.length > 255) {
-        return t('top_up_cards.validation.office_address_max');
+        return t(`top_up_cards.validation.office_${field}_max`);
     }
     if (field.startsWith('phone_num') && value.length > 16) {
         return t('top_up_cards.validation.office_phone_max');

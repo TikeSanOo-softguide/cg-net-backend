@@ -33,9 +33,19 @@ class AddonController extends Controller
             'price' => $data['price'],
             'image_url' => $data['image_url'],
         ]);
-        activity(ActivityLogName::Addon->value)->causedBy($request->user())->performedOn($addon)->event(ActivityLogEvent::Created->value)->log('addon_created');
+        activity(ActivityLogName::Addon->value)
+            ->causedBy($request->user())
+            ->performedOn($addon)
+            ->event(ActivityLogEvent::Created->value)
+            ->log('addon_created');
 
-        return redirect()->route('packages.index')->with('success', 'packages.addons.created');
+        return redirect()
+            ->route(
+                $request->input('return_to') === 'cg-net-products'
+                    ? 'packages.cg-net-products.index'
+                    : 'packages.index',
+            )
+            ->with('success', 'packages.addons.created');
     }
 
     public function update(UpdateAddonsRequest $request, Addon $addon): RedirectResponse
@@ -59,9 +69,19 @@ class AddonController extends Controller
             'image_url' => $data['image_url'],
         ]);
 
-        activity(ActivityLogName::Addon->value)->causedBy($request->user())->performedOn($addon)->event(ActivityLogEvent::Updated->value)->log('addon_updated');
+        activity(ActivityLogName::Addon->value)
+            ->causedBy($request->user())
+            ->performedOn($addon)
+            ->event(ActivityLogEvent::Updated->value)
+            ->log('addon_updated');
 
-        return redirect()->route('packages.index')->with('success', 'packages.addons.updated');
+        return redirect()
+            ->route(
+                $request->input('return_to') === 'cg-net-products'
+                    ? 'packages.cg-net-products.index'
+                    : 'packages.index',
+            )
+            ->with('success', 'packages.addons.updated');
     }
 
     public function destroy(Request $request, Addon $addon): RedirectResponse
@@ -74,7 +94,13 @@ class AddonController extends Controller
             ->event(ActivityLogEvent::Deleted->value)
             ->log('addon_deleted');
 
-        return redirect()->route('packages.index')->with('success', 'packages.addons.deleted');
+        return redirect()
+            ->route(
+                $request->input('return_to') === 'cg-net-products'
+                    ? 'packages.cg-net-products.index'
+                    : 'packages.index',
+            )
+            ->with('success', 'packages.addons.deleted');
     }
 
     public function bulkDestroy(Request $request): RedirectResponse

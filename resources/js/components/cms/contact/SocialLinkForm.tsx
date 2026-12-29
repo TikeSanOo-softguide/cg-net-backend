@@ -5,6 +5,7 @@ import { LinkIcon } from 'lucide-react';
 import { CmsFormShell } from '@/components/cms/shared/CmsFormShell';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useTranslation } from '@/hooks/useTranslation';
 import { cmsModalVisit } from '@/lib/cms-modal';
 import {
@@ -24,12 +25,13 @@ export type SocialLinkItem = {
 
 type SocialLinkFormProps = {
     item: SocialLinkItem | null;
+    platforms: string[];
     onClose: () => void;
 };
 
 export type SocialLinkFormData = Pick<SocialLinkItem, 'platform' | 'url'>;
 
-export function SocialLinkForm({ item, onClose }: SocialLinkFormProps) {
+export function SocialLinkForm({ item, platforms, onClose }: SocialLinkFormProps) {
     const { t } = useTranslation();
     const form = useForm<SocialLinkFormData>({
         platform: item?.platform ?? '',
@@ -40,6 +42,7 @@ export function SocialLinkForm({ item, onClose }: SocialLinkFormProps) {
         platform: false,
         url: false,
     });
+    const platformOptions = item && !platforms.includes(item.platform) ? [...platforms, item.platform] : platforms;
 
     const markTouched = (field: keyof SocialLinkFormData) => {
         setTouched((current) => ({ ...current, [field]: true }));
@@ -102,20 +105,26 @@ export function SocialLinkForm({ item, onClose }: SocialLinkFormProps) {
                 error={fieldError('platform')}
                 icon={LinkIcon}
                 required
+                className="sm:col-span-2"
             >
-                <Input
-                    id="social-platform"
+                <Select
                     value={form.data.platform}
-                    aria-invalid={Boolean(fieldError('platform'))}
-                    maxLength={50}
-                    placeholder="Facebook, TikTok, Website"
-                    onBlur={() => markTouched('platform')}
-                    onChange={(event) => {
-                        const value = event.target.value;
+                    onValueChange={(value) => {
                         markTouched('platform');
                         setField('platform', value);
                     }}
-                />
+                >
+                    <SelectTrigger id="social-platform" aria-invalid={Boolean(fieldError('platform'))}>
+                        <SelectValue placeholder={t('cms.contact.select_platform')} />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {platformOptions.map((platform) => (
+                            <SelectItem key={platform} value={platform}>
+                                {platform}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
             </FormField>
             <FormField
                 label={t('cms.contact.url')}

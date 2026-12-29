@@ -26,7 +26,7 @@ class AdjustCustomerWalletRequest extends FormRequest
     {
         return [
             'direction' => ['required', Rule::in(['credit', 'debit'])],
-            'amount' => ['required', 'integer', 'min:1'],
+            'amount' => ['required', 'integer', 'min:1', 'max:10000'],
             'note' => ['required', 'string', 'max:500'],
             'related_transaction_id' => ['nullable', 'integer', 'exists:ledger_transactions,id'],
         ];

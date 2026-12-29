@@ -2,7 +2,6 @@ import type { SocialLinkFormData } from '@/components/cms/contact/SocialLinkForm
 
 type Translate = (key: string) => string;
 
-export const SOCIAL_LINK_PLATFORM_MAX_LENGTH = 50;
 export const SOCIAL_LINK_URL_MAX_LENGTH = 2048;
 
 export function getSocialLinkValidationError(
@@ -24,13 +23,15 @@ export function getSocialLinkValidationError(
         (message.includes('unique') || message.includes('already been taken') || message.includes('already been added'))
     ) {
         rule = 'unique';
-    } else if (message.includes('string')) {
+    } else if (field !== 'platform' && message.includes('string')) {
         rule = 'string';
-    } else if (
+    } else if (field === 'platform' && message.includes('invalid')) {
+        rule = 'invalid';
+    } else if (field !== 'platform' && (
         message.includes('may not be greater than') ||
         message.includes('must not be greater than') ||
         message.includes('maximum')
-    ) {
+    )) {
         rule = 'max';
     } else if (field === 'url' && message.includes('valid url')) {
         rule = 'invalid';
@@ -50,9 +51,11 @@ export function validateSocialLinkField(
         return t(`cms.contact.validation.${field}_required`);
     }
 
-    const maxLength = field === 'platform' ? SOCIAL_LINK_PLATFORM_MAX_LENGTH : SOCIAL_LINK_URL_MAX_LENGTH;
-    if (data[field].length > maxLength) {
-        return t(`cms.contact.validation.${field}_max`).replace(':max', String(maxLength));
+    if (field === 'platform') {
+        return undefined;
+    }
+    if (data[field].length > SOCIAL_LINK_URL_MAX_LENGTH) {
+        return t(`cms.contact.validation.${field}_max`).replace(':max', String(SOCIAL_LINK_URL_MAX_LENGTH));
     }
 
     if (field === 'url') {

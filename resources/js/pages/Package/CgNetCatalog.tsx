@@ -9,13 +9,17 @@ import {
     LoaderCircleIcon,
     PackageIcon,
     PencilIcon,
+    PlusIcon,
     RefreshCwIcon,
     SaveIcon,
     SquarePenIcon,
     StarIcon,
+    Trash2Icon,
     XIcon,
 } from 'lucide-react';
 
+import { ToolbarIconButton } from '@/components/data-table/toolbar';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { SearchInput } from '@/components/SearchInput';
 import { TableActionButton } from '@/components/TableActionButton';
 import { PageContent } from '@/components/PageContent';
@@ -41,10 +45,17 @@ import { CG_NET_PACKAGE_NAME_MAX_LENGTH, validateCgNetPackageName } from '@/lib/
 import { formatTopUpNumber, TOP_UP_CARD_CURRENCY } from '@/lib/top-up-cards';
 import { cn } from '@/lib/utils';
 import { useOptionalThemeSettings } from '@/providers/ThemeSettingsProvider';
+import {
+    addonNameFields,
+    getAddonNameError,
+    getAddonPriceError,
+    validateAddonName,
+    validateAddonPrice,
+} from './cgnet-catalog-validation';
 import type { PageProps } from '@/types';
 
 type ProductType = 'CG_NET' | 'FTTH' | 'CG';
-type CatalogSection = 'lines' | 'packages';
+type CatalogSection = 'lines' | 'packages' | 'addons';
 
 type Product = {
     id: number;
@@ -72,8 +83,17 @@ type Product = {
     last_synced_at: string | null;
 };
 
+type Addon = {
+    id: number;
+    name_en: string;
+    name_my: string;
+    name_zh: string;
+    price: number;
+};
+
 type Props = {
     products: Product[];
+    addons: Addon[];
     filters: {
         search: string;
         type: ProductType | 'all';
@@ -157,10 +177,12 @@ function trimLocalizedName(value: string | null): string | null {
     return trimmed === '' ? null : trimmed;
 }
 
-export default function CgNetCatalog({ products, filters }: Props) {
+export default function CgNetCatalog({ products, addons, filters }: Props) {
     const { t, locale } = useTranslation();
     const can = useCan();
+    const canCreate = can('packages.create');
     const canUpdate = can('packages.update');
+    const canDelete = can('packages.delete');
     const themeSettings = useOptionalThemeSettings();
     const { flash } = usePage<PageProps>().props;
     const [selectedSection, setSelectedSection] = useState<CatalogSection>('packages');
@@ -394,7 +416,7 @@ export default function CgNetCatalog({ products, filters }: Props) {
             <PageContent>
                 <PageHeader
                     actions={
-                        canUpdate ? (
+                        canUpdate && selectedSection !== 'addons' ? (
                             <Button
                                 type="button"
                                 size="sm"
@@ -450,10 +472,29 @@ export default function CgNetCatalog({ products, filters }: Props) {
                             />
                             <span className="text-sm font-medium">{t('packages.cg_net_catalog.packages_tab')}</span>
                         </label>
+                        <label className="mr-6 flex cursor-pointer items-center gap-2">
+                            <input
+                                type="radio"
+                                name="cg-net-catalog-section"
+                                value="addons"
+                                checked={selectedSection === 'addons'}
+                                onChange={() => setSelectedSection('addons')}
+                                className="size-4 accent-primary"
+                            />
+                            <span className="text-sm font-medium">{t('packages.addons.title')}</span>
+                        </label>
                     </div>
                 </section>
 
-                {selectedSection === 'packages' ? (
+                {selectedSection === 'addons' ? (
+                    <AddonsCatalog
+                        addons={addons}
+                        radiusClass={radiusClass}
+                        canCreate={canCreate}
+                        canUpdate={canUpdate}
+                        canDelete={canDelete}
+                    />
+                ) : selectedSection === 'packages' ? (
                     <Card
                         className={cn(
                             radiusClass,
@@ -771,6 +812,606 @@ export default function CgNetCatalog({ products, filters }: Props) {
                 )}
             </PageContent>
         </>
+    );
+}
+
+function AddonsCatalog({
+    addons,
+    radiusClass,
+    canCreate,
+    canUpdate,
+    canDelete,
+}: {
+    addons: Addon[];
+    radiusClass: string;
+    canCreate: boolean;
+    canUpdate: boolean;
+    canDelete: boolean;
+}) {
+    const { t, locale } = useTranslation();
+    const [addonSearch, setAddonSearch] = useState('');
+    const [creatingAddon, setCreatingAddon] = useState(false);
+    const [addonToDelete, setAddonToDelete] = useState<Addon | null>(null);
+    const [deletingAddon, setDeletingAddon] = useState(false);
+    const [savingAll, setSavingAll] = useState(false);
+    const [dirtyAddonIds, setDirtyAddonIds] = useState<Set<number>>(() => new Set());
+    const addonRowActions = useRef(new Map<number, AddonRowActions>());
+    const normalizedSearch = addonSearch.trim().toLowerCase();
+    const filteredAddons = addons
+        .filter((addon) =>
+            !normalizedSearch
+                ? true
+                : [addon.name_en, addon.name_my, addon.name_zh].some((name) =>
+                      name.toLowerCase().includes(normalizedSearch),
+                  ),
+        )
+        .sort((left, right) => {
+            const leftName = locale === 'my' ? left.name_my : locale === 'zh' ? left.name_zh : left.name_en;
+            const rightName = locale === 'my' ? right.name_my : locale === 'zh' ? right.name_zh : right.name_en;
+
+            return leftName.localeCompare(rightName);
+        });
+
+    const updateAddonRowState = useCallback((id: number, isDirty: boolean, actions: AddonRowActions | null) => {
+        if (isDirty && actions) {
+            addonRowActions.current.set(id, actions);
+        } else {
+            addonRowActions.current.delete(id);
+        }
+
+        setDirtyAddonIds((current) => {
+            if (current.has(id) === isDirty) {
+                return current;
+            }
+
+            const next = new Set(current);
+            if (isDirty) {
+                next.add(id);
+            } else {
+                next.delete(id);
+            }
+
+            return next;
+        });
+    }, []);
+
+    const discardAll = () => {
+        if (!canUpdate || savingAll) {
+            return;
+        }
+
+        Array.from(dirtyAddonIds).forEach((id) => addonRowActions.current.get(id)?.discard());
+    };
+
+    const saveAll = () => {
+        if (!canUpdate || savingAll) {
+            return;
+        }
+
+        const actions = Array.from(dirtyAddonIds)
+            .map((id) => addonRowActions.current.get(id))
+            .filter((action): action is AddonRowActions => action !== undefined);
+
+        if (actions.length === 0 || actions.map((action) => action.validate()).some((valid) => !valid)) {
+            return;
+        }
+
+        setSavingAll(true);
+        let nextActionIndex = 0;
+        const saveNext = () => {
+            const action = actions[nextActionIndex++];
+            if (!action) {
+                setSavingAll(false);
+                return;
+            }
+
+            action.save(saveNext);
+        };
+
+        saveNext();
+    };
+
+    return (
+        <Card
+            className={cn(
+                radiusClass,
+                'overflow-hidden gap-0 border-0 py-0 shadow-[0_4px_16px_rgb(23_50_54/0.06)] dark:shadow-[0_4px_16px_rgb(0_0_0/0.22)]',
+            )}
+        >
+            <div className="flex flex-col gap-3 border-b border-border/70 bg-card/95 px-4 py-9 backdrop-blur sm:flex-row sm:items-end sm:justify-between sm:px-5">
+                <FormField
+                    label={t('packages.cg_net_catalog.search_label')}
+                    htmlFor="addon-search"
+                    className="sm:w-64"
+                    labelClassName="text-[13px]"
+                    reserveMessageSpace={false}
+                >
+                    <SearchInput
+                        id="addon-search"
+                        value={addonSearch}
+                        onChange={setAddonSearch}
+                        placeholder={t('packages.addons.search_placeholder')}
+                        ariaLabel={t('packages.addons.search_placeholder')}
+                        size="sm"
+                    />
+                </FormField>
+                <div className="flex items-center gap-2 self-end">
+                    {canUpdate && dirtyAddonIds.size > 1 ? (
+                        <>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="border-danger bg-danger/10 text-danger hover:bg-danger/20 hover:text-danger"
+                                disabled={savingAll}
+                                onClick={discardAll}
+                            >
+                                <XIcon className="size-3.5" />
+                                {t('packages.cg_net_catalog.discard_all')}
+                            </Button>
+                            <Button type="button" size="sm" disabled={savingAll} onClick={saveAll}>
+                                {savingAll ? (
+                                    <LoaderCircleIcon className="size-3.5 animate-spin" />
+                                ) : (
+                                    <SaveIcon className="size-3.5" />
+                                )}
+                                {t(savingAll ? 'packages.cg_net_catalog.saving' : 'packages.cg_net_catalog.save_all')}
+                            </Button>
+                        </>
+                    ) : null}
+                    {canCreate && !creatingAddon ? (
+                        <ToolbarIconButton
+                            label={t('packages.addons.create')}
+                            icon={PlusIcon}
+                            prominent
+                            disabled={savingAll}
+                            onClick={() => setCreatingAddon(true)}
+                        />
+                    ) : null}
+                </div>
+            </div>
+            <div className="px-4 pb-3 sm:px-5">
+                <Table>
+                    <TableHeader className="bg-transparent">
+                        <TableRow className="border-b border-border hover:bg-transparent">
+                            <CatalogTableHead
+                                label={t('common.no')}
+                                className="w-px text-center"
+                                labelClassName="justify-center"
+                            />
+                            <CatalogTableHead
+                                label={t('packages.addons.title')}
+                                className="w-[240px] min-w-[180px] max-w-[300px]"
+                            />
+                            <CatalogTableHead
+                                label={t('packages.cg_net_catalog.product_name_en')}
+                                className="w-[240px] min-w-[180px] max-w-[300px]"
+                            />
+                            <CatalogTableHead
+                                label={t('packages.cg_net_catalog.product_name_my')}
+                                className="w-[240px] min-w-[180px] max-w-[300px]"
+                            />
+                            <CatalogTableHead
+                                label={t('packages.cg_net_catalog.product_name_zh')}
+                                className="w-[240px] min-w-[180px] max-w-[300px]"
+                            />
+                            <CatalogTableHead
+                                label={t('packages.price')}
+                                className="w-[240px] min-w-[180px] max-w-[300px]"
+                            />
+                            {canUpdate || canCreate || canDelete ? (
+                                <CatalogTableHead
+                                    label={t('common.actions')}
+                                    className="w-20 min-w-20 text-center"
+                                    labelClassName="justify-center"
+                                />
+                            ) : null}
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody className="[&_td:first-child]:pl-3.5 [&_td:last-child]:pr-3.5">
+                        {creatingAddon ? (
+                            <AddonEditorRow
+                                addon={null}
+                                index={0}
+                                locale={locale}
+                                canUpdate={false}
+                                canDelete={false}
+                                isCreating
+                                savingAll={savingAll}
+                                onCancelCreate={() => setCreatingAddon(false)}
+                            />
+                        ) : null}
+                        {filteredAddons.map((addon, index) => (
+                            <AddonEditorRow
+                                key={addon.id}
+                                addon={addon}
+                                index={index + (creatingAddon ? 1 : 0)}
+                                locale={locale}
+                                canUpdate={canUpdate}
+                                canDelete={canDelete}
+                                savingAll={savingAll}
+                                onRowStateChange={updateAddonRowState}
+                                onDelete={() => setAddonToDelete(addon)}
+                            />
+                        ))}
+                    </TableBody>
+                </Table>
+                {filteredAddons.length === 0 && !creatingAddon ? (
+                    <div className="px-4 py-12 text-center text-sm text-muted-foreground">
+                        {t('packages.addons.search_placeholder')}
+                    </div>
+                ) : null}
+            </div>
+            <ConfirmDialog
+                open={addonToDelete !== null}
+                onOpenChange={(open) => {
+                    if (!open && !deletingAddon) {
+                        setAddonToDelete(null);
+                    }
+                }}
+                title={t('packages.addons.delete_title')}
+                description={t('packages.addons.delete_description')}
+                destructive
+                confirmLabel={t('common.delete')}
+                processing={deletingAddon}
+                onConfirm={() => {
+                    if (!addonToDelete || deletingAddon) {
+                        return;
+                    }
+
+                    setDeletingAddon(true);
+                    router.delete(`/addons/${addonToDelete.id}?return_to=cg-net-products`, {
+                        preserveScroll: true,
+                        onFinish: () => {
+                            setDeletingAddon(false);
+                            setAddonToDelete(null);
+                        },
+                    });
+                }}
+            />
+        </Card>
+    );
+}
+
+type AddonFormData = {
+    name_en: string;
+    name_my: string;
+    name_zh: string;
+    price: number | string;
+};
+
+type AddonRowActions = {
+    validate: () => boolean;
+    save: (onFinish?: () => void) => void;
+    discard: () => void;
+};
+
+function AddonEditorRow({
+    addon,
+    index,
+    locale,
+    canUpdate,
+    canDelete,
+    savingAll,
+    isCreating = false,
+    onCancelCreate,
+    onDelete,
+    onRowStateChange,
+}: {
+    addon: Addon | null;
+    index: number;
+    locale: string;
+    canUpdate: boolean;
+    canDelete: boolean;
+    savingAll: boolean;
+    isCreating?: boolean;
+    onCancelCreate?: () => void;
+    onDelete?: () => void;
+    onRowStateChange?: (id: number, isDirty: boolean, actions: AddonRowActions | null) => void;
+}) {
+    const { t } = useTranslation();
+    const form = useForm<AddonFormData>({
+        name_en: addon?.name_en ?? '',
+        name_my: addon?.name_my ?? '',
+        name_zh: addon?.name_zh ?? '',
+        price: addon?.price ?? 0,
+    });
+    const [touchedNames, setTouchedNames] = useState<Record<(typeof addonNameFields)[number], boolean>>({
+        name_en: false,
+        name_my: false,
+        name_zh: false,
+    });
+    const [touchedPrice, setTouchedPrice] = useState(false);
+    const [submitted, setSubmitted] = useState(false);
+    const [isEditing, setIsEditing] = useState(isCreating);
+    const isEditable = isCreating || (canUpdate && isEditing);
+    const hasChanges = isCreating || form.isDirty;
+    const displayName = addon
+        ? locale === 'my'
+            ? addon.name_my
+            : locale === 'zh'
+              ? addon.name_zh
+              : addon.name_en
+        : '';
+
+    const cancel = () => {
+        if (isCreating) {
+            onCancelCreate?.();
+            return;
+        }
+
+        form.reset();
+        form.clearErrors();
+        setTouchedNames({ name_en: false, name_my: false, name_zh: false });
+        setTouchedPrice(false);
+        setSubmitted(false);
+        setIsEditing(false);
+    };
+
+    const getNameError = (field: (typeof addonNameFields)[number]) => {
+        const error = getAddonNameError(field, form.data[field], form.errors[field], submitted || touchedNames[field]);
+
+        return error?.startsWith('packages.validation.') ? t(error) : error;
+    };
+
+    const getPriceError = () => {
+        const error = getAddonPriceError(form.data.price, form.errors.price, submitted || touchedPrice);
+
+        return error?.startsWith('packages.validation.') ? t(error) : error;
+    };
+
+    const validate = () => {
+        setSubmitted(true);
+        let hasNameErrors = false;
+
+        addonNameFields.forEach((field) => {
+            const error = validateAddonName(field, form.data[field]);
+
+            if (error) {
+                form.setError(field, error);
+                hasNameErrors = true;
+            } else {
+                form.clearErrors(field);
+            }
+        });
+
+        setTouchedPrice(true);
+        const priceError = validateAddonPrice(form.data.price);
+
+        if (priceError) {
+            form.setError('price', priceError);
+        } else {
+            form.clearErrors('price');
+        }
+
+        return !hasNameErrors && !priceError;
+    };
+
+    const save = (onFinish?: () => void) => {
+        if (!validate()) {
+            onFinish?.();
+            return;
+        }
+
+        const options = {
+            preserveScroll: true,
+            onSuccess: () => {
+                if (isCreating) {
+                    onCancelCreate?.();
+                } else {
+                    form.setDefaults();
+                    setIsEditing(false);
+                }
+            },
+            onFinish,
+        };
+        const returnQuery = '?return_to=cg-net-products';
+
+        if (isCreating) {
+            form.post(`/addons${returnQuery}`, options);
+        } else if (addon) {
+            form.put(`/addons/${addon.id}${returnQuery}`, options);
+        }
+    };
+
+    const rowActions = useRef<AddonRowActions>({ validate, save, discard: cancel });
+    rowActions.current = { validate, save, discard: cancel };
+
+    useEffect(() => {
+        if (!addon || isCreating) {
+            return;
+        }
+
+        onRowStateChange?.(addon.id, form.isDirty, rowActions.current);
+    }, [addon?.id, form.data, form.isDirty, isCreating, onRowStateChange]);
+
+    useEffect(() => {
+        if (!addon || isCreating) {
+            return;
+        }
+
+        return () => onRowStateChange?.(addon.id, false, null);
+    }, [addon?.id, isCreating, onRowStateChange]);
+
+    const nameCell = (field: 'name_en' | 'name_my' | 'name_zh') => {
+        const value = form.data[field];
+        const error = isEditable ? getNameError(field) : undefined;
+        const errorId = `addon-${addon?.id ?? 'new'}-${field}-error`;
+        const input = (
+            <Input
+                value={value}
+                aria-label={t(`packages.cg_net_catalog.${field}`)}
+                aria-describedby={error ? errorId : undefined}
+                maxLength={255}
+                disabled={form.processing || savingAll}
+                aria-invalid={Boolean(error)}
+                className="h-8"
+                onChange={(event) => {
+                    const nextValue = event.target.value;
+                    form.setData(field, nextValue);
+                    setTouchedNames((current) => ({ ...current, [field]: true }));
+
+                    const validationError = validateAddonName(field, nextValue);
+
+                    if (validationError) {
+                        form.setError(field, validationError);
+                    } else {
+                        form.clearErrors(field);
+                    }
+                }}
+                onBlur={(event) => {
+                    const nextValue = event.currentTarget.value.trim();
+                    form.setData(field, nextValue);
+                    setTouchedNames((current) => ({ ...current, [field]: true }));
+
+                    const validationError = validateAddonName(field, nextValue);
+
+                    if (validationError) {
+                        form.setError(field, validationError);
+                    } else {
+                        form.clearErrors(field);
+                    }
+                }}
+            />
+        );
+
+        return (
+            <TableCell key={field} className="w-[240px] min-w-[180px] max-w-[300px]">
+                {isEditable ? (
+                    <div className="grid grid-rows-[2rem_1.5rem]">
+                        {input}
+                        <p
+                            id={errorId}
+                            role={error ? 'alert' : undefined}
+                            aria-hidden={!error}
+                            className="overflow-hidden break-words text-xs leading-6 text-danger"
+                        >
+                            {error ?? ''}
+                        </p>
+                    </div>
+                ) : (
+                    <span className="block min-w-0 max-w-full whitespace-normal break-words">{value || '—'}</span>
+                )}
+            </TableCell>
+        );
+    };
+
+    const priceError = isEditable ? getPriceError() : undefined;
+    const priceErrorId = `addon-${addon?.id ?? 'new'}-price-error`;
+
+    return (
+        <TableRow className="border-border/70">
+            <TableCell className={cn('text-center text-sm text-muted-foreground', isEditable && 'align-top')}>
+                {index + 1}
+            </TableCell>
+            <TableCell className={cn('font-medium', isEditable && 'align-top')}>
+                <span className="block min-w-0 max-w-full whitespace-normal break-words">
+                    {displayName || (isCreating ? t('packages.addons.create') : '—')}
+                </span>
+            </TableCell>
+            {nameCell('name_en')}
+            {nameCell('name_my')}
+            {nameCell('name_zh')}
+            <TableCell>
+                {isEditable ? (
+                    <div className="grid grid-rows-[2rem_1.5rem]">
+                        <Input
+                            type="number"
+                            min="0"
+                            value={String(form.data.price)}
+                            aria-label={t('packages.price')}
+                            aria-describedby={priceError ? priceErrorId : undefined}
+                            aria-invalid={Boolean(priceError)}
+                            disabled={form.processing || savingAll}
+                            className="h-8 min-w-24"
+                            onChange={(event) => {
+                                const nextValue = event.target.value;
+                                form.setData('price', nextValue);
+                                setTouchedPrice(true);
+
+                                const validationError = validateAddonPrice(nextValue);
+
+                                if (validationError) {
+                                    form.setError('price', validationError);
+                                } else {
+                                    form.clearErrors('price');
+                                }
+                            }}
+                        />
+                        <p
+                            id={priceErrorId}
+                            role={priceError ? 'alert' : undefined}
+                            aria-hidden={!priceError}
+                            className="overflow-hidden break-words text-xs leading-6 text-danger"
+                        >
+                            {priceError ?? ''}
+                        </p>
+                    </div>
+                ) : (
+                    `${addon?.price ?? 0} Points`
+                )}
+            </TableCell>
+            {canUpdate || canDelete || isCreating ? (
+                <TableCell className={cn('text-center', isEditable && 'align-top')}>
+                    <div className="flex items-center justify-center gap-1">
+                        {canUpdate || isCreating ? (
+                            hasChanges ? (
+                                <>
+                                    <TableActionButton
+                                        label={t('common.cancel')}
+                                        icon={XIcon}
+                                        tone="danger"
+                                        size="sm"
+                                        disabled={form.processing || savingAll}
+                                        onClick={cancel}
+                                    />
+                                    <TableActionButton
+                                        label={t(
+                                            form.processing
+                                                ? 'packages.cg_net_catalog.saving'
+                                                : 'packages.cg_net_catalog.save',
+                                        )}
+                                        icon={form.processing ? LoaderCircleIcon : SaveIcon}
+                                        tone="primary"
+                                        size="sm"
+                                        disabled={form.processing || savingAll}
+                                        onClick={() => save()}
+                                    />
+                                </>
+                            ) : isEditing ? (
+                                <TableActionButton
+                                    label={t('common.cancel')}
+                                    icon={XIcon}
+                                    tone="danger"
+                                    size="sm"
+                                    disabled={savingAll}
+                                    onClick={cancel}
+                                />
+                            ) : (
+                                <TableActionButton
+                                    label={t('common.edit')}
+                                    icon={SquarePenIcon}
+                                    tone="edit"
+                                    size="sm"
+                                    disabled={savingAll}
+                                    onClick={() => setIsEditing(true)}
+                                />
+                            )
+                        ) : null}
+                        {canDelete && addon && !isEditing ? (
+                            <TableActionButton
+                                label={t('common.delete')}
+                                icon={Trash2Icon}
+                                tone="danger"
+                                size="sm"
+                                disabled={form.processing || savingAll}
+                                onClick={onDelete}
+                            />
+                        ) : null}
+                    </div>
+                </TableCell>
+            ) : null}
+        </TableRow>
     );
 }
 
