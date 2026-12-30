@@ -35,7 +35,7 @@ class TransactionExport implements FromQuery, ShouldAutoSize, WithHeadings, With
             'Idempotency Key',
             'Balance Before',
             'Balance After',
-            'Bill Payment ID',
+            'Recharge Order ID',
             'Package Order ID',
             'Top Up Card Serial No.',
             'IP Address',
