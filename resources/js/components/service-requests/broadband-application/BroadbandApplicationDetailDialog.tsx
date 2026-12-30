@@ -434,16 +434,16 @@ export function BroadbandApplicationDetailDialog({
                         ) : null}
                     </div>
 
-                    {canUpdate && request.status !== 'cancelled' && (
+                    {canUpdate && !['cancelled', 'rejected'].includes(request.status) && (
                         <div className="flex flex-wrap gap-2">
                             <Button
                                 type="button"
                                 variant="destructive"
                                 size="sm"
-                                onClick={() => handleStatusUpdate(REQUEST_STATUS.CANCELLED)}
+                                onClick={() => handleStatusUpdate(REQUEST_STATUS.REJECTED)}
                                 className="h-9 px-4 text-xs font-semibold"
                             >
-                                {t('status.cancel')}
+                                {t('status.reject')}
                             </Button>
                             {request.status === 'under_review' && (
                                 <Button

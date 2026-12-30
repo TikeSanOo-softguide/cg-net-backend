@@ -13,6 +13,7 @@ enum NotificationTemplateType: string
     case PackageOrderRefunded = 'package_order_refunded';
     case InstallationApplicationApproved = 'installation_application_approved';
     case InstallationApplicationCancelled = 'installation_application_cancelled';
+    case InstallationApplicationRejected = 'installation_application_rejected';
     case FailureReportApproved = 'failure_report_approved';
     case RelocationApproved = 'relocation_approved';
     case ChangePasswordApproved = 'change_password_approved';
