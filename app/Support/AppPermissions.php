@@ -51,6 +51,11 @@ final class AppPermissions
                 'actions' => ['view', 'create', 'update', 'delete'],
             ],
             [
+                'module' => 'failure-types',
+                'labelKey' => 'menu.failure_types',
+                'actions' => ['view', 'create', 'update', 'delete'],
+            ],
+            [
                 'module' => 'service-requests',
                 'labelKey' => 'menu.service_requests',
                 'actions' => ['view', 'update'],

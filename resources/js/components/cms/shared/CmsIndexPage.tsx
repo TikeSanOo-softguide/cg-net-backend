@@ -75,6 +75,7 @@ export function CmsIndexPage<T extends { id: number }>({
     const [pendingIds, setPendingIds] = useState<number[]>([]);
     const [processing, setProcessing] = useState(false);
     const debounce = useRef<number>(0);
+    const canUpdate = can(`${permissionPrefix}.update`);
     const canDelete = can(`${permissionPrefix}.delete`);
 
     useEffect(() => {
@@ -210,26 +211,30 @@ export function CmsIndexPage<T extends { id: number }>({
                 }
                 bulkDeleteTitle={t(bulkDeleteTitleKey)}
                 bulkDeleteDescription={t(bulkDeleteDescriptionKey)}
-                actions={(row) => (
-                    <>
-                        {can(`${permissionPrefix}.update`) ? (
-                            <TableActionButton
-                                label={t('common.edit')}
-                                icon={SquarePenIcon}
-                                tone="edit"
-                                onClick={onEdit ? () => onEdit(row) : undefined}
-                            />
-                        ) : null}
-                        {canDelete ? (
-                            <TableActionButton
-                                label={t('common.delete')}
-                                icon={Trash2Icon}
-                                tone="danger"
-                                onClick={() => setPendingIds([row.id])}
-                            />
-                        ) : null}
-                    </>
-                )}
+                actions={
+                    canUpdate || canDelete
+                        ? (row) => (
+                              <>
+                                  {canUpdate ? (
+                                      <TableActionButton
+                                          label={t('common.edit')}
+                                          icon={SquarePenIcon}
+                                          tone="edit"
+                                          onClick={onEdit ? () => onEdit(row) : undefined}
+                                      />
+                                  ) : null}
+                                  {canDelete ? (
+                                      <TableActionButton
+                                          label={t('common.delete')}
+                                          icon={Trash2Icon}
+                                          tone="danger"
+                                          onClick={() => setPendingIds([row.id])}
+                                      />
+                                  ) : null}
+                              </>
+                          )
+                        : undefined
+                }
                 columns={columns}
             />
             {extraContent}

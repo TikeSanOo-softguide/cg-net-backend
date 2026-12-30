@@ -254,6 +254,32 @@ class PackagePageTest extends TestCase
         }
     }
 
+    public function test_bulk_addon_updates_do_not_flash_a_success_message_per_row(): void
+    {
+        $admin = Admin::factory()->create();
+        $addon = Addon::query()->create([
+            'name_en' => 'Wifi Booster',
+            'name_zh' => 'WiFi 增強器',
+            'name_my' => 'Wifi Booster MM',
+            'price' => 15000,
+        ]);
+        $data = [
+            'name_en' => 'Updated Wifi Booster',
+            'name_zh' => '更新 WiFi 增強器',
+            'name_my' => 'Updated Wifi Booster MM',
+            'price' => 20000,
+        ];
+
+        $this->actingAs($admin, 'web')
+            ->put("/addons/{$addon->id}?return_to=cg-net-products&bulk_save=1", $data)
+            ->assertRedirect(route('packages.cg-net-products.index'))
+            ->assertSessionMissing('success');
+
+        $this->actingAs($admin, 'web')
+            ->put("/addons/{$addon->id}?return_to=cg-net-products", $data)
+            ->assertSessionHas('success', 'packages.addons.updated');
+    }
+
     public function test_bulk_deleting_packages_and_addons_logs_deleted_ids_once(): void
     {
         $admin = Admin::factory()->create();

@@ -75,13 +75,15 @@ class AddonController extends Controller
             ->event(ActivityLogEvent::Updated->value)
             ->log('addon_updated');
 
-        return redirect()
-            ->route(
-                $request->input('return_to') === 'cg-net-products'
-                    ? 'packages.cg-net-products.index'
-                    : 'packages.index',
-            )
-            ->with('success', 'packages.addons.updated');
+        $redirect = redirect()->route(
+            $request->input('return_to') === 'cg-net-products'
+                ? 'packages.cg-net-products.index'
+                : 'packages.index',
+        );
+
+        return $request->boolean('bulk_save')
+            ? $redirect
+            : $redirect->with('success', 'packages.addons.updated');
     }
 
     public function destroy(Request $request, Addon $addon): RedirectResponse

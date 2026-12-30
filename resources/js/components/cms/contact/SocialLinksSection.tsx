@@ -70,6 +70,7 @@ export function SocialLinksSection({ items, platforms }: Props) {
                 getRowId={(item) => String(item.id)}
                 clientPagination
                 createLabel={t('cms.contact.create_social_link')}
+                searchPlaceholder={t('cms.contact.search_social_links')}
                 onCreate={
                     can('cms.create')
                         ? () => {
