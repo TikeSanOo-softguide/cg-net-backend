@@ -140,7 +140,7 @@ class DeviceTokenTest extends TestCase
 
         $message = $notification->toFcm($user)->toArray();
 
-        $this->assertSame('Bill payment failed', $message['notification']['title']);
+        $this->assertSame('Recharge order failed', $message['notification']['title']);
         $this->assertStringContainsString('1,500 Points', $message['notification']['body']);
         $this->assertStringContainsString('could not be completed', $message['notification']['body']);
         $this->assertSame(

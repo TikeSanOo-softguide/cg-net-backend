@@ -1246,7 +1246,7 @@ class InternetBillPaymentTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.order_no', $orderNo)
             ->assertJsonPath('data.transaction_no', $transactionNo)
-            ->assertJsonPath('message', 'Internet bill payment already processed.')
+            ->assertJsonPath('message', 'Recharge order already processed.')
             ->assertJsonPath('data.status', 'completed')
             ->assertJsonPath('data.account', $user->broadband_account_number)
             ->assertJsonPath('data.confirmed_at', fn(string $confirmedAt) => !empty($confirmedAt))
