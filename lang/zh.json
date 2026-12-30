@@ -2182,6 +2182,7 @@
             "message_to_customer": "消息",
             "start_conversation": "开始对话",
             "starting_conversation": "正在开始...",
+            "go_to_chat": "进入聊天",
             "type_message": "输入消息...",
             "unread": "未读",
             "unassigned": "未分配",

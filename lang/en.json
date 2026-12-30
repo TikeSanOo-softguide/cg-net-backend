@@ -2182,6 +2182,7 @@
             "message_to_customer": "Message",
             "start_conversation": "Start conversation",
             "starting_conversation": "Starting...",
+            "go_to_chat": "Go to Chat",
             "type_message": "Type a message...",
             "unread": "Unread",
             "unassigned": "Unassigned",

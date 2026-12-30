@@ -48,7 +48,7 @@ class AdminNotificationTest extends TestCase
         $user = User::factory()->create();
         $conversation = ChatConversation::query()->create([
             'user_id' => $user->id,
-            'status' => ChatConversationStatus::WaitingAgent,
+            'status' => ChatConversationStatus::Open,
         ]);
 
         LiveChatRequested::dispatch($conversation);

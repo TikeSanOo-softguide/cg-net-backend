@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
-import { MessageSquarePlusIcon, SearchIcon, XIcon } from 'lucide-react';
+import { MessageCirclePlusIcon, SearchIcon, XIcon } from 'lucide-react';
 
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
@@ -23,7 +23,6 @@ type ConversationListProps = {
 const statusFilters = [
     { value: '', key: 'all' },
     { value: 'bot', key: 'bot' },
-    { value: 'waiting_agent', key: 'pending' },
     { value: 'open', key: 'open' },
     { value: 'unread', key: 'unread' },
 ];
@@ -125,7 +124,7 @@ export function ConversationList({
                     {canCreate ? (
                         <ToolbarIconButton
                             label={t('support.chat_conversations.new_chat')}
-                            icon={MessageSquarePlusIcon}
+                            icon={MessageCirclePlusIcon}
                             prominent
                             onClick={onCreate}
                         />
@@ -206,11 +205,7 @@ export function ConversationList({
                                 <span
                                     className={cn(
                                         'absolute bottom-0 right-0 size-3 rounded-full border-2 border-background',
-                                        conversation.status === 'closed'
-                                            ? 'bg-muted-foreground/40'
-                                            : conversation.status === 'waiting_agent'
-                                              ? 'bg-amber-400'
-                                              : 'bg-emerald-400',
+                                        'bg-emerald-400',
                                     )}
                                 />
 
@@ -310,23 +305,11 @@ export function Avatar({ name, small = false }: { name: string; small?: boolean 
 }
 
 function StatusDot({ status }: { status: string }) {
-    return (
-        <span
-            className={cn(
-                'size-1.5 rounded-full',
-                status === 'closed'
-                    ? 'bg-muted-foreground/40'
-                    : status === 'waiting_agent'
-                      ? 'bg-amber-400'
-                      : 'bg-emerald-400',
-            )}
-        />
-    );
+    return <span className={cn('size-1.5 rounded-full', 'bg-emerald-400')} />;
 }
 
 function statusLabel(status: string, t: (key: string) => string) {
-    const key =
-        status === 'waiting_agent' ? 'pending' : status === 'closed' ? 'closed' : status === 'bot' ? 'bot' : 'open';
+    const key = status === 'bot' ? 'bot' : 'open';
 
     return t(`support.chat_conversations.${key}`);
 }

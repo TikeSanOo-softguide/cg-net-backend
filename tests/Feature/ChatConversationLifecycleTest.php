@@ -92,7 +92,7 @@ class ChatConversationLifecycleTest extends TestCase
     {
         $user = User::factory()->create();
 
-        foreach ([ChatConversationStatus::Bot, ChatConversationStatus::WaitingAgent, ChatConversationStatus::Open] as $status) {
+        foreach ([ChatConversationStatus::Bot, ChatConversationStatus::Open] as $status) {
             ChatConversation::query()->delete();
             $conversation = $this->conversation($user, $status, ['current_step_id' => $this->secondStep->id]);
             $channel = $conversation->channel;
@@ -120,38 +120,6 @@ class ChatConversationLifecycleTest extends TestCase
         $this->assertSame(1, $user->chatConversations()->active()->first()->messages()->count());
     }
 
-    public function test_start_after_closed_creates_a_new_conversation_and_leaves_the_old_one_untouched(): void
-    {
-        $user = User::factory()->create();
-        $admin = Admin::factory()->create();
-        $closed = $this->conversation($user, ChatConversationStatus::Closed, [
-            'agent_id' => $admin->id,
-            'channel' => ChatConversationChannel::Bot,
-            'current_step_id' => $this->secondStep->id,
-        ]);
-        $closed->messages()->create(['sender_type' => 'customer', 'message' => 'Old message', 'is_read' => true]);
-        $before = $closed->fresh()->only(['status', 'agent_id', 'current_step_id', 'updated_at']);
-
-        $response = $this->customer($user)->postJson('/api/chat/start')
-            ->assertOk()
-            ->assertJsonPath('data.status', 'bot')
-            ->assertJsonPath('data.agent', null)
-            ->assertJsonPath('data.step.id', $this->startStep->id)
-            ->assertJsonPath('data.messages.0.message', 'Old message')
-            ->assertJsonPath('data.messages.1.message', 'How can we help you?');
-
-        $newId = $response->json('data.conversation_id');
-        $this->assertNotSame($closed->id, $newId);
-
-        $new = ChatConversation::query()->findOrFail($newId);
-        $this->assertNull($new->agent_id);
-        $this->assertSame($this->startStep->id, $new->current_step_id);
-        $this->assertSame(1, $new->messages()->count());
-
-        $this->assertEquals($before, $closed->fresh()->only(['status', 'agent_id', 'current_step_id', 'updated_at']));
-        $this->assertSame(1, $closed->messages()->count());
-    }
-
     public function test_current_returns_state_for_each_status_without_restarting_chat_flow(): void
     {
         $user = User::factory()->create();
@@ -168,13 +136,13 @@ class ChatConversationLifecycleTest extends TestCase
             ->assertJsonPath('data.status', 'bot')
             ->assertJsonPath('data.step.id', $this->secondStep->id);
 
-        $conversation->update(['status' => ChatConversationStatus::WaitingAgent]);
+        $conversation->update(['status' => ChatConversationStatus::Open]);
         $this->customer($user)->getJson('/api/chat/current')
             ->assertOk()
-            ->assertJsonPath('data.status', 'waiting_agent')
+            ->assertJsonPath('data.status', 'open')
             ->assertJsonPath('data.step', null)
             ->assertJsonPath('data.can_select_option', false)
-            ->assertJsonPath('data.can_send_message', false);
+            ->assertJsonPath('data.can_send_message', true);
 
         $conversation->update(['status' => ChatConversationStatus::Open, 'agent_id' => Admin::factory()->create()->id]);
         $this->customer($user)->getJson('/api/chat/current')
@@ -183,44 +151,12 @@ class ChatConversationLifecycleTest extends TestCase
             ->assertJsonPath('data.step', null)
             ->assertJsonPath('data.can_send_message', true);
 
-        $conversation->update(['status' => ChatConversationStatus::Closed]);
-        $conversation->messages()->create(['sender_type' => 'agent', 'message' => 'Bye', 'is_read' => true]);
-
-        $this->customer($user)->getJson('/api/chat/current')
-            ->assertOk()
-            ->assertJsonPath('data.conversation_id', $conversation->id)
-            ->assertJsonPath('data.status', 'closed')
-            ->assertJsonPath('data.messages.1.message', 'Bye');
-
-        $this->customer($user)->getJson('/api/chat/current?conversation_id=' . $conversation->id)
-            ->assertOk()
-            ->assertJsonPath('data.status', 'closed')
-            ->assertJsonPath('data.step', null)
-            ->assertJsonPath('data.is_closed', true)
-            ->assertJsonPath('data.can_send_message', false)
-            ->assertJsonPath('data.can_select_option', false)
-            ->assertJsonPath('data.can_start_new_conversation', true)
-            ->assertJsonPath('data.messages.1.message', 'Bye');
-
         $this->assertDatabaseCount('chat_conversations', 1);
-        $this->assertSame(ChatConversationStatus::Closed, $conversation->fresh()->status);
     }
 
     public function test_customer_cannot_send_message_during_chat_flow(): void
     {
         $this->assertMessageRejected(ChatConversationStatus::Bot);
-    }
-
-    public function test_customer_cannot_send_message_while_waiting(): void
-    {
-        $this->assertMessageRejected(ChatConversationStatus::WaitingAgent);
-    }
-
-    public function test_customer_cannot_send_message_to_closed_conversation(): void
-    {
-        $this->assertMessageRejected(ChatConversationStatus::Closed)
-            ->assertJsonPath('message', 'Conversation is closed. Please start a new conversation.')
-            ->assertJsonPath('data.can_start_new_conversation', true);
     }
 
     public function test_customer_can_send_message_during_live_chat(): void
@@ -308,19 +244,9 @@ class ChatConversationLifecycleTest extends TestCase
         Event::assertDispatchedTimes(ChatMessageCreated::class, 2);
     }
 
-    public function test_customer_cannot_select_option_while_waiting(): void
-    {
-        $this->assertOptionRejected(ChatConversationStatus::WaitingAgent);
-    }
-
-    public function test_customer_cannot_select_option_during_live_chat(): void
+    public function test_customer_cannot_select_option_during_live_chat_with_agent(): void
     {
         $this->assertOptionRejected(ChatConversationStatus::Open);
-    }
-
-    public function test_customer_cannot_select_option_for_closed_conversation(): void
-    {
-        $this->assertOptionRejected(ChatConversationStatus::Closed);
     }
 
     public function test_option_must_belong_to_current_step(): void
@@ -386,119 +312,31 @@ class ChatConversationLifecycleTest extends TestCase
             ->assertJsonPath('data.messages.2.message', 'Tell us your issue.');
     }
 
-    public function test_customer_can_close_an_active_conversation_and_broadcast_the_change(): void
-    {
-        Event::fake([ChatConversationStatusChanged::class, ChatMessageCreated::class]);
-
-        foreach ([ChatConversationStatus::Bot, ChatConversationStatus::WaitingAgent, ChatConversationStatus::Open] as $status) {
-            $user = User::factory()->create();
-            $conversation = $this->conversation($user, $status);
-            $channel = $conversation->channel;
-
-            $this->customer($user)->postJson('/api/chat/close', [
-                'conversation_id' => $conversation->id,
-                'language' => 'en',
-            ])
-                ->assertOk()
-                ->assertJsonPath('success', true)
-                ->assertJsonPath('data.conversation_id', $conversation->id)
-                ->assertJsonPath('data.status', 'closed')
-                ->assertJsonPath('data.is_closed', true)
-                ->assertJsonPath('data.can_start_new_conversation', true)
-                ->assertJsonPath('data.messages.0.sender_type', 'system')
-                ->assertJsonPath('data.messages.0.message', 'This chat has been closed.');
-
-            $this->assertSame(ChatConversationStatus::Closed, $conversation->fresh()->status);
-            $this->assertSame($channel, $conversation->fresh()->channel);
-            $this->assertSame(1, $conversation->messages()->count());
-            Event::assertDispatched(
-                ChatConversationStatusChanged::class,
-                fn ($event) => $event->conversation->id === $conversation->id
-                    && $event->previousStatus === $status
-                    && $event->conversation->status === ChatConversationStatus::Closed,
-            );
-            Event::assertDispatched(
-                ChatMessageCreated::class,
-                fn ($event) => $event->message->conversation_id === $conversation->id,
-            );
-        }
-
-        Event::assertDispatchedTimes(ChatConversationStatusChanged::class, 3);
-        Event::assertDispatchedTimes(ChatMessageCreated::class, 3);
-    }
-
-    public function test_closing_an_already_closed_conversation_does_not_add_duplicate_messages(): void
-    {
-        Event::fake([ChatConversationStatusChanged::class, ChatMessageCreated::class]);
-        $user = User::factory()->create();
-        $conversation = $this->conversation($user, ChatConversationStatus::Closed);
-        $conversation->messages()->create([
-            'sender_type' => 'system',
-            'message' => 'Already closed.',
-            'is_read' => true,
-        ]);
-
-        $this->customer($user)->postJson('/api/chat/close', [
-            'conversation_id' => $conversation->id,
-        ])
-            ->assertOk()
-            ->assertJsonPath('data.status', 'closed')
-            ->assertJsonPath('data.messages.0.message', 'Already closed.');
-
-        $this->assertSame(1, $conversation->messages()->count());
-        Event::assertNotDispatched(ChatConversationStatusChanged::class);
-        Event::assertNotDispatched(ChatMessageCreated::class);
-    }
-
-    public function test_admin_accept_moves_waiting_to_with_agent_and_assigns_agent(): void
+    public function test_admin_accept_route_is_removed(): void
     {
         Event::fake([ChatConversationStatusChanged::class, ChatMessageCreated::class]);
         $admin = Admin::factory()->create();
-        $conversation = $this->conversation(User::factory()->create(), ChatConversationStatus::WaitingAgent);
+        $conversation = $this->conversation(User::factory()->create(), ChatConversationStatus::Open);
 
         $this->actingAs($admin, 'web')
-            ->from('/support/conversations')
             ->post("/support/conversations/{$conversation->id}/accept")
-            ->assertRedirect('/support/conversations')
-            ->assertSessionHasNoErrors();
+            ->assertStatus(405);
 
-        $conversation->refresh();
-        $this->assertSame(ChatConversationStatus::WithAgent, $conversation->status);
-        $this->assertSame(ChatConversationChannel::Staff, $conversation->channel);
-        $this->assertSame($admin->id, $conversation->agent_id);
-        $this->assertSame(1, ChatConversation::query()->count());
-        Event::assertDispatched(
-            ChatConversationStatusChanged::class,
-            fn ($event) => $event->conversation->status === ChatConversationStatus::WithAgent
-                && $event->previousStatus === ChatConversationStatus::WaitingAgent,
-        );
-        Event::assertDispatched(ChatMessageCreated::class);
+        $this->assertSame(ChatConversationStatus::Open, $conversation->fresh()->status);
+        $this->assertNull($conversation->fresh()->agent_id);
     }
 
-    public function test_admin_cannot_accept_conversation_still_in_chat_flow(): void
+    public function test_admin_can_reply_to_open_conversation(): void
     {
         $admin = Admin::factory()->create();
-        $conversation = $this->conversation(User::factory()->create(), ChatConversationStatus::Bot);
-
-        $this->actingAs($admin, 'web')
-            ->from('/support/conversations')
-            ->post("/support/conversations/{$conversation->id}/accept")
-            ->assertSessionHasErrors('conversation');
-
-        $this->assertSame(ChatConversationStatus::Bot, $conversation->fresh()->status);
-    }
-
-    public function test_admin_cannot_reply_before_accepting(): void
-    {
-        $admin = Admin::factory()->create();
-        $conversation = $this->conversation(User::factory()->create(), ChatConversationStatus::WaitingAgent);
+        $conversation = $this->conversation(User::factory()->create(), ChatConversationStatus::Open);
 
         $this->actingAs($admin, 'web')
             ->from('/support/conversations')
             ->post("/support/conversations/{$conversation->id}/messages", ['message' => 'Hi'])
-            ->assertSessionHasErrors('conversation');
+            ->assertRedirect('/support/conversations');
 
-        $this->assertSame(0, $conversation->messages()->count());
+        $this->assertSame(1, $conversation->messages()->count());
     }
 
     public function test_admin_reply_in_live_chat_is_broadcast(): void
@@ -521,71 +359,6 @@ class ChatConversationLifecycleTest extends TestCase
         );
     }
 
-    public function test_admin_close_moves_open_to_closed_and_broadcasts(): void
-    {
-        Event::fake([ChatConversationStatusChanged::class, ChatMessageCreated::class]);
-        $admin = Admin::factory()->create();
-        $user = User::factory()->create();
-        $conversation = $this->conversation(
-            $user,
-            ChatConversationStatus::Open,
-            ['agent_id' => $admin->id],
-        );
-
-        $this->actingAs($admin, 'web')
-            ->from('/support/conversations')
-            ->post("/support/conversations/{$conversation->id}/close", ['message' => 'Goodbye'])
-            ->assertSessionHasNoErrors();
-
-        $this->assertSame(ChatConversationStatus::Closed, $conversation->fresh()->status);
-        $this->assertDatabaseHas('chat_messages', [
-            'conversation_id' => $conversation->id,
-            'sender_type' => 'agent',
-            'message' => 'Goodbye',
-        ]);
-        Event::assertDispatched(
-            ChatConversationStatusChanged::class,
-            fn ($event) => $event->conversation->status === ChatConversationStatus::Closed
-                && $event->broadcastWith()['is_closed'] === true
-                && $event->broadcastWith()['can_start_new_conversation'] === true,
-        );
-        Event::assertDispatched(
-            ChatMessageCreated::class,
-            fn ($event) => $event->message->message === 'Goodbye',
-        );
-
-        $this->customer($user)->postJson('/api/chat/messages', [
-            'conversation_id' => $conversation->id,
-            'message' => 'One more thing',
-        ])->assertStatus(409);
-    }
-
-    public function test_closed_conversation_cannot_be_reopened(): void
-    {
-        $admin = Admin::factory()->create();
-        $conversation = $this->conversation(User::factory()->create(), ChatConversationStatus::Closed, ['agent_id' => $admin->id]);
-
-        foreach (['open', 'waiting_agent'] as $status) {
-            $this->actingAs($admin, 'web')
-                ->from('/support/conversations')
-                ->put("/support/conversations/{$conversation->id}/status", ['status' => $status])
-                ->assertSessionHasErrors('conversation');
-        }
-
-        $this->actingAs($admin, 'web')
-            ->from('/support/conversations')
-            ->post("/support/conversations/{$conversation->id}/accept")
-            ->assertSessionHasErrors('conversation');
-
-        $this->actingAs($admin, 'web')
-            ->from('/support/conversations')
-            ->post("/support/conversations/{$conversation->id}/messages", ['message' => 'Hi'])
-            ->assertSessionHasErrors('conversation');
-
-        $this->assertSame(ChatConversationStatus::Closed, $conversation->fresh()->status);
-        $this->assertSame(0, $conversation->messages()->count());
-    }
-
     public function test_customer_cannot_access_another_customers_conversation(): void
     {
         $owner = User::factory()->create();
@@ -603,10 +376,6 @@ class ChatConversationLifecycleTest extends TestCase
         $this->customer($intruder)->postJson('/api/chat/messages', [
             'conversation_id' => $live->id,
             'message' => 'Hijack',
-        ])->assertForbidden();
-
-        $this->customer($intruder)->postJson('/api/chat/close', [
-            'conversation_id' => $live->id,
         ])->assertForbidden();
 
         $this->customer($intruder)->postJson('/api/chat/start')

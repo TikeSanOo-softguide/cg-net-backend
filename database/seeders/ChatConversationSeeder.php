@@ -2,6 +2,8 @@
 
 namespace Database\Seeders;
 
+use App\Enums\ChatConversationChannel;
+use App\Enums\ChatConversationStatus;
 use App\Models\User;
 use Database\Factories\Support\MyanmarFake;
 use Illuminate\Database\Seeder;
@@ -16,7 +18,7 @@ class ChatConversationSeeder extends Seeder
 
         $admin = DB::table('admins')->first();
 
-        if (! $admin) {
+        if (!$admin) {
             $adminId = DB::table('admins')->insertGetId([
                 'username' => 'John Doe',
                 'password' => Hash::make('password'),
@@ -78,7 +80,7 @@ class ChatConversationSeeder extends Seeder
                 [
                     'name' => $customer['name'],
                     'password' => Hash::make('password'),
-                ]
+                ],
             );
 
             $userIds[$customer['name']] = $user->id;
@@ -87,9 +89,9 @@ class ChatConversationSeeder extends Seeder
         $conversation1 = DB::table('chat_conversations')->insertGetId([
             'user_id' => $userIds['Sarah Miller'],
             'agent_id' => $adminId,
-            'channel' => 'staff',
+            'channel' => ChatConversationChannel::Staff->value,
             'current_step_id' => null,
-            'status' => 'open',
+            'status' => ChatConversationStatus::Open->value,
             'created_at' => now()->subMinutes(35),
             'updated_at' => now()->subMinutes(2),
         ]);
@@ -97,9 +99,9 @@ class ChatConversationSeeder extends Seeder
         $conversation2 = DB::table('chat_conversations')->insertGetId([
             'user_id' => $userIds['James Wilson'],
             'agent_id' => $adminId,
-            'channel' => 'staff',
+            'channel' => ChatConversationChannel::Staff->value,
             'current_step_id' => null,
-            'status' => 'open',
+            'status' => ChatConversationStatus::Open->value,
             'created_at' => now()->subHour(),
             'updated_at' => now()->subMinutes(10),
         ]);
@@ -107,9 +109,9 @@ class ChatConversationSeeder extends Seeder
         $conversation3 = DB::table('chat_conversations')->insertGetId([
             'user_id' => $userIds['Emily Davis'],
             'agent_id' => null,
-            'channel' => 'staff',
+            'channel' => ChatConversationChannel::Staff->value,
             'current_step_id' => null,
-            'status' => 'waiting_agent',
+            'status' => ChatConversationStatus::Open->value,
             'created_at' => now()->subHours(2),
             'updated_at' => now()->subMinutes(30),
         ]);
@@ -117,9 +119,9 @@ class ChatConversationSeeder extends Seeder
         $conversation4 = DB::table('chat_conversations')->insertGetId([
             'user_id' => $userIds['Michael Brown'],
             'agent_id' => $adminId,
-            'channel' => 'staff',
+            'channel' => ChatConversationChannel::Staff->value,
             'current_step_id' => null,
-            'status' => 'open',
+            'status' => ChatConversationStatus::Open->value,
             'created_at' => now()->subHours(3),
             'updated_at' => now()->subHour(),
         ]);
@@ -127,20 +129,19 @@ class ChatConversationSeeder extends Seeder
         $conversation5 = DB::table('chat_conversations')->insertGetId([
             'user_id' => $userIds['Jessica Taylor'],
             'agent_id' => $adminId,
-            'channel' => 'staff',
+            'channel' => ChatConversationChannel::Staff->value,
             'current_step_id' => null,
-            'status' => 'closed',
+            'status' => ChatConversationStatus::Open->value,
             'created_at' => now()->subHours(5),
             'updated_at' => now()->subHours(4),
         ]);
-
 
         $this->message(
             $conversation1,
             'customer',
             "I'm still not getting internet connection. Can you help?",
             now()->subMinutes(35),
-            false
+            false,
         );
 
         $this->message(
@@ -148,7 +149,7 @@ class ChatConversationSeeder extends Seeder
             'agent',
             "Hi Sarah! I'm sorry to hear that you're having trouble with your internet connection. I'd be happy to help you with that. Could you please tell me when this started and if you're seeing any error messages?",
             now()->subMinutes(33),
-            true
+            true,
         );
 
         $this->message(
@@ -156,7 +157,7 @@ class ChatConversationSeeder extends Seeder
             'system',
             "I've checked your account and can see there was a brief outage in your area about 30 minutes ago. Your service should be back online now. Could you please try restarting your modem and router?",
             now()->subMinutes(31),
-            true
+            true,
         );
 
         $this->message(
@@ -164,7 +165,7 @@ class ChatConversationSeeder extends Seeder
             'customer',
             "Thanks for the update. I've restarted my router and it's still not working. Could you check if there are any further outages in my area?",
             now()->subMinutes(28),
-            false
+            false,
         );
 
         $this->message(
@@ -172,7 +173,7 @@ class ChatConversationSeeder extends Seeder
             'system',
             "I've checked again and there are no current outages in your area. Please wait a few more minutes and try connecting again. If the issue persists, I can help you troubleshoot further.",
             now()->subMinutes(26),
-            true
+            true,
         );
 
         $this->message(
@@ -180,7 +181,7 @@ class ChatConversationSeeder extends Seeder
             'system',
             'Agent John Doe assigned this conversation to you.',
             now()->subMinutes(25),
-            true
+            true,
         );
 
         $this->message(
@@ -188,7 +189,7 @@ class ChatConversationSeeder extends Seeder
             'agent',
             "Got it! I'll keep an eye on this and let you know if I see any updates.",
             now()->subMinutes(23),
-            true
+            true,
         );
 
         $this->message(
@@ -196,7 +197,7 @@ class ChatConversationSeeder extends Seeder
             'customer',
             "Thank you so much! I'll try again now.",
             now()->subMinutes(20),
-            false
+            false,
         );
 
         $this->message(
@@ -204,7 +205,7 @@ class ChatConversationSeeder extends Seeder
             'customer',
             'Thanks for the help! My payment has been confirmed.',
             now()->subMinutes(10),
-            false
+            false,
         );
 
         $this->message(
@@ -212,7 +213,7 @@ class ChatConversationSeeder extends Seeder
             'customer',
             'Can you tell me when my package will arrive?',
             now()->subMinutes(30),
-            false
+            false,
         );
 
         $this->message(
@@ -220,7 +221,7 @@ class ChatConversationSeeder extends Seeder
             'customer',
             'The router keeps restarting every few minutes.',
             now()->subHour(),
-            false
+            false,
         );
 
         $this->message(
@@ -228,18 +229,12 @@ class ChatConversationSeeder extends Seeder
             'customer',
             'I need to update my account information.',
             now()->subHours(4),
-            true
+            true,
         );
-
     }
 
-    private function message(
-        int $conversationId,
-        string $senderType,
-        string $message,
-        $createdAt,
-        bool $isRead
-    ): void {
+    private function message(int $conversationId, string $senderType, string $message, $createdAt, bool $isRead): void
+    {
         DB::table('chat_messages')->insert([
             'conversation_id' => $conversationId,
             'sender_type' => $senderType,

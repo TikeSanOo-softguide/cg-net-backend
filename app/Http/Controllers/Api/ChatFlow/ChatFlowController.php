@@ -10,7 +10,6 @@ use App\Enums\ChatSenderType;
 use App\Events\ChatConversationStatusChanged;
 use App\Events\ChatMessageCreated;
 use App\Events\ChatMessageReceiptsUpdated;
-use App\Events\LiveChatRequested;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Chat\ChatMessageResource;
 use App\Models\ChatConversation;
@@ -86,17 +85,9 @@ class ChatFlowController extends Controller
                 $conversation = $user->chatConversations()->create([
                     'channel' => ChatConversationChannel::Staff,
                     'current_step_id' => null,
-                    'status' => ChatConversationStatus::WaitingAgent,
+                    'status' => ChatConversationStatus::Open,
                 ]);
-
-                $message = $conversation->messages()->create([
-                    'sender_type' => ChatSenderType::System->value,
-                    'message' => __('support.chat_conversations.reply_text_waiting_stage', [], $language),
-                    'language' => $language,
-                    'is_read' => true,
-                ]);
-
-                return [$conversation, $message, true];
+                return [$conversation, null, true];
             }
 
             $this->lockFlowSteps();
@@ -123,9 +114,6 @@ class ChatFlowController extends Controller
         }
         if ($statusChanged) {
             rescue(fn() => ChatConversationStatusChanged::dispatch($conversation, null));
-            if ($conversation->channel === ChatConversationChannel::Staff) {
-                rescue(fn() => LiveChatRequested::dispatch($conversation));
-            }
         }
 
         return response()->json([
@@ -241,9 +229,11 @@ class ChatFlowController extends Controller
             if (!$conversation->status->isChatFlow()) {
                 $this->rejectForState(
                     $conversation,
-                    $conversation->status->isWaiting() ? MessageCode::ChatWaitingForAgent : MessageCode::ChatLive,
-                    $conversation->status->isWaiting()
-                        ? __('support.chat_conversations.conversation_waiting_for_agent', [], $language)
+                    $conversation->status === ChatConversationStatus::Closed
+                        ? MessageCode::ChatClosed
+                        : MessageCode::ChatLive,
+                    $conversation->status === ChatConversationStatus::Closed
+                        ? __('support.chat_conversations.conversation_closed', [], $language)
                         : __('support.chat_conversations.conversation_in_live_chat', [], $language),
                 );
             }
@@ -385,11 +375,6 @@ class ChatFlowController extends Controller
 
             if (!$conversation->status->isChatFlow()) {
                 $message = match (true) {
-                    $conversation->status->isWaiting() => __(
-                        'support.chat_conversations.conversation_waiting_for_agent',
-                        [],
-                        $language,
-                    ),
                     $conversation->status->isLive() => __(
                         'support.chat_conversations.conversation_in_live_chat',
                         [],
@@ -405,7 +390,6 @@ class ChatFlowController extends Controller
                 $this->rejectForState(
                     $conversation,
                     match (true) {
-                        $conversation->status->isWaiting() => MessageCode::ChatWaitingForAgent,
                         $conversation->status->isLive() => MessageCode::ChatLive,
                         $conversation->status === ChatConversationStatus::Closed => MessageCode::ChatClosed,
                         default => MessageCode::ChatSelectOption,
@@ -452,17 +436,11 @@ class ChatFlowController extends Controller
                     $conversation,
                     match (true) {
                         $conversation->status === ChatConversationStatus::Closed => MessageCode::ChatClosed,
-                        $conversation->status->isWaiting() => MessageCode::ChatWaitForJoin,
                         default => MessageCode::ChatSelectOption,
                     },
                     match (true) {
                         $conversation->status === ChatConversationStatus::Closed => __(
                             'support.chat_conversations.conversation_closed',
-                            [],
-                            $language,
-                        ),
-                        $conversation->status->isWaiting() => __(
-                            'support.chat_conversations.waiting_for_agent',
                             [],
                             $language,
                         ),

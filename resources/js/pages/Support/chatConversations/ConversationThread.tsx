@@ -6,28 +6,16 @@ import {
     CheckCheckIcon,
     ChevronDownIcon,
     ClockIcon,
-    LockKeyholeIcon,
-    MessageSquarePlusIcon,
+    MessageCircleIcon,
     ReplyIcon,
     SendIcon,
-    UserCheckIcon,
     XIcon,
 } from 'lucide-react';
 import type { FormEvent, KeyboardEvent } from 'react';
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { ImagePreviewModal, type ImagePreviewState } from '@/components/ui/image-preview-modal';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useTranslation } from '@/hooks/useTranslation';
 import { cn } from '@/lib/utils';
@@ -43,7 +31,6 @@ type ConversationThreadProps = {
     insertedMessage?: string;
     onInsertedMessageConsumed: () => void;
     canReply: boolean;
-    canManage: boolean;
     quickReplies: QuickReply[];
 };
 
@@ -154,7 +141,6 @@ export function ConversationThread({
     insertedMessage,
     onInsertedMessageConsumed,
     canReply,
-    canManage,
     quickReplies,
 }: ConversationThreadProps) {
     const { t, locale } = useTranslation();
@@ -164,8 +150,6 @@ export function ConversationThread({
         conversation?.user?.username?.trim() ||
         t('support.chat_conversations.customer');
     const form = useForm({ message: '' });
-    const closeForm = useForm({ message: '', conversation: '' });
-    const acceptForm = useForm({ conversation: '' });
     const startForm = useForm({ customer_id: 0 });
     const messagesContainerRef = useRef<HTMLDivElement | null>(null);
     const composerInputRef = useRef<HTMLTextAreaElement | null>(null);
@@ -178,22 +162,10 @@ export function ConversationThread({
     const [sendFailed, setSendFailed] = useState(false);
     const [showScrollToBottom, setShowScrollToBottom] = useState(false);
     const [unreadMessageCount, setUnreadMessageCount] = useState(0);
-    const [closeDialogOpen, setCloseDialogOpen] = useState(false);
-    const [closeRequestFailed, setCloseRequestFailed] = useState(false);
     const [previewImage, setPreviewImage] = useState<ImagePreviewState | null>(null);
     const [quickReplyPanelDismissed, setQuickReplyPanelDismissed] = useState(false);
     const [expandedQuickReplyId, setExpandedQuickReplyId] = useState<number | null>(null);
     const seenLastMessageIdRef = useRef<number | undefined>(undefined);
-    const [closingLanguage, setClosingLanguage] = useState<ReplyLanguage>(
-        conversation?.language === 'my' || conversation?.language === 'zh'
-            ? conversation.language
-            : locale === 'my' || locale === 'zh'
-              ? locale
-              : 'en',
-    );
-    const closingReplies = useMemo(() => quickReplies.filter((reply) => reply.category === 'closing'), [quickReplies]);
-    const [selectedClosingReplyId, setSelectedClosingReplyId] = useState<number | undefined>(closingReplies[0]?.id);
-    const selectedClosingReply = closingReplies.find((reply) => reply.id === selectedClosingReplyId);
     const quickReplyMatch = form.data.message.match(/^\/(\S*)$/);
     const quickReplyPanelOpen = Boolean(quickReplyMatch && !quickReplyPanelDismissed);
     const quickReplyQuery = quickReplyMatch?.[1].toLowerCase() ?? '';
@@ -517,49 +489,11 @@ export function ConversationThread({
         sendMessage();
     };
 
-    const closeConversation = (event: FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        if (!closeForm.data.message.trim()) return;
-
-        closeForm.transform((data) => ({ message: data.message.trim() }));
-        closeForm.post(`/support/conversations/${conversation.id}/close`, {
-            preserveScroll: true,
-            onStart: () => {
-                setCloseRequestFailed(false);
-                setCloseDialogOpen(false);
-            },
-            onSuccess: () => {
-                setCloseDialogOpen(false);
-                setCloseRequestFailed(false);
-                closeForm.reset();
-            },
-            onError: () => setCloseDialogOpen(true),
-            onHttpException: () => {
-                setCloseRequestFailed(true);
-                setCloseDialogOpen(true);
-            },
-            onNetworkError: () => {
-                setCloseRequestFailed(true);
-                setCloseDialogOpen(true);
-            },
-        });
-    };
-
-    const isLive =
-        conversation.status === 'with_agent' ||
-        (conversation.status === 'open' && (conversation.channel !== 'staff' || conversation.agent !== null));
+    const isLive = conversation.status === 'with_agent' || conversation.status === 'open';
     const currentAgentId = auth.user?.id;
 
     const isAssignedToAnotherAgent =
         conversation.agent !== null && Number(conversation.agent.id) !== Number(currentAgentId);
-
-    const canAcceptConversation = canReply && conversation.status === 'waiting_agent' && !conversation.agent;
-
-    const acceptConversation = () => {
-        acceptForm.post(`/support/conversations/${conversation.id}/accept`, {
-            preserveScroll: true,
-        });
-    };
 
     const startConversation = () => {
         const customerId = conversation.user?.id;
@@ -569,23 +503,6 @@ export function ConversationThread({
         startForm.post('/support/conversations', {
             preserveScroll: true,
         });
-    };
-
-    const openCloseDialog = () => {
-        closeForm.setData('message', selectedClosingReply ? localizedReply(selectedClosingReply, closingLanguage) : '');
-        closeForm.clearErrors();
-        setCloseRequestFailed(false);
-        setCloseDialogOpen(true);
-    };
-
-    const selectClosingLanguage = (value: string) => {
-        if (value !== 'en' && value !== 'my' && value !== 'zh') return;
-
-        setClosingLanguage(value);
-        if (selectedClosingReply) {
-            closeForm.setData('message', localizedReply(selectedClosingReply, value));
-            closeForm.clearErrors();
-        }
     };
 
     return (
@@ -598,11 +515,7 @@ export function ConversationThread({
                         <span
                             className={cn(
                                 'absolute bottom-0 right-0 size-2.5 rounded-full border-2 border-background',
-                                conversation.status === 'closed'
-                                    ? 'bg-muted-foreground/40'
-                                    : conversation.status === 'waiting_agent'
-                                      ? 'bg-amber-400'
-                                      : 'bg-emerald-400',
+                                'bg-emerald-400',
                             )}
                         />
                     </span>
@@ -619,15 +532,11 @@ export function ConversationThread({
                             <span
                                 className={cn(
                                     'hidden shrink-0 rounded-full px-2 py-0.5 font-medium lg:inline',
-                                    conversation.status === 'closed'
-                                        ? 'bg-muted text-muted-foreground'
-                                        : conversation.status === 'waiting_agent'
-                                          ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
-                                          : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+                                    'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
                                 )}
                             >
                                 {t(
-                                    `support.chat_conversations.${conversation.status === 'waiting_agent' ? 'pending' : conversation.status === 'with_agent' ? 'open' : conversation.status}`,
+                                    `support.chat_conversations.${conversation.status === 'with_agent' ? 'open' : conversation.status}`,
                                 )}
                             </span>
                         </p>
@@ -635,43 +544,22 @@ export function ConversationThread({
                 </div>
 
                 <div className="flex shrink-0 items-center gap-2">
-                    {canAcceptConversation ? (
-                        <Button type="button" size="sm" disabled={acceptForm.processing} onClick={acceptConversation}>
-                            <UserCheckIcon />
-                            <span className="hidden lg:inline">{t('support.chat_conversations.accept')}</span>
-                        </Button>
-                    ) : null}
-                    {canManage && canReply && isLive && !isAssignedToAnotherAgent ? (
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            disabled={closeForm.processing}
-                            onClick={openCloseDialog}
-                            aria-label={t('support.chat_conversations.close')}
-                            title={t('support.chat_conversations.close')}
-                            className="max-lg:size-8 max-lg:p-0"
-                        >
-                            <LockKeyholeIcon />
-                            <span className="hidden lg:inline">{t('support.chat_conversations.close')}</span>
-                        </Button>
-                    ) : null}
-                    {canReply && conversation.status === 'closed' && conversation.user ? (
+                    {canReply && conversation.status === 'bot' && conversation.user ? (
                         <Button
                             type="button"
                             size="sm"
                             disabled={startForm.processing}
                             onClick={startConversation}
-                            aria-label={t('support.chat_conversations.start_conversation')}
-                            title={t('support.chat_conversations.start_conversation')}
+                            aria-label={t('support.chat_conversations.go_to_chat')}
+                            title={t('support.chat_conversations.go_to_chat')}
                             className="max-lg:size-8 max-lg:p-0"
                         >
-                            <MessageSquarePlusIcon />
+                            <MessageCircleIcon />
                             <span className="hidden lg:inline">
                                 {t(
                                     startForm.processing
                                         ? 'support.chat_conversations.starting_conversation'
-                                        : 'support.chat_conversations.start_conversation',
+                                        : 'support.chat_conversations.go_to_chat',
                                 )}
                             </span>
                         </Button>
@@ -919,11 +807,6 @@ export function ConversationThread({
                     </Button>
                 ) : null}
             </div>
-            {acceptForm.errors.conversation ? (
-                <p className="border-t border-border px-4 py-2 text-xs text-danger" role="alert">
-                    {acceptForm.errors.conversation}
-                </p>
-            ) : null}
             {isLive && isAssignedToAnotherAgent ? (
                 <p className="border-t border-border bg-muted/30 px-4 py-3 text-center text-xs text-muted-foreground">
                     {t('support.chat_conversations.already_chatting')}
@@ -1069,83 +952,9 @@ export function ConversationThread({
                 </form>
             ) : !isLive ? (
                 <p className="border-t border-border bg-muted/30 px-4 py-3 text-center text-xs text-muted-foreground">
-                    {t(
-                        conversation.status === 'waiting_agent'
-                            ? 'support.chat_conversations.accept_to_reply'
-                            : 'support.chat_conversations.in_chat_flow',
-                    )}
+                    {t('support.chat_conversations.in_chat_flow')}
                 </p>
             ) : null}
-            <Dialog open={closeDialogOpen} onOpenChange={setCloseDialogOpen}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>{t('support.chat_conversations.close')}</DialogTitle>
-                        <DialogDescription>
-                            {t('support.chat_conversations.close_description').replace(':id', String(conversation.id))}
-                        </DialogDescription>
-                    </DialogHeader>
-                    <form onSubmit={closeConversation} className="space-y-4">
-                        <div className="space-y-2">
-                            <Label htmlFor="closing-language">{t('support.quick_replies.language')}</Label>
-                            <Select value={closingLanguage} onValueChange={selectClosingLanguage}>
-                                <SelectTrigger id="closing-language">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="en">{t('support.quick_replies.english')}</SelectItem>
-                                    <SelectItem value="my">{t('support.quick_replies.myanmar')}</SelectItem>
-                                    <SelectItem value="zh">{t('support.quick_replies.chinese')}</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="closing-message">{t('support.chat_conversations.final_message')}</Label>
-                            <Textarea
-                                value={closeForm.data.message}
-                                maxLength={2000}
-                                onChange={(event) => {
-                                    closeForm.setData('message', event.target.value);
-                                    closeForm.clearErrors('message');
-                                    setCloseRequestFailed(false);
-                                }}
-                                aria-invalid={Boolean(closeForm.errors.message)}
-                                required
-                            />
-                            {closeForm.errors.message ? (
-                                <p className="text-xs text-danger" role="alert">
-                                    {closeForm.errors.message}
-                                </p>
-                            ) : null}
-                            {closeForm.errors.conversation ? (
-                                <p className="text-xs text-danger" role="alert">
-                                    {closeForm.errors.conversation}
-                                </p>
-                            ) : null}
-                            {closeRequestFailed ? (
-                                <p className="text-xs text-danger" role="alert">
-                                    {t('support.chat_conversations.failed_to_send')}
-                                </p>
-                            ) : null}
-                        </div>
-                        <DialogFooter>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                disabled={closeForm.processing}
-                                onClick={() => setCloseDialogOpen(false)}
-                            >
-                                {t('support.chat_conversations.cancel')}
-                            </Button>
-                            <Button type="submit" disabled={closeForm.processing || !closeForm.data.message.trim()}>
-                                <LockKeyholeIcon />
-                                {closeForm.processing
-                                    ? t('support.chat_conversations.closing')
-                                    : t('support.chat_conversations.send_and_close')}
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                </DialogContent>
-            </Dialog>
             {previewImage ? (
                 <ImagePreviewModal
                     preview={previewImage}

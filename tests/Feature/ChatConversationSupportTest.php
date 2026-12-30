@@ -96,7 +96,7 @@ class ChatConversationSupportTest extends TestCase
         $conversation = ChatConversation::query()->create([
             'user_id' => $user->id,
             'channel' => ChatConversationChannel::Staff,
-            'status' => ChatConversationStatus::WaitingAgent,
+            'status' => ChatConversationStatus::Open,
         ]);
         $notification = AdminNotification::query()->create([
             'type' => 'request',
@@ -147,12 +147,12 @@ class ChatConversationSupportTest extends TestCase
     {
         $admin = Admin::factory()->create();
         $user = User::factory()->create();
-        $closedConversation = ChatConversation::query()->create([
+        $openConversation = ChatConversation::query()->create([
             'user_id' => $user->id,
             'channel' => ChatConversationChannel::Staff,
-            'status' => ChatConversationStatus::Closed,
+            'status' => ChatConversationStatus::Open,
         ]);
-        $closedMessage = $closedConversation->messages()->create([
+        $closedMessage = $openConversation->messages()->create([
             'sender_type' => 'customer',
             'message' => 'Message from the closed conversation',
             'is_read' => false,
@@ -192,9 +192,6 @@ class ChatConversationSupportTest extends TestCase
             'is_read' => true,
         ]);
 
-        $this->actingAs($admin, 'web')
-            ->get('/support/conversations?status=closed')
-            ->assertInertia(fn(Assert $page) => $page->has('conversations', 0)->where('totalConversationCount', 1));
     }
 
     public function test_support_keeps_bot_and_staff_conversations_in_separate_filters_and_histories(): void
@@ -264,7 +261,7 @@ class ChatConversationSupportTest extends TestCase
         $oldConversation = ChatConversation::query()->create([
             'user_id' => $unreadCustomer->id,
             'channel' => ChatConversationChannel::Staff,
-            'status' => ChatConversationStatus::Closed,
+            'status' => ChatConversationStatus::Open,
         ]);
         $oldConversation->messages()->create([
             'sender_type' => 'customer',
@@ -368,14 +365,14 @@ class ChatConversationSupportTest extends TestCase
         );
     }
 
-    public function test_support_claims_an_existing_waiting_conversation_when_starting_a_chat(): void
+    public function test_support_claims_an_existing_open_conversation_when_starting_a_chat(): void
     {
         $admin = $this->supportAdmin();
         $customer = User::factory()->create();
         $conversation = ChatConversation::query()->create([
             'user_id' => $customer->id,
             'channel' => ChatConversationChannel::Staff,
-            'status' => ChatConversationStatus::WaitingAgent,
+            'status' => ChatConversationStatus::Open,
         ]);
         Event::fake([ChatConversationStatusChanged::class]);
 
@@ -394,23 +391,23 @@ class ChatConversationSupportTest extends TestCase
         $this->assertSame($admin->id, $conversation->fresh()->agent_id);
         Event::assertDispatched(
             ChatConversationStatusChanged::class,
-            fn(ChatConversationStatusChanged $event) => $event->previousStatus === ChatConversationStatus::WaitingAgent,
+            fn(ChatConversationStatusChanged $event) => $event->previousStatus === ChatConversationStatus::Open,
         );
         $this->assertDatabaseCount('chat_messages', 0);
     }
 
-    public function test_admin_starts_and_messages_a_new_staff_conversation_after_a_closed_one(): void
+    public function test_admin_starts_and_messages_an_existing_open_staff_conversation(): void
     {
         $admin = $this->supportAdmin();
         $customer = User::factory()->create();
-        $closedConversation = ChatConversation::query()->create([
+        $openConversation = ChatConversation::query()->create([
             'user_id' => $customer->id,
             'channel' => ChatConversationChannel::Staff,
-            'status' => ChatConversationStatus::Closed,
+            'status' => ChatConversationStatus::Open,
         ]);
-        $closedConversation->messages()->create([
-            'sender_type' => 'agent',
-            'message' => 'Closed history',
+        $openConversation->messages()->create([
+            'sender_type' => 'customer',
+            'message' => 'Previous history',
             'is_read' => true,
         ]);
         $customer->deviceTokens()->create(['token' => 'chat-message-device-token']);
@@ -423,10 +420,10 @@ class ChatConversationSupportTest extends TestCase
             ->where('channel', ChatConversationChannel::Staff->value)
             ->latest('id')
             ->firstOrFail();
-        $this->assertNotSame($closedConversation->id, $newConversation->id);
+        $this->assertSame($openConversation->id, $newConversation->id);
         $this->assertSame(ChatConversationStatus::WithAgent, $newConversation->status);
         $this->assertSame($admin->id, $newConversation->agent_id);
-        $this->assertSame(ChatConversationStatus::Closed, $closedConversation->fresh()->status);
+        $this->assertSame(ChatConversationStatus::WithAgent, $openConversation->fresh()->status);
 
         $botStep = ChatFlowStep::query()->create([
             'name' => 'Main Menu',
@@ -502,7 +499,7 @@ class ChatConversationSupportTest extends TestCase
             ->assertJsonPath('data.is_closed', false)
             ->assertJsonPath('data.can_start_new_conversation', false)
             ->assertJsonCount(2, 'data.messages')
-            ->assertJsonPath('data.messages.0.message', 'Closed history')
+            ->assertJsonPath('data.messages.0.message', 'Previous history')
             ->assertJsonPath('data.messages.1.message', 'A new message from support');
 
         $this->withToken($chatToken)
@@ -560,40 +557,6 @@ class ChatConversationSupportTest extends TestCase
             'reply_to_message_id' => $replyTarget->id,
         ]);
         Event::assertDispatched(ChatMessageReceiptsUpdated::class);
-    }
-
-    public function test_closing_an_already_closed_conversation_is_safe_to_retry(): void
-    {
-        $admin = $this->supportAdmin();
-        $admin->givePermissionTo('support.update');
-        $conversation = ChatConversation::query()->create([
-            'user_id' => User::factory()->create()->id,
-            'channel' => ChatConversationChannel::Staff,
-            'status' => ChatConversationStatus::WithAgent,
-            'agent_id' => $admin->id,
-        ]);
-        Event::fake([ChatMessageCreated::class, ChatConversationStatusChanged::class]);
-
-        $close = fn() => $this->actingAs($admin, 'web')
-            ->post("/support/conversations/{$conversation->id}/close", [
-                'message' => 'We have closed this conversation.',
-            ])
-            ->assertRedirect();
-
-        $close();
-        $close();
-
-        $this->assertSame(ChatConversationStatus::Closed, $conversation->fresh()->status);
-        $this->assertDatabaseCount('chat_messages', 1);
-        $this->assertDatabaseHas('chat_messages', [
-            'conversation_id' => $conversation->id,
-            'sender_type' => 'agent',
-            'message' => 'We have closed this conversation.',
-            'is_read' => false,
-            'read_at' => null,
-        ]);
-        Event::assertDispatchedTimes(ChatMessageCreated::class, 1);
-        Event::assertDispatchedTimes(ChatConversationStatusChanged::class, 1);
     }
 
     private function supportAdmin(): Admin
