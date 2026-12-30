@@ -1641,6 +1641,7 @@
         "import_success": "State, Region နှင့် Area မှတ်တမ်းများ တင်သွင်းပြီးပါပြီ။",
         "import_csv": {
             "label": "CSV တင်သွင်းရန်",
+            "download_sample": "နမူနာဖိုင် ဒေါင်းလုဒ်လုပ်ရန်",
             "title": "State၊ Region နှင့် Area တင်သွင်းရန်",
             "description": "Area တစ်ခုလျှင် CSV row တစ်ကြောင်းသုံးပါ။\nကော်လံအစဉ်: state_name_en, state_name_my, state_name_zh, state_latitude, state_longitude, region_name_en, region_name_my, region_name_zh, region_latitude, region_longitude, area_name_en, area_name_my, area_name_zh, area_latitude, area_longitude။",
             "file": "CSV ဖိုင် (30 MB အထိ)",
