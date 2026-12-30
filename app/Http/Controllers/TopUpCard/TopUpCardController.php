@@ -72,11 +72,14 @@ class TopUpCardController extends Controller
             'offices' => $this->officeOptions(),
             'batches' => $batches,
             'stats' => $this->stats(
+                $filters['search'],
                 $filters['status'],
                 $filters['amount'],
                 $filters['batch'],
                 $filters['office'],
                 $filters['remaining'],
+                $filters['from'],
+                $filters['to'],
             ),
             'filters' => $filters,
             'return_to' => $this->cardHistoryReturnTo($request),
@@ -307,9 +310,21 @@ class TopUpCardController extends Controller
         return is_numeric($amount) ? number_format((float) $amount, 2, '.', '') : $amount;
     }
 
-    private function stats(string $status, string $amount, string $batch, string $office, bool $remaining = false): array
+    private function stats(
+        string $search,
+        string $status,
+        string $amount,
+        string $batch,
+        string $office,
+        bool $remaining = false,
+        string $from = '',
+        string $to = '',
+    ): array
     {
         $cards = TopUpCard::query()
+            ->when($search !== '', function ($query) use ($search): void {
+                $query->whereLike('serial_no', "%{$search}%");
+            })
             ->when($status !== '', function ($query) use ($status): void {
                 $query->whereEffectiveStatus(TopUpCardStatus::from($status));
             })
@@ -327,6 +342,12 @@ class TopUpCardController extends Controller
                         $query->where('batch_no', $batch);
                     });
                 }
+            })
+            ->when($from !== '', function ($query) use ($from): void {
+                $query->whereDate('created_at', '>=', $from);
+            })
+            ->when($to !== '', function ($query) use ($to): void {
+                $query->whereDate('created_at', '<=', $to);
             });
 
         if ($remaining) {

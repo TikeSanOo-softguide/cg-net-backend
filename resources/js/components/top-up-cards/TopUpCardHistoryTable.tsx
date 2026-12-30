@@ -420,11 +420,11 @@ export function TopUpCardHistoryTable({
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="all">{t('top_up_cards.office.all_status')}</SelectItem>
-                                    <SelectItem value="pending">{t('top_up_cards.statuses.pending')}</SelectItem>
                                     <SelectItem value="active">{t('top_up_cards.statuses.active')}</SelectItem>
                                     <SelectItem value="used">{t('top_up_cards.statuses.used')}</SelectItem>
                                     <SelectItem value="blocked">{t('top_up_cards.statuses.blocked')}</SelectItem>
                                     <SelectItem value="expired">{t('top_up_cards.statuses.expired')}</SelectItem>
+                                    <SelectItem value="pending">{t('top_up_cards.statuses.pending')}</SelectItem>
                                 </SelectContent>
                             </Select>
                         </FormField>

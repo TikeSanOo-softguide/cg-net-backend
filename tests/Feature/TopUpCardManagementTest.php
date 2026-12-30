@@ -1635,7 +1635,7 @@ class TopUpCardManagementTest extends TestCase
             );
     }
 
-    public function test_card_history_stats_follow_status_amount_batch_and_office_filters(): void
+    public function test_card_history_stats_follow_status_amount_batch_office_and_date_filters(): void
     {
         $actor = Admin::factory()->create();
         $actor->assignRole(AppPermissions::SuperAdmin);
@@ -1681,15 +1681,15 @@ class TopUpCardManagementTest extends TestCase
                     ->component('TopUpCards/CardHistory')
                     ->has('cards.data', 0)
                     ->where('stats', [
-                        'total' => 1,
-                        'total_value' => 100,
+                        'total' => 0,
+                        'total_value' => 0,
                         'pending' => 0,
-                        'active' => 1,
+                        'active' => 0,
                         'used' => 0,
                         'expired' => 0,
                         'blocked' => 0,
                         'pending_value' => 0,
-                        'active_value' => 100,
+                        'active_value' => 0,
                         'used_value' => 0,
                         'expired_value' => 0,
                         'blocked_value' => 0,
