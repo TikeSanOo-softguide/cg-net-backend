@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Head, router } from '@inertiajs/react';
-import { PackageIcon, SearchIcon, SquarePenIcon, WalletIcon, XIcon } from 'lucide-react';
+import { CalendarIcon, SearchIcon, SquarePenIcon, WalletIcon, XIcon } from 'lucide-react';
 
 import { DataTable } from '@/components/DataTable';
 import type { Paginated } from '@/components/Pagination';
@@ -14,6 +14,7 @@ import { PhoneDisplay } from '@/components/customer/PhoneDisplay';
 import { StaffListAvatar } from '@/components/staff/StaffListAvatar';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toolbarInputClass } from '@/components/data-table/styles';
 import { useCan } from '@/hooks/useCan';
@@ -38,6 +39,8 @@ type Filters = {
     search: string;
     status: string;
     service_type: string;
+    from: string;
+    to: string;
     sort: string;
     direction: 'asc' | 'desc';
 };
@@ -54,6 +57,8 @@ function visitIndex(filters: Filters) {
             search: filters.search || undefined,
             status: filters.status || undefined,
             service_type: filters.service_type || undefined,
+            from: filters.from || undefined,
+            to: filters.to || undefined,
             sort: filters.sort,
             direction: filters.direction,
         },
@@ -217,6 +222,34 @@ export default function CustomersIndex({ customers, filters }: CustomersIndexPro
                                         <SelectItem value="CG">CG Router</SelectItem>
                                     </SelectContent>
                                 </Select>
+                            </FormField>
+                            <FormField
+                                label={t('common.start_date')}
+                                htmlFor="customer-from"
+                                icon={CalendarIcon}
+                                className="w-full shrink-0 sm:w-40 mr-3"
+                                labelClassName="text-[13px]"
+                            >
+                                <DatePicker
+                                    id="customer-from"
+                                    value={filters.from}
+                                    max={filters.to || undefined}
+                                    onChange={(from) => visitIndex({ ...filters, from })}
+                                />
+                            </FormField>
+                            <FormField
+                                label={t('common.end_date')}
+                                htmlFor="customer-to"
+                                icon={CalendarIcon}
+                                className="w-full shrink-0 sm:w-40 mr-3"
+                                labelClassName="text-[13px]"
+                            >
+                                <DatePicker
+                                    id="customer-to"
+                                    value={filters.to}
+                                    min={filters.from || undefined}
+                                    onChange={(to) => visitIndex({ ...filters, to })}
+                                />
                             </FormField>
                         </div>
                     }

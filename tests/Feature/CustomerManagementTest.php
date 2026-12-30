@@ -166,6 +166,7 @@ class CustomerManagementTest extends TestCase
         $newerPackage = CustomerPackage::factory()->create([
             'user_id' => $customer->id,
             'starts_at' => now()->subDay(),
+            'expires_at' => now()->addDays(30),
         ]);
         $wallet = Wallet::factory()->create(['user_id' => $customer->id, 'balance' => 15000]);
         LedgerTransaction::factory()->create(['wallet_id' => $wallet->id, 'amount' => 5000]);
@@ -188,12 +189,23 @@ class CustomerManagementTest extends TestCase
                     ->where('sessionInfo.expires_at', null)
                     ->where('accountBinding.account_number', '12345678')
                     ->where('accountBinding.service_type', 'CG')
-                    ->has('packageHistory', 2)
-                    ->where('packageHistory.0.id', $newerPackage->id)
-                    ->where('packageHistory.1.package_name.en', 'Snapshot package name')
-                    ->where('packageHistory.1.status', 'expired')
+                    ->where('packageStatus', 'active')
+                    ->where('packageHistory.total', 1)
+                    ->where('packageHistory.data.0.id', $newerPackage->id)
+                    ->where('packageHistory.data.0.package_name', null)
                     ->where('wallet.balance', '15000.00')
                     ->has('wallet.transactions', 1),
+            );
+
+        $this->actingAs($admin, 'web')
+            ->get('/customers/' . $customer->id . '?package_status=expired')
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('packageStatus', 'expired')
+                    ->where('packageHistory.total', 1)
+                    ->where('packageHistory.data.0.package_name', 'Snapshot package name')
+                    ->where('packageHistory.data.0.status', 'expired'),
             );
 
         Http::assertNotSent(fn ($request) => str_contains($request->url(), 'provider.test'));

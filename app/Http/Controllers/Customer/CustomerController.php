@@ -16,6 +16,8 @@ use App\Http\Requests\Customer\CustomerData;
 use App\Http\Requests\Customer\StoreCustomerRequest;
 use App\Http\Requests\Customer\UpdateCustomerRequest;
 use App\Http\Requests\Customer\UpdateCustomerStatusRequest;
+use App\Models\BillPayment;
+use App\Models\CgNetProduct;
 use App\Models\User;
 use App\Models\UserLog;
 use App\Services\BroarbandAccount\AccountInfoService;
@@ -23,7 +25,7 @@ use App\Services\BroarbandAccount\BroadbandApiException;
 use App\Services\Customer\WalletAdjustmentService;
 use App\Services\Ledger\LedgerPoster;
 use App\Services\Transaction\TransactionService;
-use App\Support\PackageLabel;
+use App\Support\AppPermissions;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -37,6 +39,10 @@ class CustomerController extends Controller
 {
     public function index(Request $request): Response
     {
+        $dateFilters = $request->validate([
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+        ]);
         $search = trim((string) $request->string('search'));
         $status = $request->string('status')->toString();
         $serviceType = $request->string('service_type')->toString();
@@ -73,6 +79,14 @@ class CustomerController extends Controller
                 $query->whereIn('users.service_type', $values);
             })
             ->when(
+                ($dateFilters['from'] ?? '') !== '',
+                fn($query) => $query->whereDate('users.created_at', '>=', $dateFilters['from']),
+            )
+            ->when(
+                ($dateFilters['to'] ?? '') !== '',
+                fn($query) => $query->whereDate('users.created_at', '<=', $dateFilters['to']),
+            )
+            ->when(
                 $sort === 'wallet',
                 fn($query) => $query->orderBy('wallets.balance', $direction),
                 fn($query) => $query->orderBy('users.' . $sort, $direction),
@@ -98,6 +112,8 @@ class CustomerController extends Controller
                 'search' => $search,
                 'status' => $status,
                 'service_type' => $serviceType,
+                'from' => $dateFilters['from'] ?? '',
+                'to' => $dateFilters['to'] ?? '',
                 'sort' => $sort,
                 'direction' => $direction,
             ],
@@ -152,19 +168,18 @@ class CustomerController extends Controller
         $deviceName = is_string($authMetadata['device_name'] ?? null) ? trim($authMetadata['device_name']) : '';
         $platform = strtolower(is_string($authMetadata['platform'] ?? null) ? trim($authMetadata['platform']) : '');
 
-        $customer->load([
-            'customerPackages.package.network:id,name_en,name_zh,name_my',
-            'customerPackages.package.speed:id,mbps',
-            'customerPackages.package.term:id,months',
-            'customerPackages.packageOrder:id,snapshot',
-            'wallet',
-            'wallet.transactions' => fn($query) => $query->latest()->limit(10),
-        ]);
+        $customer->load(['wallet', 'wallet.transactions' => fn($query) => $query->latest()->limit(10)]);
 
+        $topUpSerialSearch = trim($request->string('topup_search')->toString());
         $topUpHistory = $customer
             ->toppedUpCards()
+            ->when(
+                $topUpSerialSearch !== '',
+                fn($query) => $query->whereLike('serial_no', '%' . $topUpSerialSearch . '%'),
+            )
             ->latest('redeemed_at')
             ->paginate(10, ['*'], 'topup_page')
+            ->withQueryString()
             ->through(
                 fn($card) => [
                     'id' => $card->id,
@@ -174,6 +189,54 @@ class CustomerController extends Controller
                     'redeemed_at' => $card->redeemed_at,
                 ],
             );
+
+        $rechargeAccountSearch = trim($request->string('recharge_account')->toString());
+        $rechargeProductId = trim($request->string('recharge_product')->toString());
+        $rechargeServiceType = trim($request->string('recharge_service_type')->toString());
+        $rechargeBaseQuery = BillPayment::query()->whereHas(
+            'ledgerTransaction.wallet',
+            fn($query) => $query->where('user_id', $customer->id),
+        );
+        $rechargeCatalogProducts = CgNetProduct::query()
+            ->whereIn('type', ['FTTH', 'CG', 'CG Router'])
+            ->orderBy('product_name')
+            ->get([
+                'id',
+                'type',
+                'product_id',
+                'sort_order',
+                'product_name',
+                'product_name_en',
+                'product_name_my',
+                'product_name_zh',
+            ]);
+        $rechargePackageOptions = $rechargeCatalogProducts->unique('product_id')->values();
+        $rechargeServiceTypes = ['FTTH', 'CG'];
+        $rechargeHistory = $rechargeBaseQuery
+            ->when(
+                $rechargeAccountSearch !== '',
+                fn($query) => $query->whereLike('broadband_account_number', '%' . $rechargeAccountSearch . '%'),
+            )
+            ->when($rechargeProductId !== '', fn($query) => $query->where('product_id', $rechargeProductId))
+            ->when($rechargeServiceType !== '', fn($query) => $query->where('service_type', $rechargeServiceType))
+            ->with('ledgerTransaction:id,wallet_id,amount')
+            ->latest('created_at')
+            ->paginate(10, ['*'], 'recharge_page')
+            ->withQueryString()
+            ->through(function (BillPayment $payment): array {
+                $snapshotProductName = is_array($payment->snapshot) ? $payment->snapshot['product_name'] ?? null : null;
+                $snapshotProductName = is_string($snapshotProductName) ? trim($snapshotProductName) : null;
+
+                return [
+                    'id' => $payment->id,
+                    'account_number' => $payment->broadband_account_number,
+                    'package_name' => $snapshotProductName !== '' ? $snapshotProductName : null,
+                    'service_type' => $payment->service_type,
+                    'amount' => (string) ($payment->ledgerTransaction?->amount ?? ($payment->product_price ?? '0.00')),
+                    'status' => $payment->status->value,
+                    'created_at' => $payment->created_at,
+                ];
+            });
 
         $walletId = $customer->wallet?->id;
         $walletTransactionSummaries = collect();
@@ -250,10 +313,63 @@ class CustomerController extends Controller
                 ? $transactions->paginate($transactionFilters, 'transaction_page')
                 : null;
 
-        $packageRows = $customer->customerPackages
-            ->sortByDesc('starts_at')
-            ->values()
-            ->map(function ($row) use ($customer): array {
+        $packageStatus = $request->string('package_status')->toString();
+        if (!in_array($packageStatus, ['active', 'expired'], true)) {
+            $packageStatus = 'active';
+        }
+        $packageAccountSearch = trim($request->string('package_account')->toString());
+        $packageProductId = trim($request->string('package_product')->toString());
+        $packageOptions = CgNetProduct::query()
+            ->where('type', 'CG_NET')
+            ->orderBy('product_name')
+            ->get([
+                'id',
+                'type',
+                'product_id',
+                'sort_order',
+                'product_name',
+                'product_name_en',
+                'product_name_my',
+                'product_name_zh',
+            ])
+            ->unique('product_id')
+            ->values();
+        $canViewPassword = $request->user()->can(AppPermissions::CustomerPackageViewPassword);
+        $packageHistory = $customer
+            ->customerPackages()
+            ->with(['packageOrder:id,snapshot,account,activation_password'])
+            ->when(
+                $packageStatus === 'expired',
+                fn($query) => $query->where(function ($query): void {
+                    $query->where('status', CustomerPackageStatus::Expired)->orWhere(function ($query): void {
+                        $query
+                            ->where('status', CustomerPackageStatus::Active)
+                            ->whereNotNull('expires_at')
+                            ->where('expires_at', '<=', now());
+                    });
+                }),
+                fn($query) => $query->where('status', CustomerPackageStatus::Active)->where(function ($query): void {
+                    $query->whereNull('expires_at')->orWhere('expires_at', '>', now());
+                }),
+            )
+            ->when(
+                $packageAccountSearch !== '',
+                fn($query) => $query->whereHas(
+                    'packageOrder',
+                    fn($orderQuery) => $orderQuery->whereLike('account', '%' . $packageAccountSearch . '%'),
+                ),
+            )
+            ->when(
+                $packageProductId !== '',
+                fn($query) => $query->whereHas(
+                    'packageOrder',
+                    fn($orderQuery) => $orderQuery->where('product_id', $packageProductId),
+                ),
+            )
+            ->orderByDesc('starts_at')
+            ->paginate(10, ['*'], 'package_page')
+            ->withQueryString()
+            ->through(function ($row) use ($canViewPassword): array {
                 $snapshotProductName = $row->packageOrder?->snapshot['product_name'] ?? null;
                 $snapshotProductName =
                     is_string($snapshotProductName) && trim($snapshotProductName) !== ''
@@ -268,11 +384,9 @@ class CustomerController extends Controller
 
                 return [
                     'id' => $row->id,
-                    'package_name' => [
-                        'en' => $snapshotProductName ?? PackageLabel::make($row->package, 'en'),
-                        'my' => $snapshotProductName ?? PackageLabel::make($row->package, 'my'),
-                        'zh' => $snapshotProductName ?? PackageLabel::make($row->package, 'zh'),
-                    ],
+                    'package_name' => $snapshotProductName,
+                    'cg_net_account' => $row->packageOrder?->account,
+                    'activation_password' => $canViewPassword ? $row->packageOrder?->activation_password : null,
                     'starts_at' => $row->starts_at,
                     'expires_at' => $row->expires_at,
                     'status' => $status->value,
@@ -306,7 +420,13 @@ class CustomerController extends Controller
                 ]
                 : null,
             'accountBinding' => $accountBinding,
-            'packageHistory' => $packageRows->values(),
+            'packageHistory' => $packageHistory,
+            'packageStatus' => $packageStatus,
+            'packageHistoryFilters' => [
+                'account' => $packageAccountSearch,
+                'product' => $packageProductId,
+            ],
+            'packageHistoryOptions' => $packageOptions,
             'wallet' => [
                 'balance' => $customer->wallet?->balance ?? '0.00',
                 'transaction_overview' => $transactionOverview,
@@ -342,6 +462,15 @@ class CustomerController extends Controller
                 'statuses' => array_column(LedgerTransactionStatus::cases(), 'value'),
             ],
             'topUpHistory' => $topUpHistory,
+            'topUpHistoryFilters' => ['serial_no' => $topUpSerialSearch],
+            'rechargeHistory' => $rechargeHistory,
+            'rechargeHistoryFilters' => [
+                'account' => $rechargeAccountSearch,
+                'product' => $rechargeProductId,
+                'service_type' => $rechargeServiceType,
+            ],
+            'rechargeHistoryOptions' => $rechargePackageOptions,
+            'rechargeServiceTypes' => $rechargeServiceTypes,
         ]);
     }
 

@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Head, router, useForm } from '@inertiajs/react';
 import {
     BanIcon,
+    EyeIcon,
+    EyeOffIcon,
     HashIcon,
     HistoryIcon,
     Link2Icon,
@@ -31,9 +33,11 @@ import {
 import { formatPhoneInternational } from '@/lib/phone';
 import { formatTopUpNumber, TOP_UP_CARD_CURRENCY } from '@/lib/top-up-cards';
 import { DataTable } from '@/components/DataTable';
+import { SearchableSelect } from '@/components/SearchableSelect';
 import { PageContent } from '@/components/PageContent';
 import { PageHeader } from '@/components/PageHeader';
 import type { Paginated } from '@/components/Pagination';
+import { SearchInput } from '@/components/SearchInput';
 import { StatusBadge } from '@/components/StatusBadge';
 import { TableActionButton } from '@/components/TableActionButton';
 import { Button } from '@/components/ui/button';
@@ -42,6 +46,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 import { useCan } from '@/hooks/useCan';
+import { markDataTableVisitInitiator } from '@/hooks/useDataTableVisitLoading';
 import { useReturnTo } from '@/hooks/useReturnTo';
 import { navigationPopHeaders } from '@/lib/navigation-stack';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -53,12 +58,6 @@ type Customer = {
     phone: string;
     status: string;
     created_at: string | null;
-};
-
-type LocalizedText = {
-    en: string | null;
-    my: string | null;
-    zh: string | null;
 };
 
 type AccountBinding = {
@@ -87,13 +86,17 @@ function sessionPlatformLabel(platform: SessionInfo['platform']): string {
 
 type PackageRow = {
     id: number;
-    package_name: LocalizedText | null;
+    package_name: string | null;
+    cg_net_account: string | null;
+    activation_password: string | null;
     starts_at: string | null;
     expires_at: string | null;
     status: string;
 };
 
 type PackageSort = 'starts_at' | 'expires_at';
+
+const packageHistoryTableId = 'customer-package-history';
 
 type TopUpRow = {
     id: number;
@@ -102,6 +105,38 @@ type TopUpRow = {
     status: string;
     redeemed_at: string | null;
 };
+
+type RechargeRow = {
+    id: number;
+    account_number: string;
+    package_name: string | null;
+    service_type: string;
+    amount: string;
+    status: string;
+    created_at: string | null;
+};
+
+type HistoryPackageOption = {
+    id: number;
+    type: string;
+    product_id: string;
+    sort_order: number;
+    product_name: string;
+    product_name_en: string | null;
+    product_name_my: string | null;
+    product_name_zh: string | null;
+};
+
+function localizedHistoryProductName(product: HistoryPackageOption, locale: string): string {
+    const originalName = product.product_name.trim() || product.product_id;
+    const localizedName =
+        locale === 'my' ? product.product_name_my : locale === 'zh' ? product.product_name_zh : product.product_name_en;
+    const trimmedLocalizedName = localizedName?.trim();
+
+    return trimmedLocalizedName && trimmedLocalizedName !== originalName
+        ? `${originalName} (${trimmedLocalizedName})`
+        : originalName;
+}
 
 type WalletTransactionRow = {
     id: number;
@@ -134,13 +169,21 @@ type CustomersShowProps = {
     activeSession: boolean;
     sessionInfo: SessionInfo | null;
     accountBinding: AccountBinding | null;
-    packageHistory: PackageRow[];
+    packageHistory: Paginated<PackageRow>;
+    packageStatus: 'active' | 'expired';
+    packageHistoryFilters: { account: string; product: string };
+    packageHistoryOptions: HistoryPackageOption[];
     wallet: {
         balance: string;
         transaction_overview: TransactionOverview;
         transactions: WalletTransactionRow[];
     };
     topUpHistory: Paginated<TopUpRow>;
+    topUpHistoryFilters: { serial_no: string };
+    rechargeHistory: Paginated<RechargeRow>;
+    rechargeHistoryFilters: { account: string; product: string; service_type: string };
+    rechargeHistoryOptions: HistoryPackageOption[];
+    rechargeServiceTypes: string[];
     transactionPage: Paginated<TransactionRow> | null;
     transactionTypeTotals: { type: string; amount: string }[];
     transactionFilters: TransactionFilters;
@@ -157,8 +200,16 @@ export default function CustomersShow({
     sessionInfo,
     accountBinding,
     packageHistory,
+    packageStatus,
+    packageHistoryFilters,
+    packageHistoryOptions,
     wallet,
     topUpHistory,
+    topUpHistoryFilters,
+    rechargeHistory,
+    rechargeHistoryFilters,
+    rechargeHistoryOptions,
+    rechargeServiceTypes,
     transactionPage,
     transactionTypeTotals,
     transactionFilters,
@@ -167,10 +218,36 @@ export default function CustomersShow({
     const { t, locale } = useTranslation();
     const can = useCan();
     const canUpdate = can('customers.update');
-    const [packageTab, setPackageTab] = useState<'active' | 'expired'>('active');
     const [packageSort, setPackageSort] = useState<PackageSort>('starts_at');
     const [packageDirection, setPackageDirection] = useState<'asc' | 'desc'>('desc');
+    const [revealedPackagePasswords, setRevealedPackagePasswords] = useState<Set<number>>(() => new Set());
+    const [packageAccountSearch, setPackageAccountSearch] = useState(packageHistoryFilters.account);
+    const [packageProductFilter, setPackageProductFilter] = useState(packageHistoryFilters.product);
+    const [rechargeAccountSearch, setRechargeAccountSearch] = useState(rechargeHistoryFilters.account);
+    const [topUpSerialSearch, setTopUpSerialSearch] = useState(topUpHistoryFilters.serial_no);
+    const [rechargeProductFilter, setRechargeProductFilter] = useState(rechargeHistoryFilters.product);
+    const [rechargeServiceTypeFilter, setRechargeServiceTypeFilter] = useState(rechargeHistoryFilters.service_type);
+    const packageSearchDebounce = useRef<number | undefined>(undefined);
+    const rechargeSearchDebounce = useRef<number | undefined>(undefined);
+    const topUpSearchDebounce = useRef<number | undefined>(undefined);
     const showAllTransactions = transactionPage !== null;
+    const sortedPackageHistoryOptions = useMemo(
+        () => [...packageHistoryOptions].sort((left, right) => left.sort_order - right.sort_order || left.id - right.id),
+        [packageHistoryOptions],
+    );
+    const visibleRechargePackageOptions = useMemo(
+        () =>
+            rechargeHistoryOptions
+                .filter((product) =>
+                    rechargeServiceTypeFilter === 'FTTH'
+                        ? product.type === 'FTTH'
+                        : rechargeServiceTypeFilter === 'CG'
+                          ? product.type === 'CG' || product.type === 'CG Router'
+                          : true,
+                )
+                .sort((left, right) => left.product_name.localeCompare(right.product_name)),
+        [rechargeHistoryOptions, rechargeServiceTypeFilter],
+    );
     const [accountBindingData, setAccountBindingData] = useState(accountBinding);
     const [accountLookupLoading, setAccountLookupLoading] = useState(accountBinding !== null && !showAllTransactions);
     const [accountLookupFailed, setAccountLookupFailed] = useState(false);
@@ -185,13 +262,6 @@ export default function CustomersShow({
         router.visit(returnTo, { headers: navigationPopHeaders });
     };
 
-    const localizePackageName = (value: LocalizedText | null | undefined): string => {
-        if (!value) {
-            return '—';
-        }
-
-        return value[locale] ?? value.en ?? value.my ?? value.zh ?? '—';
-    };
     const [statusOpen, setStatusOpen] = useState(false);
     const [formOpen, setFormOpen] = useState(false);
     const [adjustOpen, setAdjustOpen] = useState(false);
@@ -202,6 +272,36 @@ export default function CustomersShow({
     const [unbindProcessing, setUnbindProcessing] = useState(false);
     const [sessionProcessing, setSessionProcessing] = useState(false);
     const [bindTouched, setBindTouched] = useState(false);
+
+    useEffect(() => {
+        setPackageAccountSearch(packageHistoryFilters.account);
+    }, [packageHistoryFilters.account]);
+
+    useEffect(() => {
+        setPackageProductFilter(packageHistoryFilters.product);
+    }, [packageHistoryFilters.product]);
+
+    useEffect(() => {
+        setRechargeAccountSearch(rechargeHistoryFilters.account);
+    }, [rechargeHistoryFilters.account]);
+
+    useEffect(() => {
+        setTopUpSerialSearch(topUpHistoryFilters.serial_no);
+    }, [topUpHistoryFilters.serial_no]);
+
+    useEffect(() => {
+        setRechargeProductFilter(rechargeHistoryFilters.product);
+        setRechargeServiceTypeFilter(rechargeHistoryFilters.service_type);
+    }, [rechargeHistoryFilters.product, rechargeHistoryFilters.service_type]);
+
+    useEffect(
+        () => () => {
+            window.clearTimeout(packageSearchDebounce.current);
+            window.clearTimeout(rechargeSearchDebounce.current);
+            window.clearTimeout(topUpSearchDebounce.current);
+        },
+        [],
+    );
     const bindForm = useForm({ service_type: 'FTTH', account_number: '' });
 
     useEffect(() => {
@@ -293,10 +393,9 @@ export default function CustomersShow({
     };
 
     const nextStatus = customer.status === 'active' ? 'suspended' : 'active';
-    const filteredHistory = useMemo(
+    const sortedPackageHistory = useMemo(
         () =>
-            packageHistory
-                .filter((row) => row.status === packageTab)
+            [...packageHistory.data]
                 .sort((left, right) => {
                     const leftValue = left[packageSort];
                     const rightValue = right[packageSort];
@@ -306,7 +405,7 @@ export default function CustomersShow({
 
                     return packageDirection === 'asc' ? comparison : -comparison;
                 }),
-        [packageDirection, packageHistory, packageSort, packageTab],
+        [packageDirection, packageHistory.data, packageSort],
     );
     const onPackageSort = (column: string) => {
         if (column !== 'starts_at' && column !== 'expires_at') {
@@ -320,6 +419,85 @@ export default function CustomersShow({
 
         setPackageSort(column);
         setPackageDirection('asc');
+    };
+
+    const visitPackageHistory = (account: string, product: string) => {
+        router.get(
+            `/customers/${customer.id}`,
+            {
+                package_status: packageStatus,
+                package_account: account,
+                package_product: product,
+                package_page: 1,
+                topup_page: topUpHistory.current_page,
+                topup_search: topUpSerialSearch,
+                recharge_page: rechargeHistory.current_page,
+                recharge_account: rechargeAccountSearch,
+                recharge_product: rechargeProductFilter,
+                recharge_service_type: rechargeServiceTypeFilter,
+            },
+            { preserveScroll: true, preserveState: true },
+        );
+    };
+
+    const onPackageAccountSearch = (value: string) => {
+        setPackageAccountSearch(value);
+        window.clearTimeout(packageSearchDebounce.current);
+        packageSearchDebounce.current = window.setTimeout(
+            () => visitPackageHistory(value, packageProductFilter),
+            300,
+        );
+    };
+
+    const visitRechargeHistory = (account: string, product: string, serviceType: string) => {
+        router.get(
+            `/customers/${customer.id}`,
+            {
+                package_status: packageStatus,
+                package_account: packageAccountSearch,
+                package_product: packageProductFilter,
+                package_page: packageHistory.current_page,
+                recharge_account: account,
+                recharge_product: product,
+                recharge_service_type: serviceType,
+                recharge_page: 1,
+                topup_page: topUpHistory.current_page,
+                topup_search: topUpSerialSearch,
+            },
+            { preserveScroll: true, preserveState: true },
+        );
+    };
+
+    const onRechargeAccountSearch = (value: string) => {
+        setRechargeAccountSearch(value);
+        window.clearTimeout(rechargeSearchDebounce.current);
+        rechargeSearchDebounce.current = window.setTimeout(
+            () => visitRechargeHistory(value, rechargeProductFilter, rechargeServiceTypeFilter),
+            300,
+        );
+    };
+
+    const onTopUpSerialSearch = (value: string) => {
+        setTopUpSerialSearch(value);
+        window.clearTimeout(topUpSearchDebounce.current);
+        topUpSearchDebounce.current = window.setTimeout(() => {
+            router.get(
+                `/customers/${customer.id}`,
+                {
+                    package_status: packageStatus,
+                    package_account: packageAccountSearch,
+                    package_product: packageProductFilter,
+                    package_page: packageHistory.current_page,
+                    recharge_account: rechargeAccountSearch,
+                    recharge_product: rechargeProductFilter,
+                    recharge_service_type: rechargeServiceTypeFilter,
+                    recharge_page: rechargeHistory.current_page,
+                    topup_search: value,
+                    topup_page: 1,
+                },
+                { preserveScroll: true, preserveState: true },
+            );
+        }, 300);
     };
 
     const bindFilters = (
@@ -337,10 +515,29 @@ export default function CustomersShow({
                 <button
                     key={tab}
                     type="button"
-                    onClick={() => setPackageTab(tab)}
+                    onClick={() => {
+                        window.clearTimeout(packageSearchDebounce.current);
+                        markDataTableVisitInitiator(packageHistoryTableId);
+                        router.get(
+                            `/customers/${customer.id}`,
+                            {
+                                package_status: tab,
+                                package_account: packageAccountSearch,
+                                package_product: packageProductFilter,
+                                package_page: 1,
+                                topup_page: topUpHistory.current_page,
+                                topup_search: topUpSerialSearch,
+                                recharge_page: rechargeHistory.current_page,
+                                recharge_account: rechargeAccountSearch,
+                                recharge_product: rechargeProductFilter,
+                                recharge_service_type: rechargeServiceTypeFilter,
+                            },
+                            { preserveScroll: true, preserveState: true },
+                        );
+                    }}
                     className={cn(
                         'h-full rounded-[3px] px-2.5 text-[10px] font-medium transition-colors duration-200',
-                        packageTab === tab
+                        packageStatus === tab
                             ? 'bg-primary/12 text-primary'
                             : 'text-muted-foreground hover:text-foreground',
                     )}
@@ -348,6 +545,151 @@ export default function CustomersShow({
                     {t(`status.${tab}`)}
                 </button>
             ))}
+        </div>
+    );
+
+    const packageHistoryFilterControls = (
+        <div className="flex w-full flex-col gap-x-3 gap-y-1 sm:flex-row sm:flex-wrap">
+            <FormField
+                label={t('customers.account_number')}
+                htmlFor="customer-package-history-account-search"
+                className="w-full sm:w-56"
+                labelClassName="text-[11px]"
+            >
+                <SearchInput
+                    id="customer-package-history-account-search"
+                    value={packageAccountSearch}
+                    onChange={onPackageAccountSearch}
+                    placeholder={t('customers.search_account_number')}
+                    ariaLabel={t('customers.search_account_number')}
+                    size="sm"
+                />
+            </FormField>
+            <FormField
+                label={t('customers.package')}
+                htmlFor="customer-package-history-product"
+                className="w-full sm:w-64"
+                labelClassName="text-[11px]"
+            >
+                <SearchableSelect
+                    id="customer-package-history-product"
+                    value={packageProductFilter || 'all'}
+                    onValueChange={(value) => {
+                        const product = value === 'all' ? '' : value;
+                        setPackageProductFilter(product);
+                        window.clearTimeout(packageSearchDebounce.current);
+                        visitPackageHistory(packageAccountSearch, product);
+                    }}
+                    options={[
+                        { value: 'all', label: t('common.all') },
+                        ...sortedPackageHistoryOptions.map((product) => ({
+                            value: product.product_id,
+                            label: localizedHistoryProductName(product, locale),
+                        })),
+                    ]}
+                    placeholder={t('customers.package')}
+                    searchPlaceholder={t('common.search')}
+                    noResultsMessage={t('common.no_results')}
+                    triggerClassName="h-8 font-medium"
+                />
+            </FormField>
+        </div>
+    );
+
+    const rechargeHistoryFilterControls = (
+        <div className="flex w-full flex-col gap-x-3 gap-y-1 sm:flex-row sm:flex-wrap">
+            <FormField
+                label={t('customers.account_number')}
+                htmlFor="customer-recharge-history-account-search"
+                className="w-full sm:w-56"
+                labelClassName="text-[11px]"
+            >
+                <SearchInput
+                    id="customer-recharge-history-account-search"
+                    value={rechargeAccountSearch}
+                    onChange={onRechargeAccountSearch}
+                    placeholder={t('customers.search_account_number')}
+                    ariaLabel={t('customers.search_account_number')}
+                    size="sm"
+                />
+            </FormField>
+            <FormField
+                label={t('customers.service_type')}
+                htmlFor="customer-recharge-history-service-type"
+                className="w-full sm:w-40"
+                labelClassName="text-[11px]"
+            >
+                <Select
+                    value={rechargeServiceTypeFilter || 'all'}
+                    onValueChange={(value) => {
+                        const serviceType = value === 'all' ? '' : value;
+                        setRechargeServiceTypeFilter(serviceType);
+                        setRechargeProductFilter('');
+                        window.clearTimeout(rechargeSearchDebounce.current);
+                        visitRechargeHistory(rechargeAccountSearch, '', serviceType);
+                    }}
+                >
+                    <SelectTrigger id="customer-recharge-history-service-type">
+                        <SelectValue placeholder={t('customers.service_type')} />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all">{t('common.all')}</SelectItem>
+                        {rechargeServiceTypes.map((serviceType) => (
+                            <SelectItem key={serviceType} value={serviceType}>
+                                {serviceType === 'CG' ? 'CG Router' : serviceType}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+            </FormField>
+            <FormField
+                label={t('customers.package')}
+                htmlFor="customer-recharge-history-product"
+                className="w-full sm:w-64"
+                labelClassName="text-[11px]"
+            >
+                <SearchableSelect
+                    id="customer-recharge-history-product"
+                    value={rechargeProductFilter || 'all'}
+                    onValueChange={(value) => {
+                        const product = value === 'all' ? '' : value;
+                        setRechargeProductFilter(product);
+                        window.clearTimeout(rechargeSearchDebounce.current);
+                        visitRechargeHistory(rechargeAccountSearch, product, rechargeServiceTypeFilter);
+                    }}
+                    options={[
+                        { value: 'all', label: t('common.all') },
+                        ...visibleRechargePackageOptions.map((product) => ({
+                            value: product.product_id,
+                            label: localizedHistoryProductName(product, locale),
+                        })),
+                    ]}
+                    placeholder={t('customers.package')}
+                    searchPlaceholder={t('common.search')}
+                    noResultsMessage={t('common.no_results')}
+                    triggerClassName="h-8 font-medium"
+                />
+            </FormField>
+        </div>
+    );
+
+    const topUpHistoryFilterControls = (
+        <div className="flex w-full flex-col gap-x-3 gap-y-1 sm:flex-row sm:flex-wrap">
+            <FormField
+                label={t('customers.serial_no')}
+                htmlFor="customer-topup-history-serial-search"
+                className="w-full sm:w-56"
+                labelClassName="text-[11px]"
+            >
+                <SearchInput
+                    id="customer-topup-history-serial-search"
+                    value={topUpSerialSearch}
+                    onChange={onTopUpSerialSearch}
+                    placeholder={t('customers.search_serial_no')}
+                    ariaLabel={t('customers.search_serial_no')}
+                    size="sm"
+                />
+            </FormField>
         </div>
     );
 
@@ -485,7 +827,6 @@ export default function CustomersShow({
                                 data={accountBindingData ? [accountBindingData] : []}
                                 getRowId={(row) => row.account_number}
                                 emptyLabel={t('customers.no_accounts')}
-                                numbered={false}
                                 showSearch={false}
                                 directActions
                                 loading={accountLookupLoading}
@@ -557,11 +898,13 @@ export default function CustomersShow({
                             actions={packageTabs}
                         >
                             <DataTable
-                                data={filteredHistory}
+                                data={sortedPackageHistory}
                                 getRowId={(row) => String(row.id)}
                                 emptyLabel={t('customers.no_packages')}
-                                numbered={false}
                                 showSearch={false}
+                                pagination={packageHistory}
+                                visitLoadingKey={packageHistoryTableId}
+                                filters={packageHistoryFilterControls}
                                 sort={packageSort}
                                 direction={packageDirection}
                                 onSort={onPackageSort}
@@ -571,16 +914,67 @@ export default function CustomersShow({
                                         id: 'package_name',
                                         header: t('customers.package'),
                                         mobile: 'title',
-                                        searchValue: (row) => localizePackageName(row.package_name),
+                                        searchValue: (row) => row.package_name ?? '',
                                         cell: (row) => (
                                             <span
                                                 className={
                                                     row.status === 'expired' ? 'text-muted-foreground' : undefined
                                                 }
                                             >
-                                                {localizePackageName(row.package_name)}
+                                                {row.package_name || '—'}
                                             </span>
                                         ),
+                                    },
+                                    {
+                                        id: 'cg_net_account',
+                                        header: t('customers.account_number'),
+                                        mobile: 'meta',
+                                        searchValue: (row) => row.cg_net_account ?? '',
+                                        cell: (row) => (
+                                            <span className="font-mono text-[12px]">{row.cg_net_account || '—'}</span>
+                                        ),
+                                    },
+                                    {
+                                        id: 'activation_password',
+                                        header: t('auth.password'),
+                                        mobile: 'meta',
+                                        cell: (row) => {
+                                            if (!can('customers.view_password') || !row.activation_password) return '—';
+
+                                            const revealed = revealedPackagePasswords.has(row.id);
+
+                                            return (
+                                                <span className="flex items-center gap-1.5">
+                                                    <span className="font-mono text-[12px]">
+                                                        {revealed ? row.activation_password : '••••••'}
+                                                    </span>
+                                                    <Button
+                                                        type="button"
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        className="size-6 min-h-6 min-w-6 p-0 text-muted-foreground hover:bg-transparent hover:text-primary active:bg-transparent"
+                                                        onClick={() =>
+                                                            setRevealedPackagePasswords((current) => {
+                                                                const next = new Set(current);
+                                                                if (next.has(row.id)) next.delete(row.id);
+                                                                else next.add(row.id);
+                                                                return next;
+                                                            })
+                                                        }
+                                                        aria-label={
+                                                            revealed ? t('auth.hide_password') : t('auth.show_password')
+                                                        }
+                                                        aria-pressed={revealed}
+                                                    >
+                                                        {revealed ? (
+                                                            <EyeOffIcon className="size-3.5" />
+                                                        ) : (
+                                                            <EyeIcon className="size-3.5" />
+                                                        )}
+                                                    </Button>
+                                                </span>
+                                            );
+                                        },
                                     },
                                     {
                                         id: 'starts_at',
@@ -618,6 +1012,74 @@ export default function CustomersShow({
                         </DetailSection>
 
                         <DetailSection
+                            icon={RefreshCwIcon}
+                            title={t('customers.recharge_history')}
+                            description={t('customers.recharge_history_hint')}
+                        >
+                            <DataTable
+                                data={rechargeHistory.data}
+                                getRowId={(row) => String(row.id)}
+                                emptyLabel={t('customers.no_recharges')}
+                                showSearch={false}
+                                className="shadow-none"
+                                pagination={rechargeHistory}
+                                filters={rechargeHistoryFilterControls}
+                                columns={[
+                                    {
+                                        id: 'package_name',
+                                        header: t('customers.package'),
+                                        mobile: 'title',
+                                        searchValue: (row) => row.package_name ?? '',
+                                        cell: (row) => <span>{row.package_name || '—'}</span>,
+                                    },
+                                    {
+                                        id: 'account_number',
+                                        header: t('customers.account_number'),
+                                        mobile: 'subtitle',
+                                        searchValue: (row) => row.account_number,
+                                        cell: (row) => (
+                                            <span className="font-mono text-[12px]">{row.account_number || '—'}</span>
+                                        ),
+                                    },
+                                    {
+                                        id: 'service_type',
+                                        header: t('customers.service_type'),
+                                        mobile: 'meta',
+                                        searchValue: (row) => row.service_type,
+                                        cell: (row) => <span>{row.service_type || '—'}</span>,
+                                    },
+                                    {
+                                        id: 'amount',
+                                        header: t('customers.amount'),
+                                        className: 'tabular-nums',
+                                        mobile: 'meta',
+                                        searchValue: (row) => row.amount,
+                                        cell: (row) => (
+                                            <span className="text-[12px] tabular-nums">
+                                                {Number(row.amount).toFixed(2)} {t('billing_report.points')}
+                                            </span>
+                                        ),
+                                    },
+                                    {
+                                        id: 'status',
+                                        header: t('common.status'),
+                                        mobile: 'badge',
+                                        searchValue: (row) => t(`status.${row.status}`),
+                                        cell: (row) => <StatusBadge status={row.status} />,
+                                    },
+                                    {
+                                        id: 'created_at',
+                                        header: t('common.created_at'),
+                                        className: 'text-[12px]',
+                                        mobile: 'meta',
+                                        searchValue: (row) => row.created_at ?? '',
+                                        cell: (row) => formatDateTime(row.created_at),
+                                    },
+                                ]}
+                            />
+                        </DetailSection>
+
+                        <DetailSection
                             icon={TicketIcon}
                             title={t('customers.top_up_history')}
                             description={t('customers.top_up_history_hint')}
@@ -626,10 +1088,10 @@ export default function CustomersShow({
                                 data={topUpHistory.data}
                                 getRowId={(row) => String(row.id)}
                                 emptyLabel={t('customers.no_top_ups')}
-                                numbered={false}
                                 showSearch={false}
                                 className="shadow-none"
                                 pagination={topUpHistory}
+                                filters={topUpHistoryFilterControls}
                                 columns={[
                                     {
                                         id: 'serial_no',
