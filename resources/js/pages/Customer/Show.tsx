@@ -232,7 +232,8 @@ export default function CustomersShow({
     const topUpSearchDebounce = useRef<number | undefined>(undefined);
     const showAllTransactions = transactionPage !== null;
     const sortedPackageHistoryOptions = useMemo(
-        () => [...packageHistoryOptions].sort((left, right) => left.sort_order - right.sort_order || left.id - right.id),
+        () =>
+            [...packageHistoryOptions].sort((left, right) => left.sort_order - right.sort_order || left.id - right.id),
         [packageHistoryOptions],
     );
     const visibleRechargePackageOptions = useMemo(
@@ -395,16 +396,15 @@ export default function CustomersShow({
     const nextStatus = customer.status === 'active' ? 'suspended' : 'active';
     const sortedPackageHistory = useMemo(
         () =>
-            [...packageHistory.data]
-                .sort((left, right) => {
-                    const leftValue = left[packageSort];
-                    const rightValue = right[packageSort];
-                    const leftDate = leftValue ? Date.parse(leftValue) : Number.NEGATIVE_INFINITY;
-                    const rightDate = rightValue ? Date.parse(rightValue) : Number.NEGATIVE_INFINITY;
-                    const comparison = leftDate - rightDate;
+            [...packageHistory.data].sort((left, right) => {
+                const leftValue = left[packageSort];
+                const rightValue = right[packageSort];
+                const leftDate = leftValue ? Date.parse(leftValue) : Number.NEGATIVE_INFINITY;
+                const rightDate = rightValue ? Date.parse(rightValue) : Number.NEGATIVE_INFINITY;
+                const comparison = leftDate - rightDate;
 
-                    return packageDirection === 'asc' ? comparison : -comparison;
-                }),
+                return packageDirection === 'asc' ? comparison : -comparison;
+            }),
         [packageDirection, packageHistory.data, packageSort],
     );
     const onPackageSort = (column: string) => {
@@ -443,10 +443,7 @@ export default function CustomersShow({
     const onPackageAccountSearch = (value: string) => {
         setPackageAccountSearch(value);
         window.clearTimeout(packageSearchDebounce.current);
-        packageSearchDebounce.current = window.setTimeout(
-            () => visitPackageHistory(value, packageProductFilter),
-            300,
-        );
+        packageSearchDebounce.current = window.setTimeout(() => visitPackageHistory(value, packageProductFilter), 300);
     };
 
     const visitRechargeHistory = (account: string, product: string, serviceType: string) => {
@@ -934,48 +931,53 @@ export default function CustomersShow({
                                             <span className="font-mono text-[12px]">{row.cg_net_account || '—'}</span>
                                         ),
                                     },
-                                    {
-                                        id: 'activation_password',
-                                        header: t('auth.password'),
-                                        mobile: 'meta',
-                                        cell: (row) => {
-                                            if (!can('customers.view_password') || !row.activation_password) return '—';
+                                    ...(can('customers.view_password')
+                                        ? [
+                                              {
+                                                  id: 'activation_password',
+                                                  header: t('auth.password'),
+                                                  cell: (row: PackageRow) => {
+                                                      if (!row.activation_password) return '—';
 
-                                            const revealed = revealedPackagePasswords.has(row.id);
+                                                      const revealed = revealedPackagePasswords.has(row.id);
 
-                                            return (
-                                                <span className="flex items-center gap-1.5">
-                                                    <span className="font-mono text-[12px]">
-                                                        {revealed ? row.activation_password : '••••••'}
-                                                    </span>
-                                                    <Button
-                                                        type="button"
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        className="size-6 min-h-6 min-w-6 p-0 text-muted-foreground hover:bg-transparent hover:text-primary active:bg-transparent"
-                                                        onClick={() =>
-                                                            setRevealedPackagePasswords((current) => {
-                                                                const next = new Set(current);
-                                                                if (next.has(row.id)) next.delete(row.id);
-                                                                else next.add(row.id);
-                                                                return next;
-                                                            })
-                                                        }
-                                                        aria-label={
-                                                            revealed ? t('auth.hide_password') : t('auth.show_password')
-                                                        }
-                                                        aria-pressed={revealed}
-                                                    >
-                                                        {revealed ? (
-                                                            <EyeOffIcon className="size-3.5" />
-                                                        ) : (
-                                                            <EyeIcon className="size-3.5" />
-                                                        )}
-                                                    </Button>
-                                                </span>
-                                            );
-                                        },
-                                    },
+                                                      return (
+                                                          <span className="flex items-center gap-1.5">
+                                                              <span className="font-mono text-[12px]">
+                                                                  {revealed ? row.activation_password : '••••••'}
+                                                              </span>
+                                                              <Button
+                                                                  type="button"
+                                                                  variant="ghost"
+                                                                  size="icon"
+                                                                  className="size-6 min-h-6 min-w-6 p-0 text-muted-foreground hover:bg-transparent hover:text-primary active:bg-transparent"
+                                                                  onClick={() =>
+                                                                      setRevealedPackagePasswords((current) => {
+                                                                          const next = new Set(current);
+                                                                          if (next.has(row.id)) next.delete(row.id);
+                                                                          else next.add(row.id);
+                                                                          return next;
+                                                                      })
+                                                                  }
+                                                                  aria-label={
+                                                                      revealed
+                                                                          ? t('auth.hide_password')
+                                                                          : t('auth.show_password')
+                                                                  }
+                                                                  aria-pressed={revealed}
+                                                              >
+                                                                  {revealed ? (
+                                                                      <EyeOffIcon className="size-3.5" />
+                                                                  ) : (
+                                                                      <EyeIcon className="size-3.5" />
+                                                                  )}
+                                                              </Button>
+                                                          </span>
+                                                      );
+                                                  },
+                                              },
+                                          ]
+                                        : []),
                                     {
                                         id: 'starts_at',
                                         header: t('package_orders.starts_at'),
