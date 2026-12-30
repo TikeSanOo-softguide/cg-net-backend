@@ -28,7 +28,7 @@ class ChangePlanRequestController extends Controller
         $to = $dateFilters['to'] ?? '';
         $search = trim((string) $request->string('search'));
         $serviceType = $request->string('service_type')->toString();
-        if (! in_array($serviceType, ['FTTH', 'CG'], true)) {
+        if (!in_array($serviceType, ['FTTH', 'CG'], true)) {
             $serviceType = '';
         }
         $status = $request->has('status')
@@ -39,19 +39,14 @@ class ChangePlanRequestController extends Controller
         $openRequestId = $request->integer('open_request');
 
         $changePlanRequests = ChangePlanRequest::query()
-            ->with([
-                'user:id,name,phone',
-                'admin:id,username',
-            ])
+            ->with(['user:id,name,phone', 'admin:id,username'])
             ->when($openRequestId < 1 && $search !== '', function ($query) use ($search): void {
                 $query->where(function ($query) use ($search): void {
                     $query
                         ->whereLike('contact_name', '%' . $search . '%')
                         ->orWhereLike('contact_phone', '%' . $search . '%')
                         ->orWhereHas('user', function ($user) use ($search): void {
-                            $user
-                                ->whereLike('name', '%' . $search . '%')
-                                ->orWhereLike('phone', '%' . $search . '%');
+                            $user->whereLike('name', '%' . $search . '%')->orWhereLike('phone', '%' . $search . '%');
                         })
                         ->orWhereLike('broadband_account_number', '%' . $search . '%')
                         ->orWhereLike('ticket_number', '%' . $search . '%');
@@ -59,7 +54,7 @@ class ChangePlanRequestController extends Controller
             })
             ->when(
                 $openRequestId < 1 && $serviceType !== '',
-                fn ($query) => $query->whereIn(
+                fn($query) => $query->whereIn(
                     'service_type',
                     $serviceType === 'CG' ? ['CG', 'CG Router'] : [$serviceType],
                 ),
@@ -70,10 +65,10 @@ class ChangePlanRequestController extends Controller
                     in_array($status, array_column(RequestStatus::cases(), 'value'), true),
                 fn($query) => $query->where('status', $status),
             )
-            ->when($openRequestId < 1 && $from !== '', fn($query) => $query->whereDate('created_at', '>=', $from))
-            ->when($openRequestId < 1 && $to !== '', fn($query) => $query->whereDate('created_at', '<=', $to))
+            ->when($openRequestId < 1 && $from !== '', fn($query) => $query->whereDate('preferred_date', '>=', $from))
+            ->when($openRequestId < 1 && $to !== '', fn($query) => $query->whereDate('preferred_date', '<=', $to))
             ->when($openRequestId > 0, fn($query) => $query->whereKey($openRequestId))
-            ->orderBy('preferred_date')
+            ->orderByDesc('created_at')
             ->latest('id')
             ->paginate(10)
             ->withQueryString();
@@ -83,10 +78,12 @@ class ChangePlanRequestController extends Controller
             'change_plan_request',
             $changePlanRequests->getCollection()->pluck('id')->all(),
         );
-        $changePlanRequests->through(fn (ChangePlanRequest $changePlanRequest): array => [
-            ...$changePlanRequest->toArray(),
-            'notification_unread' => in_array($changePlanRequest->id, $unreadRequestIds, true),
-        ]);
+        $changePlanRequests->through(
+            fn(ChangePlanRequest $changePlanRequest): array => [
+                ...$changePlanRequest->toArray(),
+                'notification_unread' => in_array($changePlanRequest->id, $unreadRequestIds, true),
+            ],
+        );
 
         return Inertia::render('ServiceRequests/changePlan/Index', [
             'requests' => $changePlanRequests,
@@ -157,9 +154,7 @@ class ChangePlanRequestController extends Controller
 
         return [
             'total_requests' => (clone $requests)->count(),
-            'under_reviews_requests' => (clone $requests)
-                ->where('status', RequestStatus::UnderReview)
-                ->count(),
+            'under_reviews_requests' => (clone $requests)->where('status', RequestStatus::UnderReview)->count(),
             'approved_requests' => (clone $requests)->where('status', RequestStatus::Approved)->count(),
             'cancelled_requests' => (clone $requests)->where('status', RequestStatus::Cancelled)->count(),
         ];

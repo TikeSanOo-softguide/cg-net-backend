@@ -240,13 +240,15 @@ class ServiceRequestIndexTest extends TestCase
             );
     }
 
-    public function test_change_plan_requests_can_be_filtered_by_created_date_range(): void
+    public function test_change_plan_requests_can_be_filtered_by_preferred_date_range(): void
     {
         $admin = Admin::factory()->create();
         ChangePlanRequest::factory()->create([
+            'preferred_date' => '2026-09-10',
             'created_at' => '2026-09-10 12:00:00',
         ]);
         ChangePlanRequest::factory()->create([
+            'preferred_date' => '2026-08-31',
             'created_at' => '2026-08-31 12:00:00',
         ]);
 
@@ -259,6 +261,24 @@ class ServiceRequestIndexTest extends TestCase
                     ->where('filters.from', '2026-09-10')
                     ->where('filters.to', '2026-09-10'),
             );
+    }
+
+    public function test_change_plan_requests_are_ordered_newest_first(): void
+    {
+        $admin = Admin::factory()->create();
+        ChangePlanRequest::factory()->create([
+            'created_at' => '2026-09-10 12:00:00',
+            'status' => RequestStatus::UnderReview,
+        ]);
+        $newestRequest = ChangePlanRequest::factory()->create([
+            'created_at' => '2026-09-11 12:00:00',
+            'status' => RequestStatus::UnderReview,
+        ]);
+
+        $this->actingAs($admin, 'web')
+            ->get('/service-requests/change-plan')
+            ->assertOk()
+            ->assertInertia(fn(Assert $page) => $page->where('requests.data.0.id', $newestRequest->id));
     }
 
     public function test_change_password_requests_can_be_filtered_by_created_date_range(): void
@@ -431,6 +451,36 @@ class ServiceRequestIndexTest extends TestCase
 
         $this->actingAs($admin, 'web')
             ->get('/service-requests/relocations?from=2026-02-10&to=2026-02-20&status=all')
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('requests.total', 2)
+                    ->where('filters.from', '2026-02-10')
+                    ->where('filters.to', '2026-02-20'),
+            );
+    }
+
+    public function test_change_plan_requests_use_preferred_date_instead_of_created_date_for_filtering(): void
+    {
+        $admin = Admin::factory()->create();
+
+        foreach (
+            [
+                ['preferred_date' => '2026-02-09', 'created_at' => '2026-02-15'],
+                ['preferred_date' => '2026-02-10', 'created_at' => '2026-03-01'],
+                ['preferred_date' => '2026-02-20', 'created_at' => '2026-01-01'],
+                ['preferred_date' => '2026-02-21', 'created_at' => '2026-02-15'],
+            ]
+            as $dates
+        ) {
+            ChangePlanRequest::factory()->create([
+                ...$dates,
+                'status' => RequestStatus::UnderReview,
+            ]);
+        }
+
+        $this->actingAs($admin, 'web')
+            ->get('/service-requests/change-plan?from=2026-02-10&to=2026-02-20&status=all')
             ->assertOk()
             ->assertInertia(
                 fn(Assert $page) => $page
