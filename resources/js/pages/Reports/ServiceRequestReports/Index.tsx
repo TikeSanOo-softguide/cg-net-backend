@@ -33,6 +33,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useReturnTo } from '@/hooks/useReturnTo';
 import { useTranslation } from '@/hooks/useTranslation';
+import { cn } from '@/lib/utils';
 
 type Filters = {
     mode: 'yearly' | 'date_range';
@@ -52,6 +53,7 @@ type Props = {
         pending_requests: number;
         completed_requests: number;
         cancelled_requests: number;
+        rejected_requests: number;
     };
     request_volume: { label: string; requests: number }[];
     request_types: { type: string; label: string; count: number }[];
@@ -188,6 +190,11 @@ export default function ServiceRequestReportsIndex({
 
         return label.trim() || failureType.type;
     };
+    const mostFrequentFailureType = failure_types.reduce<Props['failure_types'][number] | null>(
+        (mostFrequent, failureType) =>
+            !mostFrequent || failureType.count > mostFrequent.count ? failureType : mostFrequent,
+        null,
+    );
     const packageLabel = (detail: PackageDetail | null) => {
         if (!detail) {
             return '—';
@@ -322,6 +329,19 @@ export default function ServiceRequestReportsIndex({
             icon: ClipboardList,
             status: 'all',
         },
+        ...(['all', 'failure_report'].includes(reportFilters.type) &&
+        mostFrequentFailureType &&
+        mostFrequentFailureType.count > 0
+            ? [
+                  {
+                      label: t('service_request_report.summary.top_failure_type'),
+                      value: numberFormat.format(mostFrequentFailureType.count),
+                      note: failureTypeLabel(mostFrequentFailureType),
+                      icon: PieChartIcon,
+                      status: 'all',
+                  },
+              ]
+            : []),
         {
             label: t('requests.under_review_requests'),
             value: summary.pending_requests,
@@ -343,6 +363,17 @@ export default function ServiceRequestReportsIndex({
             icon: BookX,
             status: 'cancelled',
         },
+        ...(reportFilters.type === 'installation_application'
+            ? [
+                  {
+                      label: t('requests.rejected_requests'),
+                      value: summary.rejected_requests,
+                      note: t('service_request_report.summary.rejected_note'),
+                      icon: BookX,
+                      status: 'rejected',
+                  },
+              ]
+            : []),
     ];
 
     const hasRequests = summary.total_requests > 0;
@@ -573,7 +604,16 @@ export default function ServiceRequestReportsIndex({
                     </Card>
                 </form>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-4">
+                <div
+                    className={cn(
+                        'grid grid-cols-1 gap-5 sm:grid-cols-2',
+                        summaryCards.length >= 6
+                            ? '2xl:grid-cols-6'
+                            : summaryCards.length === 5
+                              ? '2xl:grid-cols-5'
+                              : '2xl:grid-cols-4',
+                    )}
+                >
                     {summaryCards.map(({ label, value, note, icon: Icon, status }) => {
                         const card = (
                             <Card className="gap-2 py-4">

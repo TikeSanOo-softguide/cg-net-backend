@@ -27,6 +27,30 @@ class ServiceRequestIndexTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_installation_report_includes_rejected_request_count(): void
+    {
+        $admin = Admin::factory()->create();
+        InstallationApplication::factory()->create([
+            'status' => RequestStatus::Rejected,
+            'service_type' => 'FTTH',
+            'package_detail' => [
+                'product_id' => null,
+                'product_name' => 'Rejected request',
+                'product_speed' => null,
+            ],
+            'created_at' => now(),
+        ]);
+
+        $this->actingAs($admin, 'web')
+            ->get('/reports/service-requests?type=installation_application&year=' . now()->year)
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('summary.rejected_requests', 1)
+                    ->where('summary.cancelled_requests', 0),
+            );
+    }
+
     public function test_installation_report_resolves_catalog_names_and_sums_database_quantities(): void
     {
         $admin = Admin::factory()->create();
@@ -121,12 +145,24 @@ class ServiceRequestIndexTest extends TestCase
             'name_zh' => '网络速度慢',
             'sort_order' => 1,
         ]);
+        $deletedFailureType = FailureType::query()->create([
+            'code' => 'deleted_type',
+            'name_en' => 'Deleted Type',
+            'name_my' => 'ဖျက်ထားသော အမျိုးအစား',
+            'name_zh' => '已删除类型',
+            'sort_order' => 2,
+        ]);
+        $deletedFailureType->delete();
         FailureReport::factory()
             ->count(2)
             ->create([
                 'failure_type' => 'slow',
                 'created_at' => now(),
             ]);
+        FailureReport::factory()->create([
+            'failure_type' => 'deleted_type',
+            'created_at' => now(),
+        ]);
 
         $this->actingAs($admin, 'web')
             ->get('/reports/service-requests?type=failure_report&year=' . now()->year)
@@ -138,9 +174,20 @@ class ServiceRequestIndexTest extends TestCase
                     ->where('failure_types.0.name_en', 'Slow Internet')
                     ->where('failure_types.0.count', 2),
             );
+
+        $this->actingAs($admin, 'web')
+            ->get('/reports/service-requests?year=' . now()->year)
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('filters.type', 'all')
+                    ->has('failure_types', 1)
+                    ->where('failure_types.0.type', 'slow_internet')
+                    ->where('failure_types.0.count', 2),
+            );
     }
 
-    public function test_admin_can_approve_or_cancel_broadband_application_and_customer_is_notified(): void
+    public function test_admin_can_approve_or_reject_broadband_application_and_customer_is_notified(): void
     {
         Event::fake([InstallationApplicationStatusChanged::class, ServiceRequestStatusChanged::class]);
 
@@ -185,13 +232,13 @@ class ServiceRequestIndexTest extends TestCase
 
         $this->actingAs($admin, 'web')
             ->patch('/service-requests/installations/' . $application->id . '/status', [
-                'status' => RequestStatus::Cancelled->value,
+                'status' => RequestStatus::Rejected->value,
             ])
             ->assertRedirect();
 
         $this->assertDatabaseHas('installation_applications', [
             'id' => $application->id,
-            'status' => RequestStatus::Cancelled->value,
+            'status' => RequestStatus::Rejected->value,
         ]);
         $this->assertSame(
             1,
@@ -206,7 +253,7 @@ class ServiceRequestIndexTest extends TestCase
             ->where('action_type', 'installation_application')
             ->where('action_id', (string) $application->id)
             ->firstOrFail();
-        $this->assertSame(RequestStatus::Cancelled->value, $notification->template_data['status']);
+        $this->assertSame(RequestStatus::Rejected->value, $notification->template_data['status']);
         $this->assertFalse($notification->is_read);
 
         Auth::forgetGuards();
@@ -473,10 +520,7 @@ class ServiceRequestIndexTest extends TestCase
             ]
             as $dates
         ) {
-            ChangePlanRequest::factory()->create([
-                ...$dates,
-                'status' => RequestStatus::UnderReview,
-            ]);
+            ChangePlanRequest::factory()->create([...$dates, 'status' => RequestStatus::UnderReview]);
         }
 
         $this->actingAs($admin, 'web')
