@@ -69,7 +69,7 @@ class FailureReportController extends Controller
             ->when($openRequestId < 1 && $from !== '', fn($query) => $query->whereDate('created_at', '>=', $from))
             ->when($openRequestId < 1 && $to !== '', fn($query) => $query->whereDate('created_at', '<=', $to))
             ->when($openRequestId > 0, fn($query) => $query->whereKey($openRequestId))
-            ->orderBy($sort, $direction)
+            ->orderByDesc('created_at')
             ->paginate(15)
             ->withQueryString();
 

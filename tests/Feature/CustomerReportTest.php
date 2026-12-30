@@ -220,6 +220,40 @@ class CustomerReportTest extends TestCase
             );
     }
 
+    public function test_customer_service_distribution_groups_unrecognized_service_types_as_unknown(): void
+    {
+        config(['cache.default' => 'array']);
+        Cache::flush();
+        $this->mock(AccountInfoService::class)
+            ->shouldReceive('findAccount')
+            ->once()
+            ->with('CG Router', 'CG00000123')
+            ->andReturn(null);
+
+        User::factory()->create(['service_type' => 'legacy-service']);
+        User::factory()->create(['service_type' => 'OTHER']);
+        User::factory()->create(['service_type' => 'cg router']);
+        User::factory()->create(['service_type' => 'ftth']);
+        User::factory()->create([
+            'service_type' => null,
+            'broadband_account_number' => 'CG00000123',
+        ]);
+
+        $this->actingAs(Admin::factory()->create(), 'web')
+            ->get('/reports/customers?from=2025-01-01&to=2027-01-01')
+            ->assertOk()
+            ->assertInertia(
+                fn(Assert $page) => $page
+                    ->where('summary.total_users', 5)
+                    ->where('service_distribution.0.name', 'Unknown')
+                    ->where('service_distribution.0.value', 3)
+                    ->where('service_distribution.1.name', 'CG Router')
+                    ->where('service_distribution.1.value', 1)
+                    ->where('service_distribution.2.name', 'FTTH')
+                    ->where('service_distribution.2.value', 1),
+            );
+    }
+
     public function test_bound_ftth_customer_is_included_without_a_bill_payment(): void
     {
         config(['cache.default' => 'array']);

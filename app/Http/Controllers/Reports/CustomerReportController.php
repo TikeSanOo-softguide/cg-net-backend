@@ -156,14 +156,12 @@ class CustomerReportController extends Controller
         $distribution = [];
         foreach ($users as $user) {
             $serviceType = trim((string) $user->service_type);
-            if ($serviceType === '') {
-                $serviceType = $this->inferServiceTypeFromAccount($user->broadband_account_number);
-            }
 
             $name = match (strtoupper(trim((string) $serviceType))) {
+                'FTTH' => 'FTTH',
                 'CG', 'CG ROUTER' => 'CG Router',
                 'CG_NET', 'CG-NET' => 'CG-Net',
-                default => trim((string) $serviceType) ?: 'Unknown',
+                default => 'Unknown',
             };
             $distribution[$name] = ($distribution[$name] ?? 0) + 1;
         }
