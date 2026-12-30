@@ -23,6 +23,7 @@ use LogicException;
         'expires_at',
         'redeemed_at',
         'redeemed_by',
+        'recipient_user_id',
         'status',
         'office_id',
         'batch_id',
@@ -113,6 +114,11 @@ class TopUpCard extends Model
     public function redeemedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'redeemed_by');
+    }
+
+    public function recipientUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'recipient_user_id');
     }
 
     public function ledgerTransaction(): BelongsTo

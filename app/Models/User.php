@@ -141,6 +141,11 @@ class User extends Authenticatable
         return $this->hasMany(TopUpCard::class, 'redeemed_by');
     }
 
+    public function toppedUpCards(): HasMany
+    {
+        return $this->hasMany(TopUpCard::class, 'recipient_user_id');
+    }
+
     public function installationApplications(): HasMany
     {
         return $this->hasMany(InstallationApplication::class);

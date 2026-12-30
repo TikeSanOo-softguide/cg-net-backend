@@ -162,7 +162,7 @@ class CustomerController extends Controller
         ]);
 
         $topUpHistory = $customer
-            ->redeemedTopUpCards()
+            ->toppedUpCards()
             ->latest('redeemed_at')
             ->paginate(10, ['*'], 'topup_page')
             ->through(

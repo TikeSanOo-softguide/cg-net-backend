@@ -149,6 +149,7 @@ class TopUpCardRedemptionService
                 $card->status = TopUpCardStatus::Used;
                 $card->redeemed_at = now();
                 $card->redeemed_by = $userId;
+                $card->recipient_user_id = $recipientId;
                 $card->ledger_transaction_id = $transaction->id;
                 $card->save();
 
