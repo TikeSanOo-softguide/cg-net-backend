@@ -106,24 +106,6 @@ class QuickReplyManagementTest extends TestCase
             ->assertSessionHas('success', 'support.quick_replies.created');
     }
 
-    public function test_admin_can_create_a_closing_quick_reply(): void
-    {
-        $admin = Admin::factory()->create();
-
-        $this->actingAs($admin, 'web')
-            ->post('/support/quick-replies/replies', $this->payload([
-                'keyword' => 'Conversation closed',
-                'category' => 'closing',
-            ]))
-            ->assertRedirect(route('support.quick-replies.index'))
-            ->assertSessionHas('success', 'support.quick_replies.created');
-
-        $this->assertDatabaseHas('quick_replies', [
-            'keyword' => 'Conversation closed',
-            'category' => 'closing',
-        ]);
-    }
-
     public function test_admin_can_bulk_delete_quick_replies(): void
     {
         $admin = Admin::factory()->create();

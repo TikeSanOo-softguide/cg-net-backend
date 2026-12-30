@@ -42,10 +42,7 @@ class ChatConversation extends Model
     {
         if ($this->channel === ChatConversationChannel::Staff) {
             return $this->status === ChatConversationStatus::WithAgent
-                || (
-                    $this->status === ChatConversationStatus::Open &&
-                    $this->agent_id !== null
-                );
+                || $this->status === ChatConversationStatus::Open;
         }
 
         return $this->status->isLive();

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useForm } from '@inertiajs/react';
-import { LoaderCircleIcon, MessageSquarePlusIcon, SearchIcon, XIcon } from 'lucide-react';
+import { LoaderCircleIcon, MessageCirclePlusIcon, SearchIcon, XIcon } from 'lucide-react';
 
 import { FormDialog } from '@/components/FormDialog';
 import { PhoneDisplay } from '@/components/customer/PhoneDisplay';
@@ -37,7 +37,7 @@ export function NewChatDialog({
             onOpenChange={onOpenChange}
             title={t('support.chat_conversations.new_chat')}
             description={t('support.chat_conversations.new_chat_description')}
-            icon={MessageSquarePlusIcon}
+            icon={MessageCirclePlusIcon}
         >
             {open ? (
                 <NewChatDialogBody

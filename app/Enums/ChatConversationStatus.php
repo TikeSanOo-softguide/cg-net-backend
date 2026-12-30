@@ -6,7 +6,6 @@ enum ChatConversationStatus: string
 {
     case Open = 'open';
     case Bot = 'bot';
-    case WaitingAgent = 'waiting_agent';
     case WithAgent = 'with_agent';
     case Closed = 'closed';
 
@@ -29,11 +28,6 @@ enum ChatConversationStatus: string
     public function isChatFlow(): bool
     {
         return $this === self::Bot;
-    }
-
-    public function isWaiting(): bool
-    {
-        return $this === self::WaitingAgent;
     }
 
     // `open` remains live for legacy assigned conversations.

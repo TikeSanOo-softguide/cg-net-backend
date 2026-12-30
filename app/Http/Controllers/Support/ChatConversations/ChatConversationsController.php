@@ -481,13 +481,6 @@ class ChatConversationsController extends Controller
         return back();
     }
 
-    public function accept(Request $request, ChatConversation $conversation)
-    {
-        $this->assignToAgent($conversation, $request->user());
-
-        return back();
-    }
-
     public function close(Request $request, ChatConversation $conversation)
     {
         $validated = $request->validate([
@@ -529,7 +522,7 @@ class ChatConversationsController extends Controller
     public function updateStatus(Request $request, ChatConversation $conversation)
     {
         $validated = $request->validate([
-            'status' => ['required', 'in:open,waiting_agent'],
+            'status' => ['required', 'in:open'],
         ]);
 
         if ($validated['status'] === ChatConversationStatus::Open->value) {
@@ -537,31 +530,6 @@ class ChatConversationsController extends Controller
 
             return back();
         }
-
-        [$conversation, $previousStatus] = DB::transaction(function () use ($conversation) {
-            $conversation = ChatConversation::query()->lockForUpdate()->findOrFail($conversation->id);
-
-            $this->ensureNotClosed($conversation);
-
-            if (!$conversation->canSendMessage()) {
-                throw ValidationException::withMessages([
-                    'conversation' => 'Only live conversations can be returned to the waiting queue.',
-                ]);
-            }
-
-            $previousStatus = $conversation->status;
-
-            $conversation->update([
-                'status' => ChatConversationStatus::WaitingAgent,
-                'agent_id' => null,
-            ]);
-
-            return [$conversation, $previousStatus];
-        });
-
-        rescue(fn() => ChatConversationStatusChanged::dispatch($conversation, $previousStatus));
-
-        return back();
     }
 
     private function assignToAgent(ChatConversation $conversation, Admin $admin): void
@@ -569,21 +537,37 @@ class ChatConversationsController extends Controller
         $result = DB::transaction(function () use ($conversation, $admin) {
             $conversation = ChatConversation::query()->lockForUpdate()->findOrFail($conversation->id);
 
-            $this->ensureNotClosed($conversation);
+            if ($conversation->status !== ChatConversationStatus::Open
+                && $conversation->status !== ChatConversationStatus::WithAgent
+                && $conversation->status !== ChatConversationStatus::Closed
+            ) {
+                throw ValidationException::withMessages([
+                    'conversation' => 'The customer has not requested an agent yet.',
+                ]);
+            }
 
-            if ($conversation->canSendMessage()) {
+            if ($conversation->status === ChatConversationStatus::Closed) {
+                throw ValidationException::withMessages([
+                    'conversation' =>
+                        'Closed conversations cannot be reopened. The customer must start a new conversation.',
+                ]);
+            }
+
+            if ($conversation->status !== ChatConversationStatus::Open
+                && $conversation->status !== ChatConversationStatus::WithAgent
+            ) {
+                throw ValidationException::withMessages([
+                    'conversation' => 'The customer has not requested an agent yet.',
+                ]);
+            }
+
+            if ($conversation->canSendMessage() && $conversation->agent_id !== null) {
                 if ((int) $conversation->agent_id === (int) $admin->id) {
                     return null;
                 }
 
                 throw ValidationException::withMessages([
                     'conversation' => 'This conversation has already been accepted by another agent.',
-                ]);
-            }
-
-            if (!$conversation->status->isWaiting()) {
-                throw ValidationException::withMessages([
-                    'conversation' => 'The customer has not requested an agent yet.',
                 ]);
             }
 

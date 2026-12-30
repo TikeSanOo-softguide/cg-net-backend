@@ -32,7 +32,6 @@ export default function Index({
     const { t } = useTranslation();
     const can = useCan();
     const canReply = can('support.create');
-    const canManage = can('support.update');
     const showQuickReplies = canReply;
     const [message, setMessage] = useState('');
     const clearInsertedMessage = useCallback(() => setMessage(''), []);
@@ -153,7 +152,6 @@ export default function Index({
                         insertedMessage={message}
                         onInsertedMessageConsumed={clearInsertedMessage}
                         canReply={canReply}
-                        canManage={canManage}
                         quickReplies={quickReplies}
                     />
                     {showQuickReplies ? (
