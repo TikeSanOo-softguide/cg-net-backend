@@ -1748,6 +1748,7 @@
         }
     },
     "requests": {
+        "rejected_requests": "Rejected Requests",
         "address": "Address",
         "approved_by": "Approved By",
         "approved_requests": "Approved Requests",
@@ -1882,7 +1883,10 @@
             "no_requests": "No requests in this period",
             "pending_note": "Currently under review",
             "total_note": "Requests in this period",
-            "cancelled_note": "Requests that have been cancelled"
+            "cancelled_note": "Requests that have been cancelled",
+            "rejected_note": "Requests that have been rejected",
+            "top_failure_type": "Most Frequent Failure Type",
+            "top_failure_type_note": ":count reports"
         },
         "service_types": {
             "description": "Requests grouped by service type recorded on each request",
@@ -2107,6 +2111,7 @@
         "published": "Published",
         "read": "Read",
         "redeemed": "Redeemed",
+        "reject": "Reject",
         "rejected": "Rejected",
         "reversed": "Reversed",
         "review": "Review",

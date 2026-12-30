@@ -1748,6 +1748,7 @@
         }
     },
     "requests": {
+        "rejected_requests": "已拒绝的申请数",
         "address": "地址",
         "approved_by": "批准人",
         "approved_requests": "已批准",
@@ -1882,7 +1883,10 @@
             "no_requests": "此周期内没有工单",
             "pending_note": "当前审核中",
             "total_note": "此周期内的工单",
-            "cancelled_note": "已取消的申请"
+            "cancelled_note": "已取消的申请",
+            "rejected_note": "已拒绝的申请",
+            "top_failure_type": "最常见故障类型",
+            "top_failure_type_note": ":count 个故障报告"
         },
         "service_types": {
             "description": "按各请求表中记录的服务类型统计工单",
@@ -2107,6 +2111,7 @@
         "published": "已发布",
         "read": "已读",
         "redeemed": "已兑换",
+        "reject": "拒绝",
         "rejected": "已拒绝",
         "reversed": "已冲正",
         "review": "审核",
