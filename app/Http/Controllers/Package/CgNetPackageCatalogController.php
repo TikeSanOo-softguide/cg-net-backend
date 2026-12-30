@@ -114,7 +114,7 @@ class CgNetPackageCatalogController extends Controller
             'product_name_en' => ['nullable', 'string', 'max:100'],
             'product_name_my' => ['nullable', 'string', 'max:100'],
             'product_name_zh' => ['nullable', 'string', 'max:100'],
-            'sort_order' => ['required', 'integer', 'min:0', 'max:2147483647'],
+            'sort_order' => ['required', 'integer', 'min:0', 'max:9999'],
             'display_color' => ['nullable', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
         ]);
         $validated = $this->trimLocalizedNames($validated, ['product_name_en', 'product_name_my', 'product_name_zh']);
@@ -141,7 +141,7 @@ class CgNetPackageCatalogController extends Controller
             'products.*.product_name_en' => ['present', 'nullable', 'string', 'max:100'],
             'products.*.product_name_my' => ['present', 'nullable', 'string', 'max:100'],
             'products.*.product_name_zh' => ['present', 'nullable', 'string', 'max:100'],
-            'products.*.sort_order' => ['required', 'integer', 'min:0', 'max:2147483647'],
+            'products.*.sort_order' => ['required', 'integer', 'min:0', 'max:9999'],
             'products.*.display_color' => ['present', 'nullable', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'lines' => ['required_without:products', 'array', 'min:1', 'max:500'],
             'lines.*.line' => ['required', 'string', 'max:191', 'distinct'],
@@ -217,7 +217,16 @@ class CgNetPackageCatalogController extends Controller
                 ->log('network_bulk_updated');
         }
 
-        return back()->with('success', 'packages.cg_net_catalog.updated');
+        if ($products !== [] && $lines !== []) {
+            return back()
+                ->with('success', 'packages.cg_net_catalog.updated')
+                ->with('success_secondary', 'packages.cg_net_catalog.network_updated');
+        }
+
+        return back()->with(
+            'success',
+            $products !== [] ? 'packages.cg_net_catalog.updated' : 'packages.cg_net_catalog.network_updated',
+        );
     }
 
     public function updateLine(Request $request): RedirectResponse
@@ -250,7 +259,7 @@ class CgNetPackageCatalogController extends Controller
             ->withProperties(['line' => $line, 'product_id' => $productIds])
             ->log('network_updated');
 
-        return back()->with('success', 'packages.cg_net_catalog.updated');
+        return back()->with('success', 'packages.cg_net_catalog.network_updated');
     }
 
     /**

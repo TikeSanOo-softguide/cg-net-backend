@@ -99,6 +99,50 @@ class FailureTypeManagementTest extends TestCase
             ->assertJsonValidationErrors(['code']);
     }
 
+    public function test_failure_type_sort_order_is_limited_to_9999(): void
+    {
+        $admin = Admin::factory()->create();
+        $payload = [
+            'name_en' => 'Sort boundary',
+            'name_my' => 'အစီအစဉ် ကန့်သတ်ချက်',
+            'name_zh' => '排序边界',
+            'sort_order' => 10000,
+        ];
+
+        $this->actingAs($admin, 'web')
+            ->postJson('/service-requests/failure-types', $payload)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('sort_order');
+
+        $payload['sort_order'] = 9999;
+        $type = $this->postJson('/service-requests/failure-types', $payload)
+            ->assertCreated()
+            ->json('data');
+        $typeId = $type['id'];
+
+        $this->putJson("/service-requests/failure-types/{$typeId}", [
+            ...$payload,
+            'sort_order' => 10000,
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('sort_order');
+
+        $this->putJson("/service-requests/failure-types/{$typeId}", [
+            ...$payload,
+            'sort_order' => 9999,
+        ])->assertOk();
+
+        $this->postJson('/service-requests/failure-types/reorder', [
+            'orders' => [['id' => $typeId, 'sort_order' => 10000]],
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('orders.0.sort_order');
+
+        $this->postJson('/service-requests/failure-types/reorder', [
+            'orders' => [['id' => $typeId, 'sort_order' => 9999]],
+        ])->assertOk();
+    }
+
     public function test_admin_can_bulk_soft_delete_failure_types(): void
     {
         $admin = Admin::factory()->create();
@@ -202,14 +246,21 @@ class FailureTypeManagementTest extends TestCase
         $this->assertMatchesRegularExpression('/^[a-z0-9_]{1,24}$/', $response->json('data.code'));
     }
 
-    public function test_failure_type_routes_require_service_request_permissions(): void
+    public function test_failure_type_routes_require_failure_type_permissions(): void
     {
         $this->autoGrantPermissions = false;
         $admin = Admin::factory()->create();
         $type = FailureType::query()->create($this->typeAttributes('restricted'));
-        Permission::findOrCreate('service-requests.menu', 'web');
+        foreach ([
+            'failure-types.menu',
+            'failure-types.create',
+            'failure-types.update',
+            'failure-types.delete',
+        ] as $permission) {
+            Permission::findOrCreate($permission, 'web');
+        }
         $this->actingAs($admin, 'web')->getJson('/service-requests/failure-types')->assertForbidden();
-        $admin->givePermissionTo('service-requests.menu');
+        $admin->givePermissionTo('failure-types.menu');
 
         $this->actingAs($admin, 'web')->getJson('/service-requests/failure-types')->assertOk();
         $this->actingAs($admin, 'web')
@@ -219,6 +270,14 @@ class FailureTypeManagementTest extends TestCase
                 'name_zh' => '自定义',
             ])
             ->assertForbidden();
+        $admin->givePermissionTo('failure-types.create');
+        $this->actingAs($admin, 'web')
+            ->postJson('/service-requests/failure-types', [
+                'name_en' => 'Custom type',
+                'name_my' => 'စိတ်ကြိုက်',
+                'name_zh' => '自定义',
+            ])
+            ->assertCreated();
         $this->actingAs($admin, 'web')
             ->putJson("/service-requests/failure-types/{$type->id}", [
                 'name_en' => 'Restricted',
@@ -231,12 +290,24 @@ class FailureTypeManagementTest extends TestCase
                 'orders' => [['id' => $type->id, 'sort_order' => 0]],
             ])
             ->assertForbidden();
+        $admin->givePermissionTo('failure-types.update');
+        $this->actingAs($admin, 'web')
+            ->putJson("/service-requests/failure-types/{$type->id}", [
+                'name_en' => 'Allowed update',
+                'name_my' => 'ခွင့်ပြုထားသော ပြင်ဆင်မှု',
+                'name_zh' => '允许更新',
+            ])
+            ->assertOk();
         $this->actingAs($admin, 'web')
             ->deleteJson("/service-requests/failure-types/{$type->id}")
             ->assertForbidden();
         $this->actingAs($admin, 'web')
             ->deleteJson('/service-requests/failure-types/bulk-destroy', ['ids' => [$type->id]])
             ->assertForbidden();
+        $admin->givePermissionTo('failure-types.delete');
+        $this->actingAs($admin, 'web')
+            ->deleteJson("/service-requests/failure-types/{$type->id}")
+            ->assertOk();
     }
 
     public function test_failure_type_names_cannot_exceed_100_characters(): void

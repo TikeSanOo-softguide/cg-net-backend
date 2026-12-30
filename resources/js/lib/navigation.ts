@@ -507,6 +507,10 @@ export function viewPermissionForHref(href: string): string | undefined {
         return 'top-up-cards.view';
     }
 
+    if (href.startsWith('/service-requests/failure-types')) {
+        return 'failure-types.view';
+    }
+
     if (href.startsWith('/service-requests')) {
         return 'service-requests.view';
     }

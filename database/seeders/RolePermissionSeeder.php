@@ -72,7 +72,7 @@ class RolePermissionSeeder extends Seeder
             $all->filter(function (Permission $permission): bool {
                 $module = explode('.', $permission->name)[0];
 
-                if (in_array($module, ['dashboard', 'support', 'service-requests', 'notifications'], true)) {
+                if (in_array($module, ['dashboard', 'support', 'service-requests', 'failure-types', 'notifications'], true)) {
                     return true;
                 }
 

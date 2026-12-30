@@ -85,7 +85,7 @@ class FailureTypeController extends Controller
             'name_en' => ['required', 'string', 'max:100'],
             'name_my' => ['required', 'string', 'max:100'],
             'name_zh' => ['required', 'string', 'max:100'],
-            'sort_order' => ['nullable', 'integer', 'min:0'],
+            'sort_order' => ['nullable', 'integer', 'min:0', 'max:9999'],
         ])->validate();
         $data['sort_order'] ??= 0;
         $failureType = FailureType::query()->create($data);
@@ -103,7 +103,7 @@ class FailureTypeController extends Controller
             'name_en' => ['required', 'string', 'max:100'],
             'name_my' => ['required', 'string', 'max:100'],
             'name_zh' => ['required', 'string', 'max:100'],
-            'sort_order' => ['sometimes', 'nullable', 'integer', 'min:0'],
+            'sort_order' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:9999'],
         ]);
         $failureType->update($data);
 
@@ -124,7 +124,7 @@ class FailureTypeController extends Controller
                 'distinct',
                 Rule::exists('failure_types', 'id')->whereNull('deleted_at'),
             ],
-            'orders.*.sort_order' => ['required', 'integer', 'min:0'],
+            'orders.*.sort_order' => ['required', 'integer', 'min:0', 'max:9999'],
         ]);
 
         DB::transaction(function () use ($validated): void {

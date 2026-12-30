@@ -249,7 +249,7 @@ export function BannerForm({
             [field]: true,
         }));
 
-        form.setData(field, normalizedValue === '' ? '' : Number(normalizedValue));
+        form.setData(field, normalizedValue === '' ? 0 : Number(normalizedValue));
         form.clearErrors(field);
     };
 

@@ -157,11 +157,12 @@ class HandleInertiaRequests extends Middleware
     }
 
     /**
-     * @return array{success: mixed, error: mixed, import_error: mixed, import_error_token: string|null, count: mixed, token: string|null}
+     * @return array{success: mixed, success_secondary: mixed, error: mixed, import_error: mixed, import_error_token: string|null, count: mixed, token: string|null}
      */
     private function flashPayload(Request $request): array
     {
         $success = $request->session()->pull('success');
+        $successSecondary = $request->session()->pull('success_secondary');
         $error = $request->session()->pull('error');
         $importError = $request->session()->pull('import_error');
         $count = $request->session()->pull('deleted_count');
@@ -169,11 +170,14 @@ class HandleInertiaRequests extends Middleware
 
         return [
             'success' => $success,
+            'success_secondary' => $successSecondary,
             'error' => $error,
             'import_error' => $importError,
             'import_error_token' => $importErrorToken,
             'count' => $count,
-            'token' => $success !== null || $error !== null ? (string) str()->uuid() : null,
+            'token' => $success !== null || $successSecondary !== null || $error !== null
+                ? (string) str()->uuid()
+                : null,
         ];
     }
 

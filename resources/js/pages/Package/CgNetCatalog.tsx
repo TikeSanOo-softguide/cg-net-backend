@@ -37,6 +37,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { EDGE_CELL, headerCellClass, toolbarFiltersWrapperClass } from '@/components/data-table/styles';
 import { ColumnHeaderLabel } from '@/components/data-table/toolbar';
 import { useCan } from '@/hooks/useCan';
+import { toast } from '@/hooks/use-toast';
 import { useTranslation } from '@/hooks/useTranslation';
 import { formLabelClass } from '@/lib/form-control';
 import { borderRadiusClass, DEFAULT_THEME_SETTINGS } from '@/lib/theme-settings';
@@ -56,6 +57,7 @@ import type { PageProps } from '@/types';
 
 type ProductType = 'CG_NET' | 'FTTH' | 'CG';
 type CatalogSection = 'lines' | 'packages' | 'addons';
+const MAX_CG_NET_DISPLAY_ORDER = 9999;
 
 type Product = {
     id: number;
@@ -898,14 +900,24 @@ function AddonsCatalog({
 
         setSavingAll(true);
         let nextActionIndex = 0;
+        let successfulSaves = 0;
         const saveNext = () => {
             const action = actions[nextActionIndex++];
             if (!action) {
                 setSavingAll(false);
+
+                if (successfulSaves === actions.length) {
+                    toast({
+                        variant: 'success',
+                        title: t('toast.success'),
+                        description: t('packages.addons.updated'),
+                    });
+                }
+
                 return;
             }
 
-            action.save(saveNext);
+            action.save(saveNext, { bulkSave: true, onSuccess: () => successfulSaves++ });
         };
 
         saveNext();
@@ -936,7 +948,7 @@ function AddonsCatalog({
                     />
                 </FormField>
                 <div className="flex items-center gap-2 self-end">
-                    {canUpdate && dirtyAddonIds.size > 1 ? (
+                    {canUpdate && dirtyAddonIds.size > 0 ? (
                         <>
                             <Button
                                 type="button"
@@ -1082,7 +1094,7 @@ type AddonFormData = {
 
 type AddonRowActions = {
     validate: () => boolean;
-    save: (onFinish?: () => void) => void;
+    save: (onFinish?: () => void, options?: { bulkSave?: boolean; onSuccess?: () => void }) => void;
     discard: () => void;
 };
 
@@ -1187,7 +1199,10 @@ function AddonEditorRow({
         return !hasNameErrors && !priceError;
     };
 
-    const save = (onFinish?: () => void) => {
+    const save = (
+        onFinish?: () => void,
+        { bulkSave = false, onSuccess }: { bulkSave?: boolean; onSuccess?: () => void } = {},
+    ) => {
         if (!validate()) {
             onFinish?.();
             return;
@@ -1202,10 +1217,11 @@ function AddonEditorRow({
                     form.setDefaults();
                     setIsEditing(false);
                 }
+                onSuccess?.();
             },
             onFinish,
         };
-        const returnQuery = '?return_to=cg-net-products';
+        const returnQuery = `?return_to=cg-net-products${bulkSave ? '&bulk_save=1' : ''}`;
 
         if (isCreating) {
             form.post(`/addons${returnQuery}`, options);
@@ -2253,12 +2269,19 @@ function CatalogProductRow({
                         <Input
                             type="number"
                             min={0}
+                            max={MAX_CG_NET_DISPLAY_ORDER}
                             step={1}
                             aria-label={`${t('packages.cg_net_catalog.order')} ${product.product_name}`}
                             value={form.data.sort_order}
                             disabled={!canUpdate || form.processing || savingAll}
                             className="h-9 w-20"
-                            onChange={(event) => form.setData('sort_order', Number(event.target.value))}
+                            onChange={(event) => {
+                                const enteredValue = Number(event.target.value);
+                                const sortOrder = Number.isFinite(enteredValue)
+                                    ? Math.min(enteredValue, MAX_CG_NET_DISPLAY_ORDER)
+                                    : 0;
+                                form.setData('sort_order', sortOrder);
+                            }}
                         />
                     </TableCell>
                     <TableCell>

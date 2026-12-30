@@ -216,6 +216,16 @@ class StaffManagementTest extends TestCase
                             fn(array $group): bool => $group['module'] === 'service-requests' &&
                                 count($group['permissions']) === 2 &&
                                 $group['permissions'][1]['name'] === 'service-requests.update',
+                        ) &&
+                        $matrix->contains(
+                            fn(array $group): bool => $group['module'] === 'failure-types' &&
+                                $group['menuPermission'] === 'failure-types.menu' &&
+                                array_column($group['permissions'], 'name') === [
+                                    'failure-types.view',
+                                    'failure-types.create',
+                                    'failure-types.update',
+                                    'failure-types.delete',
+                                ],
                         ),
                 ),
             );

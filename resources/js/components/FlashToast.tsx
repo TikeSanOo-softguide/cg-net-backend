@@ -10,6 +10,7 @@ let lastShownFlashToken: string | null = null;
 
 type FlashBag = {
     success?: string | null;
+    success_secondary?: string | null;
     error?: string | null;
     count?: number | null;
     token?: string | null;
@@ -48,13 +49,14 @@ export function FlashToast() {
 
             const translate = tRef.current;
             const success = translateFlash(translate, flash?.success, flash?.count);
+            const secondarySuccess = translateFlash(translate, flash?.success_secondary);
             const error = flash?.error
                 ? translateFlash(translate, flash.error)
                 : errors?.delete
                   ? translate(errors.delete)
                   : null;
 
-            if (!success && !error) {
+            if (!success && !secondarySuccess && !error) {
                 return;
             }
 
@@ -65,6 +67,14 @@ export function FlashToast() {
                     variant: 'success',
                     title: translate('toast.success'),
                     description: success,
+                });
+            }
+
+            if (secondarySuccess) {
+                toast({
+                    variant: 'success',
+                    title: translate('toast.success'),
+                    description: secondarySuccess,
                 });
             }
 

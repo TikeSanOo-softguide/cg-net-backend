@@ -63,6 +63,7 @@ type FailureTypeFormErrors = Partial<Record<FailureTypeFormField, string>>;
 
 const indexUrl = '/service-requests/failure-types';
 const NAME_MAX_LENGTH = 100;
+const MAX_SORT_ORDER = 9999;
 
 function emptyForm(): FailureTypeFormData {
     return {
@@ -76,7 +77,9 @@ function emptyForm(): FailureTypeFormData {
 export default function FailureTypesIndex({ failureTypes, filters }: Props) {
     const { t, locale } = useTranslation();
     const can = useCan();
-    const canUpdate = can('service-requests.update');
+    const canCreate = can('failure-types.create');
+    const canUpdate = can('failure-types.update');
+    const canDelete = can('failure-types.delete');
     const [search, setSearch] = useState(filters.search);
     const [from, setFrom] = useState(filters.from);
     const [to, setTo] = useState(filters.to);
@@ -203,11 +206,11 @@ export default function FailureTypesIndex({ failureTypes, filters }: Props) {
                         const direction = filters.sort === column && filters.direction === 'asc' ? 'desc' : 'asc';
                         visit({ sort: column, direction });
                     }}
-                    onCreate={canUpdate ? openCreate : undefined}
+                    onCreate={canCreate ? openCreate : undefined}
                     createLabel={t('failure_types.add_type')}
                     emptyLabel={t('failure_types.empty')}
                     onBulkDelete={
-                        canUpdate ? (ids) => visitBulkDelete(`${indexUrl}/bulk-destroy`, ids.map(Number)) : undefined
+                        canDelete ? (ids) => visitBulkDelete(`${indexUrl}/bulk-destroy`, ids.map(Number)) : undefined
                     }
                     bulkDeleteTitle={t('failure_types.bulk_delete_title')}
                     bulkDeleteDescription={t('failure_types.bulk_delete_description')}
@@ -271,7 +274,7 @@ export default function FailureTypesIndex({ failureTypes, filters }: Props) {
                                     onClick={() => openEdit(failureType)}
                                 />
                             ) : null}
-                            {canUpdate ? (
+                            {canDelete ? (
                                 <TableActionButton
                                     label={t('common.delete')}
                                     icon={Trash2Icon}
@@ -377,6 +380,7 @@ function FailureTypeFormBody({ failureType, onClose }: { failureType: FailureTyp
             if (typeof value !== 'number') return t('failure_types.validation.sort_order_integer');
             if (!Number.isInteger(value)) return t('failure_types.validation.sort_order_integer');
             if (value < 0) return t('failure_types.validation.sort_order_min');
+            if (value > MAX_SORT_ORDER) return t('failure_types.validation.sort_order_max');
         }
 
         return undefined;
@@ -437,7 +441,7 @@ function FailureTypeFormBody({ failureType, onClose }: { failureType: FailureTyp
     };
 
     return (
-        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+        <form onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
             <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5 sm:py-5">
                 {failureType ? (
                     <div className="mb-3 rounded-md border border-border/70 bg-muted/30 px-3 py-2">
@@ -512,6 +516,7 @@ function FailureTypeFormBody({ failureType, onClose }: { failureType: FailureTyp
                             id="failure-type-sort-order"
                             type="number"
                             min={0}
+                            max={MAX_SORT_ORDER}
                             step={1}
                             value={data.sort_order}
                             aria-invalid={fieldState('sort_order') === 'error'}

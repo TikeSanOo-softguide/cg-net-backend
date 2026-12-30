@@ -123,9 +123,7 @@ class CgNetPackageCatalogTest extends TestCase
         ]);
 
         $this->actingAs($admin, 'web')
-            ->get(
-                '/packages/cg-net-products?search=236&type=CG_NET&line=CG-NET&visibility=hidden&special=special',
-            )
+            ->get('/packages/cg-net-products?search=236&type=CG_NET&line=CG-NET&visibility=hidden&special=special')
             ->assertOk()
             ->assertInertia(
                 fn($page) => $page
@@ -269,6 +267,75 @@ class CgNetPackageCatalogTest extends TestCase
             ->assertSessionHasErrors(['products.0.product_name_my', 'lines.0.product_line_zh']);
     }
 
+    public function test_admin_catalog_rejects_display_orders_above_9999(): void
+    {
+        RolePermissionSeeder::sync();
+        $admin = Admin::factory()->create();
+        $admin->givePermissionTo(['packages.menu', 'packages.update']);
+        $product = CgNetProduct::query()->create([...$this->productAttributes('CG_NET', '236', 'CG-NET 79', 79)]);
+
+        $this->actingAs($admin, 'web')
+            ->put('/packages/cg-net-products/' . $product->id, [
+                'is_active' => true,
+                'is_special' => false,
+                'product_name_en' => null,
+                'product_name_my' => null,
+                'product_name_zh' => null,
+                'sort_order' => 10000,
+                'display_color' => '#123456',
+            ])
+            ->assertSessionHasErrors('sort_order');
+
+        $this->actingAs($admin, 'web')
+            ->put('/packages/cg-net-products/' . $product->id, [
+                'is_active' => true,
+                'is_special' => false,
+                'product_name_en' => null,
+                'product_name_my' => null,
+                'product_name_zh' => null,
+                'sort_order' => 9999,
+                'display_color' => '#123456',
+            ])
+            ->assertRedirect();
+
+        $this->actingAs($admin, 'web')
+            ->put('/packages/cg-net-products/bulk-update', [
+                'products' => [
+                    [
+                        'id' => $product->id,
+                        'is_active' => true,
+                        'is_special' => false,
+                        'product_name_en' => null,
+                        'product_name_my' => null,
+                        'product_name_zh' => null,
+                        'sort_order' => 10000,
+                        'display_color' => '#123456',
+                    ],
+                ],
+            ])
+            ->assertSessionHasErrors('products.0.sort_order');
+
+        $this->actingAs($admin, 'web')
+            ->put('/packages/cg-net-products/bulk-update', [
+                'products' => [
+                    [
+                        'id' => $product->id,
+                        'is_active' => true,
+                        'is_special' => false,
+                        'product_name_en' => null,
+                        'product_name_my' => null,
+                        'product_name_zh' => null,
+                        'sort_order' => 9999,
+                        'display_color' => '#123456',
+                    ],
+                ],
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success', 'packages.cg_net_catalog.updated');
+
+        $this->assertSame(9999, $product->fresh()->sort_order);
+    }
+
     public function test_admin_can_bulk_update_package_and_network_rows(): void
     {
         RolePermissionSeeder::sync();
@@ -321,7 +388,17 @@ class CgNetPackageCatalogTest extends TestCase
                     ],
                 ],
             ])
-            ->assertRedirect();
+            ->assertRedirect()
+            ->assertSessionHas('success', 'packages.cg_net_catalog.updated')
+            ->assertSessionHas('success_secondary', 'packages.cg_net_catalog.network_updated');
+
+        $this->actingAs($admin, 'web')
+            ->get('/packages/cg-net-products')
+            ->assertInertia(
+                fn($page) => $page
+                    ->where('flash.success', 'packages.cg_net_catalog.updated')
+                    ->where('flash.success_secondary', 'packages.cg_net_catalog.network_updated'),
+            );
 
         $product->refresh();
         $sameLineProduct->refresh();

@@ -345,6 +345,7 @@
             "search": "按联系方式搜索",
             "updated": "联系方式已更新",
             "social_links": "社交媒体和网站链接",
+            "search_social_links": "搜索社交链接",
             "social_links_description": "管理向客户展示的链接。",
             "create_social_link": "添加链接",
             "edit_social_link": "编辑链接",
@@ -378,7 +379,7 @@
         },
         "contact_point": "联系方式",
         "content": "正文",
-        "create_gallery": "添加图库图片",
+        "create_gallery": "创建图库图片",
         "create_gallery_description": "向公开图库添加图片。",
         "create_promotion": "新建促销",
         "create_promotion_description": "添加促销活动，设置时间和图片。",
@@ -1441,6 +1442,7 @@
             "synced": "套餐已同步。",
             "syncing": "正在同步套餐...",
             "updated": "套餐设置已保存。",
+            "network_updated": "网络设置已保存。",
             "visible": "显示",
             "visibility": "应用显示"
         },
@@ -1736,7 +1738,8 @@
             "name_zh_required": "请输入中文名称。",
             "name_zh_max": "中文名称不能超过100个字符。",
             "sort_order_integer": "请输入整数。",
-            "sort_order_min": "请输入大于或等于0的数字。"
+            "sort_order_min": "请输入大于或等于0的数字。",
+            "sort_order_max": "请输入不大于9999的数字。"
         }
     },
     "requests": {

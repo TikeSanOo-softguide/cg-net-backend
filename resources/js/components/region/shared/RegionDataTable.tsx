@@ -70,6 +70,7 @@ export function RegionDataTable<T extends { id: number }>({
 
     const [pendingIds, setPendingIds] = useState<number[]>([]);
     const [processing, setProcessing] = useState(false);
+    const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
     const debounce = useRef<number>(0);
 
@@ -130,6 +131,8 @@ export function RegionDataTable<T extends { id: number }>({
                     getRowId={(row) => String(row.id)}
                     search={search}
                     onSearchChange={onSearchChange}
+                    selectedIds={selectedIds}
+                    onSelectionChange={setSelectedIds}
                     searchPlaceholder={t(searchLabelKey)}
                     title={t(titleKey)}
                     pagination={items}
@@ -188,6 +191,10 @@ export function RegionDataTable<T extends { id: number }>({
                     router.delete(`${destroyBase}/${pendingIds[0]}`, {
                         preserveScroll: true,
                         onStart: () => setProcessing(true),
+                        onSuccess: () => {
+                            const deletedId = String(pendingIds[0]);
+                            setSelectedIds((ids) => ids.filter((id) => id !== deletedId));
+                        },
                         onFinish: () => {
                             setProcessing(false);
                             setPendingIds([]);
