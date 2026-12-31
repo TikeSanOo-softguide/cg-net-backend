@@ -178,7 +178,7 @@ class PackageOrderController extends Controller
                 'from_status' => PackageOrderStatus::Review->value,
                 'to_status' => PackageOrderStatus::Completed->value,
             ])
-            ->log('package_order_completed');
+            ->log('cg_net_order_completed');
 
         return back()->with('success', 'package_orders.review_completed');
     }
@@ -212,7 +212,7 @@ class PackageOrderController extends Controller
                 'from_status' => PackageOrderStatus::Review->value,
                 'to_status' => PackageOrderStatus::Failed->value,
             ])
-            ->log('package_order_refunded');
+            ->log('cg_net_order_refunded');
 
         return back()->with('success', 'package_orders.review_refunded');
     }

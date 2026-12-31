@@ -2,7 +2,10 @@
 
 namespace App\Http\Controllers\Notification;
 
+use App\Enums\ActivityLogEvent;
+use App\Enums\ActivityLogName;
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Services\Notification\DueInternetBillNotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -85,6 +88,19 @@ class BillDueAlertController extends Controller
             422,
             'This due account entry is no longer current, the account is inactive, or the alert was already sent.',
         );
+
+        $customer = User::query()->findOrFail($data['user_id']);
+
+        activity(ActivityLogName::BillDueAlerts->value)
+            ->causedBy($request->user())
+            ->performedOn($customer)
+            ->event(ActivityLogEvent::Queued->value)
+            ->withProperties([
+                'account_number' => $data['account_number'],
+                'endtime' => $data['endtime'],
+                'action_id' => $data['action_id'],
+            ])
+            ->log('bill_due_alert_queued');
 
         return response()->json(
             [

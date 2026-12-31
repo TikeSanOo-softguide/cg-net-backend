@@ -49,8 +49,12 @@ class ActivityLogController extends Controller
     /** @return array{username: string, event: string, log: string, from: string, to: string, sort: string, direction: string} */
     private function filters(Request $request): array
     {
-        $from = $this->dateFilter($request->string('from')->toString()) ?: today()->subDays(6)->toDateString();
-        $to = $this->dateFilter($request->string('to')->toString()) ?: today()->toDateString();
+        $from = $request->query->has('from')
+            ? $this->dateFilter($request->string('from')->toString())
+            : today()->subDays(6)->toDateString();
+        $to = $request->query->has('to')
+            ? $this->dateFilter($request->string('to')->toString())
+            : today()->toDateString();
         $sort = $request->string('sort')->toString();
 
         return [

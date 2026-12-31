@@ -10,7 +10,8 @@ enum ActivityLogName: string
     case AppVersion = 'app_version';
     case Area = 'area';
     case Banner = 'banner';
-    case BillPayments = 'bill_payments';
+    case BillPayments = 'recharge_orders';
+    case BillDueAlerts = 'bill_due_alerts';
     case Category = 'category';
     case ChatbotFlow = 'chatbot_flow';
     case ChangePasswordRequest = 'change_password_request';
@@ -25,7 +26,7 @@ enum ActivityLogName: string
     case News = 'news';
     case NotificationTemplate = 'notification_template';
     case Package = 'package';
-    case PackageOrders = 'package_orders';
+    case PackageOrders = 'cg_net_orders';
     case Promotion = 'promotion';
     case PushNotification = 'push_notification';
     case QuickReply = 'quick_reply';
@@ -34,7 +35,6 @@ enum ActivityLogName: string
     case Reports = 'reports';
     case Role = 'role';
     case Service = 'service';
-    case ServiceRequests = 'service-requests';
     case SocialLink = 'social_link';
     case Speed = 'speed';
     case State = 'state';
@@ -45,6 +45,7 @@ enum ActivityLogName: string
     case TopUpCards = 'top_up_cards';
     case TopUpCardBatchImport = 'top_up_card_batch_import';
     case TopUpCardOffice = 'top_up_card_office';
+    case Transactions = 'transactions';
 
     /** @return array<string, list<string>> */
     public static function eventMap(): array
@@ -86,6 +87,7 @@ enum ActivityLogName: string
                 ActivityLogEvent::MarkedCompleted,
                 ActivityLogEvent::Refunded,
             ),
+            self::BillDueAlerts->value => self::eventValues(ActivityLogEvent::Queued),
             self::Category->value => self::eventValues(
                 ActivityLogEvent::Created,
                 ActivityLogEvent::Updated,
@@ -124,13 +126,7 @@ enum ActivityLogName: string
                 ActivityLogEvent::Deleted,
             ),
             self::InstallationApplication->value => self::eventValues(ActivityLogEvent::StatusUpdated),
-            self::Network->value => self::eventValues(
-                ActivityLogEvent::Created,
-                ActivityLogEvent::Updated,
-                ActivityLogEvent::BulkUpdated,
-                ActivityLogEvent::Deleted,
-                ActivityLogEvent::BulkDeleted,
-            ),
+            self::Network->value => self::eventValues(ActivityLogEvent::Updated, ActivityLogEvent::BulkUpdated),
             self::News->value => self::eventValues(
                 ActivityLogEvent::Created,
                 ActivityLogEvent::Updated,
@@ -138,12 +134,9 @@ enum ActivityLogName: string
             ),
             self::NotificationTemplate->value => self::eventValues(ActivityLogEvent::Updated),
             self::Package->value => self::eventValues(
-                ActivityLogEvent::Created,
                 ActivityLogEvent::Updated,
                 ActivityLogEvent::BulkUpdated,
                 ActivityLogEvent::Synced,
-                ActivityLogEvent::Deleted,
-                ActivityLogEvent::BulkDeleted,
             ),
             self::PackageOrders->value => self::eventValues(
                 ActivityLogEvent::MarkedCompleted,
@@ -156,7 +149,6 @@ enum ActivityLogName: string
             ),
             self::PushNotification->value => self::eventValues(
                 ActivityLogEvent::Pushed,
-                ActivityLogEvent::Failed,
                 ActivityLogEvent::NoRecipients,
                 ActivityLogEvent::Scheduled,
                 ActivityLogEvent::Cancelled,
@@ -190,7 +182,6 @@ enum ActivityLogName: string
                 ActivityLogEvent::Updated,
                 ActivityLogEvent::Deleted,
             ),
-            self::ServiceRequests->value => self::eventValues(ActivityLogEvent::Deleted),
             self::Speed->value => self::eventValues(
                 ActivityLogEvent::Created,
                 ActivityLogEvent::Updated,
@@ -229,12 +220,14 @@ enum ActivityLogName: string
                 ActivityLogEvent::StatusChanged,
                 ActivityLogEvent::Succeeded,
                 ActivityLogEvent::Failed,
+                ActivityLogEvent::Deleted,
             ),
             self::TopUpCardOffice->value => self::eventValues(
                 ActivityLogEvent::Created,
                 ActivityLogEvent::Updated,
                 ActivityLogEvent::Deleted,
             ),
+            self::Transactions->value => self::eventValues(ActivityLogEvent::WalletAdjusted),
         ];
     }
 
@@ -252,11 +245,11 @@ enum ActivityLogName: string
             self::FailureReport,
             self::ChangePasswordRequest,
             self::ChangePlanRequest,
-            self::RelocationRequest,
-            self::ServiceRequests
+            self::RelocationRequest
                 => 'menu.service_requests',
             self::TopUpCards, self::TopUpCardOffice, self::TopUpCardBatchImport => 'menu.top_up_card_management',
             self::Announcement,
+            self::BillDueAlerts,
             self::NotificationTemplate,
             self::Promotion,
             self::PushNotification
@@ -271,7 +264,7 @@ enum ActivityLogName: string
             self::State,
             self::Term
                 => 'menu.service_setup',
-            self::PackageOrders, self::BillPayments => 'menu.billing',
+            self::PackageOrders, self::BillPayments, self::Transactions => 'menu.billing',
             self::Reports => 'menu.reports',
             self::Banner,
             self::Category,
@@ -279,7 +272,8 @@ enum ActivityLogName: string
             self::Gallery,
             self::News,
             self::Service,
-            self::SocialLink => 'menu.cms',
+            self::SocialLink
+                => 'menu.cms',
             self::Admin, self::Role, self::Staff => 'menu.staff_role_management',
             self::AppVersion, self::Faq, self::SupportContact, self::TermsAndConditions => 'menu.settings',
         };
@@ -290,38 +284,22 @@ enum ActivityLogName: string
      */
     public static function groupedValues(): array
     {
-        $groups = [];
-
-        foreach (self::cases() as $logName) {
-            $group = $logName->menuLabelKey();
-            $groups[$group][] = $logName->value;
-        }
-
         $orderedGroups = [
             'menu.customers_list' => [self::Customers],
-            'menu.billing' => [self::PackageOrders, self::BillPayments],
-            'menu.service_setup' => [
-                self::Network,
-                self::Speed,
-                self::Term,
-                self::Addon,
-                self::Package,
-                self::State,
-                self::Region,
-                self::Area,
-            ],
+            'menu.billing' => [self::Transactions, self::PackageOrders, self::BillPayments],
+            'menu.service_setup' => [self::Network, self::Package, self::Addon, self::State, self::Region, self::Area],
             'menu.service_requests' => [
                 self::InstallationApplication,
                 self::FailureReport,
                 self::RelocationRequest,
                 self::ChangePlanRequest,
                 self::ChangePasswordRequest,
-                self::ServiceRequests,
             ],
             'menu.top_up_card_management' => [self::TopUpCardOffice, self::TopUpCardBatchImport, self::TopUpCards],
             'menu.notifications' => [
                 self::Announcement,
                 self::Promotion,
+                self::BillDueAlerts,
                 self::PushNotification,
                 self::NotificationTemplate,
             ],
@@ -342,22 +320,13 @@ enum ActivityLogName: string
 
         $result = [];
         foreach ($orderedGroups as $group => $orderedLogNames) {
-            if (!isset($groups[$group])) {
-                continue;
-            }
-
-            $options = array_values(
-                array_filter(
-                    array_map(static fn(self $logName): string => $logName->value, $orderedLogNames),
-                    static fn(string $logName): bool => in_array($logName, $groups[$group], true),
-                ),
-            );
-            $remainingOptions = array_values(array_diff($groups[$group], $options));
-            sort($remainingOptions, SORT_STRING);
-
-            $result[] = ['group' => $group, 'options' => [...$options, ...$remainingOptions]];
+            $result[] = [
+                'group' => $group,
+                'options' => array_map(static fn(self $logName): string => $logName->value, $orderedLogNames),
+            ];
         }
 
         return $result;
     }
+
 }

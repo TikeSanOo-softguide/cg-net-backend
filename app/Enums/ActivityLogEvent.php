@@ -20,6 +20,7 @@ enum ActivityLogEvent: string
     case MarkedCompleted = 'marked_completed';
     case NoRecipients = 'no_recipients';
     case Pushed = 'pushed';
+    case Queued = 'queued';
     case Refunded = 'refunded';
     case Scheduled = 'scheduled';
     case SessionRevoked = 'session_revoked';

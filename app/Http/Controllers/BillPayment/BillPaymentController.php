@@ -122,7 +122,7 @@ class BillPaymentController extends Controller
                 'from_status' => LedgerTransactionStatus::Review->value,
                 'to_status' => LedgerTransactionStatus::Completed->value,
             ])
-            ->log('bill_payment_completed');
+            ->log('recharge_order_completed');
 
         return back()->with('success', 'transactions.review_completed');
     }
@@ -163,7 +163,7 @@ class BillPaymentController extends Controller
                 'from_status' => LedgerTransactionStatus::Review->value,
                 'to_status' => LedgerTransactionStatus::Failed->value,
             ])
-            ->log('bill_payment_refunded');
+            ->log('recharge_order_refunded');
 
         return back()->with('success', 'transactions.review_refunded');
     }

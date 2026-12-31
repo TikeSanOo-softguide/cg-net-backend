@@ -61,8 +61,8 @@ function visitIndex(filters: Filters) {
             username: filters.username || undefined,
             event: filters.event || undefined,
             log: filters.log || undefined,
-            from: filters.from || undefined,
-            to: filters.to || undefined,
+            from: filters.from,
+            to: filters.to,
             sort: filters.sort,
             direction: filters.direction,
         },
@@ -89,7 +89,7 @@ export default function ActivityLogIndex({ logs, filters, filterOptions }: Activ
         const query = new URLSearchParams();
 
         Object.entries(filters).forEach(([key, value]) => {
-            if (value) query.set(key, value);
+            if (value || key === 'from' || key === 'to') query.set(key, value);
         });
 
         window.location.href = `/logs/activity/export?${query.toString()}`;

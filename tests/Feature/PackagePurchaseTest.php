@@ -1098,7 +1098,7 @@ class PackagePurchaseTest extends TestCase
         $this->assertNotNull($transaction->resolved_at);
         $this->assertDatabaseHas('activity_log', [
             'log_name' => ActivityLogName::PackageOrders->value,
-            'description' => 'package_order_completed',
+            'description' => 'cg_net_order_completed',
             'subject_type' => PackageOrder::class,
             'subject_id' => $order->id,
             'causer_type' => Admin::class,
@@ -1145,7 +1145,7 @@ class PackagePurchaseTest extends TestCase
         $this->assertNotNull($transaction->resolved_at);
         $this->assertDatabaseHas('activity_log', [
             'log_name' => ActivityLogName::PackageOrders->value,
-            'description' => 'package_order_refunded',
+            'description' => 'cg_net_order_refunded',
             'subject_type' => PackageOrder::class,
             'subject_id' => $order->id,
             'causer_type' => Admin::class,

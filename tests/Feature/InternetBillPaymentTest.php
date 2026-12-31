@@ -1775,7 +1775,7 @@ class InternetBillPaymentTest extends TestCase
         $this->assertSame('Verified the provider completed the payment.', $completed->note);
         $this->assertDatabaseHas('activity_log', [
             'log_name' => ActivityLogName::BillPayments->value,
-            'description' => 'bill_payment_completed',
+            'description' => 'recharge_order_completed',
             'subject_type' => BillPayment::class,
             'subject_id' => $billPayment->id,
             'causer_type' => Admin::class,
@@ -1807,7 +1807,7 @@ class InternetBillPaymentTest extends TestCase
         $this->assertNull($refund->resolved_at);
         $this->assertDatabaseHas('activity_log', [
             'log_name' => ActivityLogName::BillPayments->value,
-            'description' => 'bill_payment_refunded',
+            'description' => 'recharge_order_refunded',
             'subject_type' => BillPayment::class,
             'subject_id' => $billPayment->id,
             'causer_type' => Admin::class,

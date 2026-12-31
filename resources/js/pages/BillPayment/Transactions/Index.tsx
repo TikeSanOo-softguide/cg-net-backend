@@ -871,6 +871,7 @@ export function TransactionsTable({
                     open={adjustOpen}
                     onOpenChange={setAdjustOpen}
                     customerId={selected.customer.id}
+                    source="transactions"
                     relatedTransaction={{
                         id: selected.id,
                         transaction_no: selected.transaction_no,

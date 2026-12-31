@@ -18,6 +18,7 @@ export type WalletAdjustDialogProps = {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     customerId: number;
+    source?: 'customers' | 'transactions';
     relatedTransaction?: {
         id: number;
         transaction_no: string;
@@ -37,6 +38,7 @@ export function WalletAdjustDialog({
     open,
     onOpenChange,
     customerId,
+    source = 'customers',
     relatedTransaction = null,
 }: WalletAdjustDialogProps) {
     const { t } = useTranslation();
@@ -78,6 +80,7 @@ export function WalletAdjustDialog({
             amount: Number(data.amount),
             note: data.note.trim(),
             related_transaction_id: data.related_transaction_id,
+            source,
         }));
 
         form.post(`/customers/${customerId}/wallet/adjust`, {

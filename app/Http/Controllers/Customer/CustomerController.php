@@ -665,6 +665,9 @@ class CustomerController extends Controller
         User $customer,
         WalletAdjustmentService $adjustments,
     ): RedirectResponse {
+        $relatedTransactionId = $request->filled('related_transaction_id')
+            ? $request->integer('related_transaction_id')
+            : null;
         $transaction = $adjustments->adjust(
             customer: $customer,
             direction: $request->string('direction')->toString(),
@@ -673,12 +676,14 @@ class CustomerController extends Controller
             adminId: (int) $request->user()->getAuthIdentifier(),
             ipAddress: $request->ip(),
             userAgent: $request->userAgent(),
-            relatedTransactionId: $request->filled('related_transaction_id')
-                ? $request->integer('related_transaction_id')
-                : null,
+            relatedTransactionId: $relatedTransactionId,
         );
 
-        activity(ActivityLogName::Customers->value)
+        $logName = $request->string('source')->toString() === 'transactions'
+            ? ActivityLogName::Transactions
+            : ActivityLogName::Customers;
+
+        activity($logName->value)
             ->causedBy($request->user())
             ->performedOn($customer)
             ->event(ActivityLogEvent::WalletAdjusted->value)
@@ -687,7 +692,7 @@ class CustomerController extends Controller
                 'direction' => $request->string('direction')->toString(),
                 'amount' => $transaction->amount,
                 'note' => $transaction->note,
-                'related_transaction_id' => $transaction->related_transaction_id,
+                'related_transaction_no' => $transaction->relatedTransaction?->transaction_no,
             ])
             ->log('wallet_adjusted');
 

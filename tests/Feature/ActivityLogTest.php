@@ -66,14 +66,12 @@ class ActivityLogTest extends TestCase
                 ->where('filterOptions.log.0.group', 'menu.customers_list')
                 ->where('filterOptions.log.0.options.0', 'customers')
                 ->where('filterOptions.log.1.group', 'menu.billing')
-                ->where('filterOptions.log.1.options', ['package_orders', 'bill_payments'])
+                ->where('filterOptions.log.1.options', ['transactions', 'cg_net_orders', 'recharge_orders'])
                 ->where('filterOptions.log.2.group', 'menu.service_setup')
                 ->where('filterOptions.log.2.options', [
                     'network',
-                    'speed',
-                    'term',
-                    'addon',
                     'package',
+                    'addon',
                     'state',
                     'region',
                     'area',
@@ -85,7 +83,6 @@ class ActivityLogTest extends TestCase
                     'relocation_request',
                     'change_plan_request',
                     'change_password_request',
-                    'service-requests',
                 ])
                 ->where('filterOptions.log.4.group', 'menu.top_up_card_management')
                 ->where('filterOptions.log.4.options', [
@@ -97,6 +94,7 @@ class ActivityLogTest extends TestCase
                 ->where('filterOptions.log.5.options', [
                     'announcement',
                     'promotion',
+                    'bill_due_alerts',
                     'push_notification',
                     'notification_template',
                 ]),
