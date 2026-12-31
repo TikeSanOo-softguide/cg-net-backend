@@ -3,10 +3,9 @@
 namespace App\Http\Requests\ServiceRequest;
 
 use App\Enums\RequestStatus;
-use App\Models\FailureType;
 use App\Models\FailureReport;
+use App\Models\FailureType;
 use App\Support\PhoneNumber;
-use App\Support\FailureTypeCode;
 use Illuminate\Validation\Rule;
 
 class CreateFailureReport extends CreateServiceRequest
@@ -71,7 +70,7 @@ class CreateFailureReport extends CreateServiceRequest
                 function (string $attribute, mixed $value, \Closure $fail): void {
                     if (
                         !is_string($value) ||
-                        !FailureType::query()->where('code', FailureTypeCode::canonical($value))->exists()
+                        !FailureType::query()->where('code', $value)->exists()
                     ) {
                         $fail('The selected failure type is invalid.');
                     }

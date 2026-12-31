@@ -6,6 +6,7 @@ final class FailureTypeCode
 {
     private const LEGACY_CODES = [
         'slow' => 'slow_internet',
+        'slows' => 'slow_internet',
         'slow_speed' => 'slow_internet',
         'unstable' => 'unstable_connection',
         'password' => 'password_issue',

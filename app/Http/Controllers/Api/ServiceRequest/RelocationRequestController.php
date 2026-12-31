@@ -13,6 +13,7 @@ use App\Http\Resources\RelocationRequest\RelocationRequestResource;
 use App\Models\RelocationRequest;
 use App\Support\ApiMessage;
 use App\Support\GeneratesTicketNumber;
+use App\Support\StoresPublicImage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -46,6 +47,13 @@ class RelocationRequestController extends Controller
     {
         $relocation = DB::transaction(function () use ($request) {
             $validated = $request->validated();
+            unset($validated['image']);
+            if ($request->hasFile('image')) {
+                $validated['image_url'] = StoresPublicImage::store(
+                    $request->file('image'),
+                    'service-request/relocations',
+                );
+            }
             $serviceType = $request->user()->service_type;
 
             $relocation = RelocationRequest::query()->create([
@@ -89,7 +97,16 @@ class RelocationRequestController extends Controller
         $this->ensureOwner($request, $relocationRequest);
 
         $relocation = DB::transaction(function () use ($request, $relocationRequest) {
-            $relocationRequest->update($request->validated());
+            $validated = $request->validated();
+            unset($validated['image']);
+            if ($request->hasFile('image')) {
+                $validated['image_url'] = StoresPublicImage::store(
+                    $request->file('image'),
+                    'service-request/relocations',
+                    $relocationRequest->image_url,
+                );
+            }
+            $relocationRequest->update($validated);
             $this->logActivity($request, UserLogEvent::UpdateRelocationRequest, [
                 'relocation_request_id' => $relocationRequest->id,
                 'status' => $relocationRequest->status,

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Head, router } from '@inertiajs/react';
-import { BookX, CalendarIcon, CircleCheckBig, ClipboardList, MapPinIcon, ScanEye } from 'lucide-react';
+import { XCircle, BookX, CalendarIcon, CircleCheckBig, ClipboardList, MapPinIcon, ScanEye } from 'lucide-react';
 
 import { BroadbandApplicationDetailDialog } from '@/components/service-requests/broadband-application/BroadbandApplicationDetailDialog';
 import { DataTable } from '@/components/DataTable';
@@ -35,6 +35,7 @@ type BroadbandApplication = {
     contact_name: string;
     service_type: string | null;
     ticket_number: string | null;
+    image_url: string | null;
     package_detail: {
         product_id?: string;
         product_name?: string;
@@ -131,7 +132,7 @@ export default function BroadbandApplicationIndex({ requests, filters, statuses,
             key: 'broadband.rejected_requests',
             title: t('requests.rejected_requests'),
             value: stats.rejected_requests.toLocaleString(),
-            icon: BookX,
+            icon: XCircle,
         },
     ];
 

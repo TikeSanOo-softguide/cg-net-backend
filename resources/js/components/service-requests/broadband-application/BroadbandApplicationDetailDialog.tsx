@@ -2,8 +2,10 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useForm } from '@inertiajs/react';
 import {
     CalendarIcon,
+    EyeIcon,
     FileTextIcon,
     HouseIcon,
+    ImageIcon,
     PackageIcon,
     PhoneIcon,
     PinIcon,
@@ -17,6 +19,7 @@ import {
     ServiceRequestSectionHeading,
 } from '@/components/service-requests/ServiceRequestInfoCard';
 import { StatusBadge } from '@/components/StatusBadge';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/useTranslation';
 import { CopyValueButton } from '@/components/CopyValueButton';
@@ -38,6 +41,7 @@ export type BroadbandApplicationDetail = {
     contact_name: string;
     service_type: string | null;
     ticket_number: string | null;
+    image_url: string | null;
     created_at: string;
     package_detail: {
         product_id?: string;
@@ -142,6 +146,7 @@ export function BroadbandApplicationDetailDialog({
     canUpdate: boolean;
 }) {
     const { t, locale } = useTranslation();
+    const [previewImage, setPreviewImage] = useState<string | null>(null);
     const nextStatus =
         request?.status === REQUEST_STATUS.UNDER_REVIEW ? REQUEST_STATUS.APPROVED : REQUEST_STATUS.UNDER_REVIEW;
     const { setData, patch, transform } = useForm<{ status: RequestStatus }>({ status: nextStatus });
@@ -173,6 +178,10 @@ export function BroadbandApplicationDetailDialog({
             setData('status', nextStatus);
         }
     }, [request?.id, request?.status, statuses]);
+
+    useEffect(() => {
+        setPreviewImage(null);
+    }, [open, request?.id]);
 
     useEffect(() => {
         if (!open) {
@@ -260,6 +269,7 @@ export function BroadbandApplicationDetailDialog({
     };
 
     const detail = request.package_detail;
+    const imageUrl = request.image_url?.trim() || null;
     const ticket = request.ticket_number?.trim() || '';
     const accountNumber = request.user?.broadband_account_number?.trim() || '';
     const appUserPhone = request.user?.phone ? formatPhoneInternational(request.user.phone) : '';
@@ -268,7 +278,7 @@ export function BroadbandApplicationDetailDialog({
     const serviceLabel =
         serviceType === 'CG' || serviceType === 'CG Router' ? t('broadband_application.cg_router') : serviceType || '—';
 
-    return (
+    const dialog = (
         <FormDialog
             open={open}
             onOpenChange={onOpenChange}
@@ -417,6 +427,23 @@ export function BroadbandApplicationDetailDialog({
                         </div>
                     </div>
                 </Section>
+                {imageUrl ? (
+                    <Section icon={ImageIcon} title={t('requests.images')}>
+                        <div className="w-full max-w-sm overflow-hidden rounded-lg border border-border/50 bg-background p-3">
+                            <img src={imageUrl} alt="" className="h-[160px] w-full object-cover sm:h-[200px]" />
+                            <div className="flex justify-end border-t border-border/40 pt-1">
+                                <button
+                                    type="button"
+                                    onClick={() => setPreviewImage(imageUrl)}
+                                    className="inline-flex items-center gap-1.5 rounded-md bg-background/80 px-3 py-1.5 text-xs font-medium text-primary shadow-sm transition-colors hover:bg-accent hover:underline focus:outline-none"
+                                >
+                                    <EyeIcon className="size-3.5" />
+                                    {t('cms.banner.preview') || 'Preview'}
+                                </button>
+                            </div>
+                        </div>
+                    </Section>
+                ) : null}
                 {request.note?.trim() ? (
                     <Section icon={FileTextIcon} title={t('requests.note')}>
                         <p className="text-sm leading-6 whitespace-pre-wrap text-foreground">{request.note}</p>
@@ -436,15 +463,17 @@ export function BroadbandApplicationDetailDialog({
 
                     {canUpdate && !['cancelled', 'rejected'].includes(request.status) && (
                         <div className="flex flex-wrap gap-2">
-                            <Button
-                                type="button"
-                                variant="destructive"
-                                size="sm"
-                                onClick={() => handleStatusUpdate(REQUEST_STATUS.REJECTED)}
-                                className="h-9 px-4 text-xs font-semibold"
-                            >
-                                {t('status.reject')}
-                            </Button>
+                            {request.status !== REQUEST_STATUS.APPROVED && (
+                                <Button
+                                    type="button"
+                                    variant="destructive"
+                                    size="sm"
+                                    onClick={() => handleStatusUpdate(REQUEST_STATUS.REJECTED)}
+                                    className="h-9 px-4 text-xs font-semibold"
+                                >
+                                    {t('status.reject')}
+                                </Button>
+                            )}
                             {request.status === 'under_review' && (
                                 <Button
                                     type="button"
@@ -471,6 +500,25 @@ export function BroadbandApplicationDetailDialog({
                 </div>
             </div>
         </FormDialog>
+    );
+
+    return (
+        <>
+            {dialog}
+            {previewImage ? (
+                <Dialog open onOpenChange={(isOpen) => !isOpen && setPreviewImage(null)}>
+                    <DialogContent
+                        overlayClassName="z-[90]"
+                        dismissOnOutsideClick
+                        dismissOnEscape
+                        className="z-[91] flex h-[min(90dvh,720px)] w-[calc(100%-2rem)] max-w-[720px] items-center justify-center overflow-hidden border-0 bg-black p-0 text-white shadow-none sm:max-w-[720px]"
+                    >
+                        <DialogTitle className="sr-only">{t('requests.images')}</DialogTitle>
+                        <img src={previewImage} alt={t('requests.images')} className="h-full w-full object-contain" />
+                    </DialogContent>
+                </Dialog>
+            ) : null}
+        </>
     );
 }
 

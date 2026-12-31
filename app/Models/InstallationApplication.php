@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
         'service_type',
         'ticket_number',
         'package_detail',
+        'image_url',
         'quantity',
         'longitude',
         'latitude',
