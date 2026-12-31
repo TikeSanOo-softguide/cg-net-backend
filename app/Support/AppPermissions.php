@@ -14,6 +14,8 @@ final class AppPermissions
 
     public const PackageOrderViewPassword = 'billing.view_password';
 
+    public const CustomerPackageViewPassword = 'customers.view_password';
+
     public const TopUpCardViewPin = 'top-up-cards.view_pin';
 
     public const CustomerAdjustBalance = 'customers.adjust_balance';
@@ -32,7 +34,7 @@ final class AppPermissions
             [
                 'module' => 'customers',
                 'labelKey' => 'menu.customer_management',
-                'actions' => ['view', 'create', 'update', 'adjust_balance'],
+                'actions' => ['view', 'create', 'update', 'adjust_balance', 'view_password'],
             ],
             [
                 'module' => 'billing',

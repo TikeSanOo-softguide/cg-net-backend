@@ -4,8 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\Admin;
 use App\Models\User;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class ChatConversationChannelMigrationTest extends TestCase
@@ -22,6 +24,16 @@ class ChatConversationChannelMigrationTest extends TestCase
         $user = User::factory()->create();
         $admin = Admin::factory()->create();
         $now = now();
+
+        Schema::drop('chat_conversations');
+        Schema::create('chat_conversations', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('user_id');
+            $table->unsignedBigInteger('agent_id')->nullable();
+            $table->unsignedBigInteger('current_step_id')->nullable();
+            $table->string('status');
+            $table->timestamps();
+        });
 
         $rows = [
             ['status' => 'bot', 'agent_id' => null],

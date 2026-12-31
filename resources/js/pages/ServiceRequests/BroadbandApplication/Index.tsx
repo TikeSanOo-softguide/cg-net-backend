@@ -75,6 +75,7 @@ type Props = {
         under_reviews_requests: number;
         approved_requests: number;
         cancelled_requests: number;
+        rejected_requests: number;
     };
 };
 
@@ -124,6 +125,12 @@ export default function BroadbandApplicationIndex({ requests, filters, statuses,
             key: 'broadband.cancelled_requests',
             title: t('requests.cancelled_requests'),
             value: stats.cancelled_requests.toLocaleString(),
+            icon: BookX,
+        },
+        {
+            key: 'broadband.rejected_requests',
+            title: t('requests.rejected_requests'),
+            value: stats.rejected_requests.toLocaleString(),
             icon: BookX,
         },
     ];
@@ -181,7 +188,7 @@ export default function BroadbandApplicationIndex({ requests, filters, statuses,
 
             <PageContent>
                 <PageHeader />
-                <StatCard items={cards} className="xl:grid-cols-4" />
+                <StatCard items={cards} className="xl:grid-cols-5" />
 
                 <DataTable
                     data={requests.data}

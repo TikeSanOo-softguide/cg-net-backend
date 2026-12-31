@@ -23,22 +23,24 @@ function startListening(): void {
 
     removeStartListener = router.on('start', (event) => {
         const visit = event.detail.visit;
+        const tableId = interactedTableId;
+        interactedTableId = null;
 
         if (
             visit.prefetch ||
             visit.method !== 'get' ||
             visit.url.pathname !== window.location.pathname ||
-            interactedTableId === null ||
-            !subscribers.has(interactedTableId)
+            tableId === null ||
+            !subscribers.has(tableId)
         ) {
             return;
         }
 
-        const visits = activeVisits.get(interactedTableId) ?? new Set<Visit>();
+        const visits = activeVisits.get(tableId) ?? new Set<Visit>();
         visits.add(visit);
-        activeVisits.set(interactedTableId, visits);
-        visitOwners.set(visit, interactedTableId);
-        subscribers.get(interactedTableId)?.(true);
+        activeVisits.set(tableId, visits);
+        visitOwners.set(visit, tableId);
+        subscribers.get(tableId)?.(true);
     });
 
     removeFinishListener = router.on('finish', (event) => {

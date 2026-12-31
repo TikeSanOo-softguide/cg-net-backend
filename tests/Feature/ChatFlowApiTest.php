@@ -23,7 +23,7 @@ class ChatFlowApiTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_start_defaults_to_bot_and_staff_start_is_waiting_without_a_flow_step(): void
+    public function test_start_defaults_to_bot_and_staff_start_is_open_without_a_flow_step(): void
     {
         Http::fake();
 
@@ -43,7 +43,8 @@ class ChatFlowApiTest extends TestCase
             ])
             ->assertOk()
             ->assertJsonPath('data.channel', 'staff')
-            ->assertJsonPath('data.status', 'waiting_agent')
+            ->assertJsonPath('data.status', 'open')
+            ->assertJsonPath('data.can_send_message', true)
             ->assertJsonPath('data.step', null);
 
         $this->assertNotSame($botResponse->json('data.conversation_id'), $staffResponse->json('data.conversation_id'));
@@ -56,7 +57,7 @@ class ChatFlowApiTest extends TestCase
         $this->assertDatabaseHas('chat_conversations', [
             'id' => $staffResponse->json('data.conversation_id'),
             'channel' => 'staff',
-            'status' => 'waiting_agent',
+            'status' => 'open',
             'current_step_id' => null,
         ]);
     }
@@ -76,7 +77,7 @@ class ChatFlowApiTest extends TestCase
         $staff = ChatConversation::factory()->create([
             'user_id' => $user->id,
             'channel' => ChatConversationChannel::Staff,
-            'status' => ChatConversationStatus::WaitingAgent,
+            'status' => ChatConversationStatus::Open,
             'current_step_id' => null,
             'agent_id' => null,
         ]);
@@ -121,7 +122,7 @@ class ChatFlowApiTest extends TestCase
         $oldConversation = ChatConversation::factory()->create([
             'user_id' => $user->id,
             'channel' => ChatConversationChannel::Staff,
-            'status' => ChatConversationStatus::Closed,
+            'status' => ChatConversationStatus::Open,
             'current_step_id' => null,
         ]);
         $oldMessage = $oldConversation->messages()->create([
@@ -133,7 +134,7 @@ class ChatFlowApiTest extends TestCase
         $currentConversation = ChatConversation::factory()->create([
             'user_id' => $user->id,
             'channel' => ChatConversationChannel::Staff,
-            'status' => ChatConversationStatus::WaitingAgent,
+            'status' => ChatConversationStatus::Open,
             'current_step_id' => null,
         ]);
         $currentMessage = $currentConversation->messages()->create([
@@ -144,7 +145,7 @@ class ChatFlowApiTest extends TestCase
         ChatConversation::factory()->create([
             'user_id' => User::factory()->create()->id,
             'channel' => ChatConversationChannel::Staff,
-            'status' => ChatConversationStatus::Closed,
+            'status' => ChatConversationStatus::Open,
             'current_step_id' => null,
         ])->messages()->create([
             'sender_type' => 'customer',
@@ -181,7 +182,6 @@ class ChatFlowApiTest extends TestCase
         $this->postJson('/api/chat/select-option')->assertUnauthorized();
         $this->postJson('/api/chat/navigate')->assertUnauthorized();
         $this->postJson('/api/chat/messages')->assertUnauthorized();
-        $this->postJson('/api/chat/close')->assertUnauthorized();
     }
 
     public function test_customer_can_send_replies_and_update_read_receipts(): void
@@ -484,7 +484,7 @@ class ChatFlowApiTest extends TestCase
         $token = $user->createToken('chat')->plainTextToken;
 
         foreach (
-            [ChatConversationStatus::WaitingAgent, ChatConversationStatus::Open, ChatConversationStatus::Closed]
+            [ChatConversationStatus::Open]
             as $status
         ) {
             $conversation->update(['status' => $status]);
@@ -604,7 +604,7 @@ class ChatFlowApiTest extends TestCase
         $token = $user->createToken('chat')->plainTextToken;
 
         foreach (
-            [ChatConversationStatus::WaitingAgent, ChatConversationStatus::Open, ChatConversationStatus::Closed]
+            [ChatConversationStatus::Open]
             as $status
         ) {
             $conversation->update(['status' => $status]);
@@ -921,7 +921,7 @@ class ChatFlowApiTest extends TestCase
         $conversation = $user->chatConversations()->create([
             'channel' => ChatConversationChannel::Staff,
             'current_step_id' => $startStep->id,
-            'status' => ChatConversationStatus::WaitingAgent,
+            'status' => ChatConversationStatus::Open,
         ]);
 
         $this->withToken($user->createToken('chat')->plainTextToken)
@@ -931,7 +931,7 @@ class ChatFlowApiTest extends TestCase
                 'language' => 'en',
             ])
             ->assertStatus(409)
-            ->assertJsonPath('data.status', 'waiting_agent');
+            ->assertJsonPath('data.status', 'open');
     }
 
     public function test_removed_flow_actions_are_rejected_without_recording_messages(): void

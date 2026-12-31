@@ -49,6 +49,8 @@ const socialPlatformIcons: Record<string, { icon: IconType; color: string }> = {
 export function SocialLinksSection({ items, platforms }: Props) {
     const { t } = useTranslation();
     const can = useCan();
+    const canUpdate = can('cms.update');
+    const canDelete = can('cms.delete');
     const [formOpen, setFormOpen] = useState(false);
     const [editingItem, setEditingItem] = useState<SocialLinkItem | null>(null);
     const [deletingItem, setDeletingItem] = useState<SocialLinkItem | null>(null);
@@ -190,29 +192,33 @@ export function SocialLinksSection({ items, platforms }: Props) {
                         },
                     },
                 ]}
-                actions={(item) => (
-                    <>
-                        {can('cms.update') ? (
-                            <TableActionButton
-                                label={t('common.edit')}
-                                icon={SquarePenIcon}
-                                tone="edit"
-                                onClick={() => {
-                                    setEditingItem(item);
-                                    setFormOpen(true);
-                                }}
-                            />
-                        ) : null}
-                        {can('cms.delete') ? (
-                            <TableActionButton
-                                label={t('common.delete')}
-                                icon={Trash2Icon}
-                                tone="danger"
-                                onClick={() => setDeletingItem(item)}
-                            />
-                        ) : null}
-                    </>
-                )}
+                actions={
+                    canUpdate || canDelete
+                        ? (item) => (
+                              <>
+                                  {canUpdate ? (
+                                      <TableActionButton
+                                          label={t('common.edit')}
+                                          icon={SquarePenIcon}
+                                          tone="edit"
+                                          onClick={() => {
+                                              setEditingItem(item);
+                                              setFormOpen(true);
+                                          }}
+                                      />
+                                  ) : null}
+                                  {canDelete ? (
+                                      <TableActionButton
+                                          label={t('common.delete')}
+                                          icon={Trash2Icon}
+                                          tone="danger"
+                                          onClick={() => setDeletingItem(item)}
+                                      />
+                                  ) : null}
+                              </>
+                          )
+                        : undefined
+                }
             />
             <FormDialog
                 open={formOpen}

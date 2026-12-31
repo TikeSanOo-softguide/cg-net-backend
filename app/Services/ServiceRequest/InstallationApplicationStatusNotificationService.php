@@ -40,6 +40,7 @@ class InstallationApplicationStatusNotificationService
         $templateType = match ($status) {
             RequestStatus::Approved => NotificationTemplateType::InstallationApplicationApproved,
             RequestStatus::Cancelled => NotificationTemplateType::InstallationApplicationCancelled,
+            RequestStatus::Rejected => NotificationTemplateType::InstallationApplicationRejected,
         };
 
         $templateData = match ($status) {
@@ -60,6 +61,15 @@ class InstallationApplicationStatusNotificationService
                 'description_en' => 'Wifi installation request {ticket_number} has been cancelled.',
                 'description_my' => 'အင်တာနက်တပ်ဆင်ခွင့်လျှောက်လွှာ {ticket_number} ကို ပယ်ဖျက်ပြီးပါပြီ။',
                 'description_zh' => '您的宽带安装申请 {ticket_number} 已取消。',
+            ],
+            RequestStatus::Rejected => [
+                'type' => NotificationTemplateType::InstallationApplicationRejected,
+                'title_en' => 'Wifi installation request rejected',
+                'title_my' => 'အင်တာနက်တပ်ဆင်ခွင့်လျှောက်လွှာ ငြင်းပယ်ခံရပါသည်',
+                'title_zh' => '宽带安装申请已拒绝',
+                'description_en' => 'Wifi installation request {ticket_number} has been rejected.',
+                'description_my' => 'အင်တာနက်တပ်ဆင်ခွင့်လျှောက်လွှာ {ticket_number} ကို ငြင်းပယ်ခဲ့ပါသည်။',
+                'description_zh' => '您的宽带安装申请 {ticket_number} 已被拒绝。',
             ],
         };
 

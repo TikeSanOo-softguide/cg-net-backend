@@ -744,6 +744,7 @@ export function TransactionsTable({
                                                 ? packageOrderHref(selected.related.package_order_id)
                                                 : undefined
                                         }
+                                        copyable
                                         mono
                                         secondary={
                                             selected.related.package_order_detail ? (

@@ -58,6 +58,7 @@ class RolePermissionSeeder extends Seeder
                         $permission->name,
                         [
                             AppPermissions::PackageOrderViewPassword,
+                            AppPermissions::CustomerPackageViewPassword,
                             AppPermissions::TopUpCardViewPin,
                             AppPermissions::CustomerAdjustBalance,
                             AppPermissions::BillingAdjustBalance,

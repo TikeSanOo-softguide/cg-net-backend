@@ -151,6 +151,7 @@ class ServiceRequestController extends Controller
         $pendingCount = $requests->where('status', 'under_review')->count();
         $completedCount = $requests->where('status', 'approved')->count();
         $cancelledCount = $requests->where('status', 'cancelled')->count();
+        $rejectedCount = $requests->where('status', 'rejected')->count();
 
         // Type totals group the same filtered rows by their source model; keeping every type makes zero-counts explicit.
         $requestTypes = collect(self::REQUEST_TYPES)
@@ -175,9 +176,9 @@ class ServiceRequestController extends Controller
             ->values();
 
         $failureTypes = collect();
-        if (($filters['type'] ?? null) === 'failure_report') {
+        if (!isset($filters['type']) || $filters['type'] === 'failure_report') {
             $failureCounts = $requests->where('type', 'failure_report')->countBy('failure_type');
-            $failureTypes = FailureType::withTrashed()
+            $failureTypes = FailureType::query()
                 ->ordered()
                 ->get(['code', 'name_en', 'name_my', 'name_zh'])
                 ->map(
@@ -295,6 +296,7 @@ class ServiceRequestController extends Controller
                 'pending_requests' => $pendingCount,
                 'completed_requests' => $completedCount,
                 'cancelled_requests' => $cancelledCount,
+                'rejected_requests' => $rejectedCount,
             ],
             'request_volume' => $this->requestVolume($requests, $start, $end, $mode),
             'request_types' => $requestTypes,

@@ -86,7 +86,7 @@ class BillPaymentController extends Controller
 
         return Excel::download(
             new BillPaymentExport($this->query($filters)),
-            'bill_payments_' . now()->format('Ymd_His') . '.xlsx',
+            'recharge_orders_' . now()->format('Ymd_His') . '.xlsx',
         );
     }
 

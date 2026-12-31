@@ -109,8 +109,7 @@ class BroadbandApplicationRequestController extends Controller
         Request $request,
         InstallationApplication $installationApplication,
         InstallationApplicationStatusNotificationService $statusNotifications,
-    ): RedirectResponse
-    {
+    ): RedirectResponse {
         $validated = $request->validate([
             'status' => ['required', new Enum(RequestStatus::class)],
         ]);
@@ -155,6 +154,7 @@ class BroadbandApplicationRequestController extends Controller
             'under_reviews_requests' => (clone $applications)->where('status', RequestStatus::UnderReview)->count(),
             'approved_requests' => (clone $applications)->where('status', RequestStatus::Approved)->count(),
             'cancelled_requests' => (clone $applications)->where('status', RequestStatus::Cancelled)->count(),
+            'rejected_requests' => (clone $applications)->where('status', RequestStatus::Rejected)->count(),
         ];
     }
 }

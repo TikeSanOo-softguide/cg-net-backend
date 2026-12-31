@@ -59,6 +59,7 @@ type DataTableProps<T> = {
     className?: string;
     loading?: boolean;
     suppressVisitLoading?: boolean;
+    visitLoadingKey?: string;
     search?: string;
     onSearchChange?: (value: string) => void;
     filters?: ReactNode;
@@ -106,6 +107,7 @@ export function DataTable<T>({
     className,
     loading = false,
     suppressVisitLoading = false,
+    visitLoadingKey,
     search,
     onSearchChange,
     filters,
@@ -147,7 +149,8 @@ export function DataTable<T>({
     const actionModule = viewPermission?.replace(/\.view$/, '');
     const canUseRowActions =
         !actionModule || can(`${actionModule}.view`) || can(`${actionModule}.update`) || can(`${actionModule}.delete`);
-    const tableId = useId();
+    const generatedTableId = useId();
+    const tableId = visitLoadingKey ?? generatedTableId;
     const visitLoading = useDataTableVisitLoading(tableId);
     const [query, setQuery] = useState('');
     const [clientPage, setClientPage] = useState(1);

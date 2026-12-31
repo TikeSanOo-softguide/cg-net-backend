@@ -203,9 +203,10 @@ class StaffManagementTest extends TestCase
                     fn($matrix): bool => $matrix->contains(
                         fn(array $group): bool => $group['module'] === 'customers' &&
                             $group['menuPermission'] === 'customers.menu' &&
-                            count($group['permissions']) === 4 &&
+                            count($group['permissions']) === 5 &&
                         $group['permissions'][0]['name'] === 'customers.view' &&
-                        $group['permissions'][3]['name'] === AppPermissions::CustomerAdjustBalance,
+                        $group['permissions'][3]['name'] === AppPermissions::CustomerAdjustBalance &&
+                        $group['permissions'][4]['name'] === AppPermissions::CustomerPackageViewPassword,
                     ) &&
                         $matrix->contains(
                             fn(array $group): bool => $group['module'] === 'billing' &&

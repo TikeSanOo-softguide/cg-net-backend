@@ -75,6 +75,23 @@ class ApiAuthenticationTest extends TestCase
         ]);
     }
 
+    public function test_registration_accepts_a_one_character_username(): void
+    {
+        $verify = $this->verifyOtpFor('+95922345678');
+
+        $this->postJson('/api/auth/register', [
+            'verification_token' => $verify['verification_token'],
+            'name' => 'A',
+            'password' => '123456',
+            'password_confirmation' => '123456',
+            'lang' => 'en',
+        ])
+            ->assertCreated()
+            ->assertJsonPath('user.name', 'A');
+
+        $this->assertDatabaseHas('users', ['phone' => self::PHONE, 'name' => 'A']);
+    }
+
     public function test_registration_requires_matching_password_confirmation(): void
     {
         $verify = $this->verifyOtpFor('+95922345678');
