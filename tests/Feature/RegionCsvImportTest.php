@@ -109,6 +109,24 @@ class RegionCsvImportTest extends TestCase
         $this->assertDatabaseCount('areas', 0);
     }
 
+    public function test_preview_accepts_utf8_bom_and_required_header_markers(): void
+    {
+        $admin = Admin::factory()->create();
+        $headers = implode(',', array_map(
+            fn(string $header): string => $header . '*',
+            explode(',', self::HEADERS),
+        ));
+        $csv = "\xEF\xBB\xBF" . $headers . "\n" . $this->row() . "\n";
+
+        $this->actingAs($admin, 'web')
+            ->postJson('/regions/validate-import', [
+                'file' => UploadedFile::fake()->createWithContent('sample_regions.csv', $csv),
+            ])
+            ->assertOk()
+            ->assertJsonPath('total_rows', 1)
+            ->assertJsonPath('areas', 1);
+    }
+
     public function test_import_rejects_duplicate_csv_names_without_persisting_rows(): void
     {
         $admin = Admin::factory()->create();

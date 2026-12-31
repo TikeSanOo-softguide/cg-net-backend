@@ -54,6 +54,9 @@ final class Csv
             $actualHeaders = fgetcsv($stream);
 
             $expectedHeaders = array_map(fn(string $header): string => strtolower(rtrim($header, '*')), $headers);
+            if ($actualHeaders !== false && isset($actualHeaders[0]) && str_starts_with($actualHeaders[0], "\xEF\xBB\xBF")) {
+                $actualHeaders[0] = substr($actualHeaders[0], 3);
+            }
             $actualHeaders = $actualHeaders === false
                 ? false
                 : array_map(fn(string $header): string => strtolower(rtrim(trim($header), '*')), $actualHeaders);

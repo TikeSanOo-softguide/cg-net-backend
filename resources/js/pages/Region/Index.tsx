@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Head } from '@inertiajs/react';
+import { DownloadIcon } from 'lucide-react';
 import { PageContent } from '@/components/PageContent';
 import { PageHeader } from '@/components/PageHeader';
 import { RegionDataTable, type RegionFilters } from '@/components/region/shared/RegionDataTable';
@@ -87,6 +88,54 @@ export default function RegionIndex({
         setFormTarget(null);
     };
 
+    const downloadSampleCsv = () => {
+        const headers = [
+            'state_name_en*',
+            'state_name_my*',
+            'state_name_zh*',
+            'state_latitude*',
+            'state_longitude*',
+            'region_name_en*',
+            'region_name_my*',
+            'region_name_zh*',
+            'region_latitude*',
+            'region_longitude*',
+            'area_name_en*',
+            'area_name_my*',
+            'area_name_zh*',
+            'area_latitude*',
+            'area_longitude*',
+        ];
+        const rows = [
+            [
+                'State (English)',
+                'State (Myanmar)',
+                'State (Chinese)',
+                '0.0000000',
+                '0.0000000',
+                'Region (English)',
+                'Region (Myanmar)',
+                'Region (Chinese)',
+                '0.0000000',
+                '0.0000000',
+                'Area (English)',
+                'Area (Myanmar)',
+                'Area (Chinese)',
+                '0.0000000',
+                '0.0000000',
+            ],
+        ];
+        const escapeCsvValue = (value: string) => `"${value.replace(/"/g, '""')}"`;
+        const csv = [headers, ...rows].map((row) => row.map(escapeCsvValue).join(',')).join('\r\n');
+        const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'sample_areas.csv';
+        link.click();
+        URL.revokeObjectURL(url);
+    };
+
     return (
         <>
             <Head title={t('menu.regions')} />
@@ -95,16 +144,28 @@ export default function RegionIndex({
                 <PageHeader
                     actions={
                         can('regions.create') ? (
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                className="bg-primary text-white hover:bg-sidebar-item-hover hover:text-white [&_svg]:text-white"
-                                disabled={importSubmitting}
-                                onClick={() => setImportOpen(true)}
-                            >
-                                {t('regions.import_csv.label')}
-                            </Button>
+                            <>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={importSubmitting}
+                                    onClick={downloadSampleCsv}
+                                >
+                                    <DownloadIcon className="size-3.5" />
+                                    {t('regions.import_csv.download_sample')}
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="bg-primary text-white hover:bg-sidebar-item-hover hover:text-white [&_svg]:text-white"
+                                    disabled={importSubmitting}
+                                    onClick={() => setImportOpen(true)}
+                                >
+                                    {t('regions.import_csv.label')}
+                                </Button>
+                            </>
                         ) : null
                     }
                 />
@@ -209,10 +270,10 @@ export default function RegionIndex({
                             cell: (row) => {
                                 const name =
                                     locale === 'my'
-                                        ? row.region_name_my ?? row.region_name_en ?? '-'
+                                        ? (row.region_name_my ?? row.region_name_en ?? '-')
                                         : locale === 'zh'
-                                          ? row.region_name_zh ?? row.region_name_en ?? '-'
-                                          : row.region_name_en ?? '-';
+                                          ? (row.region_name_zh ?? row.region_name_en ?? '-')
+                                          : (row.region_name_en ?? '-');
 
                                 return <span className="block max-w-full truncate">{truncateText(name, 30)}</span>;
                             },
@@ -226,10 +287,10 @@ export default function RegionIndex({
                             cell: (row) => {
                                 const name =
                                     locale === 'my'
-                                        ? row.state_name_my ?? row.state_name_en ?? '-'
+                                        ? (row.state_name_my ?? row.state_name_en ?? '-')
                                         : locale === 'zh'
-                                          ? row.state_name_zh ?? row.state_name_en ?? '-'
-                                          : row.state_name_en ?? '-';
+                                          ? (row.state_name_zh ?? row.state_name_en ?? '-')
+                                          : (row.state_name_en ?? '-');
 
                                 return <span className="block max-w-full truncate">{truncateText(name, 30)}</span>;
                             },

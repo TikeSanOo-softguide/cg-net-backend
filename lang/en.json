@@ -1646,6 +1646,7 @@
         "import_success": "State, region, and area records imported.",
         "import_csv": {
             "label": "Import CSV",
+            "download_sample": "Download Sample CSV",
             "title": "Import states, regions, and areas",
             "description": "Use one row per area.\nColumns: state_name_en, state_name_my, state_name_zh, state_latitude, state_longitude, region_name_en, region_name_my, region_name_zh, region_latitude, region_longitude, area_name_en, area_name_my, area_name_zh, area_latitude, area_longitude.",
             "file": "CSV file (up to 30 MB)",

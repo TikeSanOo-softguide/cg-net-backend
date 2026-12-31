@@ -121,9 +121,14 @@ export default function CustomerReportsIndex({
         );
     };
     const cards = [
-        { label: t('customer_report.total_users'), value: summary.total_users, icon: Users },
-        { label: t('customer_report.active_users'), value: summary.active_users, icon: CheckCircle2 },
-        { label: t('customer_report.suspended_users'), value: summary.suspended_users, icon: UserRoundX },
+        { label: t('customer_report.total_users'), value: summary.total_users, icon: Users, status: '' },
+        { label: t('customer_report.active_users'), value: summary.active_users, icon: CheckCircle2, status: 'active' },
+        {
+            label: t('customer_report.suspended_users'),
+            value: summary.suspended_users,
+            icon: UserRoundX,
+            status: 'suspended',
+        },
         { label: t('customer_report.connected_users'), value: summary.connected_users, icon: CheckCircle2 },
         {
             label: t('customer_report.total_wallet_points'),
@@ -131,6 +136,22 @@ export default function CustomerReportsIndex({
             icon: Users,
         },
     ];
+    const openCustomerList = (status: string) => {
+        router.get(
+            '/customers',
+            {
+                status: status || undefined,
+                from: reportFilters.from || undefined,
+                to: reportFilters.to || undefined,
+                sort: 'created_at',
+                direction: 'desc',
+            },
+            {
+                preserveState: false,
+                preserveScroll: false,
+            },
+        );
+    };
     const statusSegments = [
         { name: t('status.active'), value: summary.active_users, color: '#22C55E' },
         { name: t('status.suspended'), value: summary.suspended_users, color: '#E11D48' },
@@ -335,8 +356,28 @@ export default function CustomerReportsIndex({
                 </form>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
-                    {cards.map(({ label, value, icon: Icon }) => (
-                        <Card key={label} className="gap-2 py-4">
+                    {cards.map(({ label, value, icon: Icon, status }) => (
+                        <Card
+                            key={label}
+                            className={
+                                status !== undefined
+                                    ? 'cursor-pointer gap-2 py-4 transition-colors hover:border-primary/40 hover:bg-primary/[0.03]'
+                                    : 'gap-2 py-4'
+                            }
+                            role={status !== undefined ? 'link' : undefined}
+                            tabIndex={status !== undefined ? 0 : undefined}
+                            onClick={status !== undefined ? () => openCustomerList(status) : undefined}
+                            onKeyDown={
+                                status !== undefined
+                                    ? (event) => {
+                                          if (event.key === 'Enter' || event.key === ' ') {
+                                              event.preventDefault();
+                                              openCustomerList(status);
+                                          }
+                                      }
+                                    : undefined
+                            }
+                        >
                             <CardContent className="flex items-start justify-between gap-3">
                                 <div className="min-w-0">
                                     <p className="text-xs text-muted-foreground">{label}</p>

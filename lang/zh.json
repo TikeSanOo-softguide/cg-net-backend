@@ -1646,6 +1646,7 @@
         "import_success": "州、地区和区域记录已导入。",
         "import_csv": {
             "label": "导入 CSV",
+            "download_sample": "下载 CSV 示例",
             "title": "导入州、地区和区域",
             "description": "每个区域使用一行。\n列顺序：state_name_en、state_name_my、state_name_zh、state_latitude、state_longitude、region_name_en、region_name_my、region_name_zh、region_latitude、region_longitude、area_name_en、area_name_my、area_name_zh、area_latitude、area_longitude。",
             "file": "CSV 文件（最大 30 MB）",
