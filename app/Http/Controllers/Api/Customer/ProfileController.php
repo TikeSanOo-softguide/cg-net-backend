@@ -90,6 +90,12 @@ class ProfileController extends Controller
             'system_enabled' => $user->system_enabled,
             'promotion_enabled' => $user->promotion_enabled,
             'general_enabled' => $user->general_enabled,
+            'data' => [
+                'announcements_notifications' => $user->announcements_enabled,
+                'system_notifications' => $user->system_enabled,
+                'promotion_notifications' => $user->promotion_enabled,
+                'general_notifications' => $user->general_enabled,
+            ],
         ]);
     }
 

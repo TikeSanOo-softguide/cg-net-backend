@@ -25,6 +25,7 @@ use App\Http\Controllers\Notification\PushNotificationController;
 use App\Http\Controllers\Package\AddonController;
 use App\Http\Controllers\Package\CgNetPackageCatalogController;
 use App\Http\Controllers\Package\NetworkController;
+use App\Http\Controllers\Package\PackageCardTemplateController;
 use App\Http\Controllers\Package\PackageController;
 use App\Http\Controllers\Package\PackageOrderController;
 use App\Http\Controllers\Package\SpeedController;
@@ -652,6 +653,18 @@ Route::middleware(['auth:web', 'admin.active'])->group(function () {
             Route::get('/cg-net-products', [CgNetPackageCatalogController::class, 'index'])
                 ->middleware('can:packages.menu')
                 ->name('cg-net-products.index');
+            Route::get('/card-templates', [PackageCardTemplateController::class, 'index'])
+                ->middleware('can:packages.menu')
+                ->name('card-templates.index');
+            Route::post('/card-templates', [PackageCardTemplateController::class, 'store'])
+                ->middleware('can:packages.create')
+                ->name('card-templates.store');
+            Route::put('/card-templates/{template}', [PackageCardTemplateController::class, 'update'])
+                ->middleware('can:packages.update')
+                ->name('card-templates.update');
+            Route::delete('/card-templates/{template}', [PackageCardTemplateController::class, 'destroy'])
+                ->middleware('can:packages.delete')
+                ->name('card-templates.destroy');
             Route::post('/cg-net-products/sync', [CgNetPackageCatalogController::class, 'sync'])
                 ->middleware('can:packages.update')
                 ->name('cg-net-products.sync');

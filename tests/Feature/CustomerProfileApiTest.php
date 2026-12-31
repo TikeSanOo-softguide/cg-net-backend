@@ -212,7 +212,11 @@ class CustomerProfileApiTest extends TestCase
             ->assertJsonPath('announcements_enabled', true)
             ->assertJsonPath('system_enabled', true)
             ->assertJsonPath('promotion_enabled', true)
-            ->assertJsonPath('general_enabled', true);
+            ->assertJsonPath('general_enabled', true)
+            ->assertJsonPath('data.announcements_notifications', true)
+            ->assertJsonPath('data.system_notifications', true)
+            ->assertJsonPath('data.promotion_notifications', true)
+            ->assertJsonPath('data.general_notifications', true);
     }
 
     public function test_customer_can_update_notification_preferences_partially(): void

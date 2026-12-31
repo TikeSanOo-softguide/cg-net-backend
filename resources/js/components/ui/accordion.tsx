@@ -9,7 +9,12 @@ type AccordionProps = {
     defaultOpen?: boolean;
 };
 
-export function Accordion({ title, description, children, defaultOpen = false }: AccordionProps) {
+export function Accordion({
+    title,
+    description,
+    children,
+    defaultOpen = false,
+}: AccordionProps) {
     const [isExpanded, setIsExpanded] = useState(defaultOpen);
     const contentId = useId();
 
@@ -23,9 +28,13 @@ export function Accordion({ title, description, children, defaultOpen = false }:
                 className="group flex w-full cursor-pointer items-center justify-between gap-4 border-b border-border/70 px-4 py-3.5 text-left transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5"
             >
                 <span className="min-w-0">
-                    <span className="block text-[14px] font-semibold text-foreground">{title}</span>
+                    <span className="block text-[14px] font-semibold text-foreground">
+                        {title}
+                    </span>
                     {description ? (
-                        <span className="mt-0.5 block text-[12px] text-muted-foreground">{description}</span>
+                        <span className="mt-0.5 block text-[12px] text-muted-foreground">
+                            {description}
+                        </span>
                     ) : null}
                 </span>
                 <ChevronDownIcon
@@ -43,7 +52,9 @@ export function Accordion({ title, description, children, defaultOpen = false }:
                 className="grid grid-rows-[0fr] transition-[grid-template-rows] duration-300 ease-in-out data-[open=true]:grid-rows-[1fr] motion-reduce:transition-none"
             >
                 <div className="min-h-0 overflow-hidden">
-                    <div className="space-y-5 px-4 py-4 sm:px-5 sm:py-5">{children}</div>
+                    <div className="space-y-5 px-4 py-4 sm:px-5 sm:py-5">
+                        {children}
+                    </div>
                 </div>
             </div>
         </div>

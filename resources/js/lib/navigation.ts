@@ -26,6 +26,7 @@ import {
     Move,
     Newspaper,
     PackageCheck,
+    Palette,
     PenLine,
     Plug,
     Receipt,
@@ -77,6 +78,7 @@ const navIconTones: Record<string, string> = {
     '/support/chatbot-flows': 'text-[#8B5CF6]',
     '/packages': 'text-[#F97316]',
     '/packages/cg-net-products': 'text-[#8B5CF6]',
+    '/packages/card-templates': 'text-[#EC4899]',
     '/regions': 'text-[#06B6D4]',
     reports: 'text-[#8B5CF6]',
     cms: 'text-[#EC4899]',
@@ -183,6 +185,12 @@ export const navigation: NavGroup[] = [
                 descriptionKey: 'menu.cg_net_packages_description',
                 href: '/packages/cg-net-products',
                 icon: PackageCheck,
+            },
+            {
+                labelKey: 'menu.package_card_templates',
+                descriptionKey: 'menu.package_card_templates_description',
+                href: '/packages/card-templates',
+                icon: Palette,
             },
             {
                 labelKey: 'menu.region_management',
