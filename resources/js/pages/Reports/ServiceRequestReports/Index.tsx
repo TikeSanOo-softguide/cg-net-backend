@@ -6,6 +6,7 @@ import {
     BarChart3Icon,
     CalendarDays,
     BookX,
+    XCircle,
     ClipboardList,
     CircleCheckBig,
     PackageIcon,
@@ -369,7 +370,7 @@ export default function ServiceRequestReportsIndex({
                       label: t('requests.rejected_requests'),
                       value: summary.rejected_requests,
                       note: t('service_request_report.summary.rejected_note'),
-                      icon: BookX,
+                      icon: XCircle,
                       status: 'rejected',
                   },
               ]

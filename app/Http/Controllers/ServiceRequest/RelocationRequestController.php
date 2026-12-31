@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Models\RelocationRequest;
 use App\Services\AdminNotification\AdminNotificationReadStatus;
 use App\Services\ServiceRequest\ServiceRequestStatusPublisher;
+use App\Support\StoresPublicImage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rules\Enum;
@@ -76,6 +77,7 @@ class RelocationRequestController extends Controller
         $relocationRequests->through(
             fn(RelocationRequest $relocationRequest): array => [
                 ...$relocationRequest->toArray(),
+                'image_url' => StoresPublicImage::url($relocationRequest->image_url),
                 'notification_unread' => in_array($relocationRequest->id, $unreadRequestIds, true),
             ],
         );

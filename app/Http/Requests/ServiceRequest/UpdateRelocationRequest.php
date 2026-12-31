@@ -39,6 +39,7 @@ class UpdateRelocationRequest extends FormRequest
             'contact_name' => ['required', 'string', 'max:30'],
             'current_address' => ['required', 'string', 'max:255'],
             'new_address' => ['required', 'string', 'max:255'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'longitude' => ['nullable', 'required_with:latitude', 'numeric', 'between:-180,180', 'decimal:0,7'],
             'latitude' => ['nullable', 'required_with:longitude', 'numeric', 'between:-90,90', 'decimal:0,7'],
             'accuracy' => ['nullable', 'numeric', 'min:0', 'max:100000', 'decimal:0,2'],

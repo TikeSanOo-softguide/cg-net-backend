@@ -3,9 +3,7 @@
 namespace App\Http\Requests\ServiceRequest;
 
 use App\Enums\RequestStatus;
-use App\Models\FailureReport;
 use App\Models\FailureType;
-use App\Support\FailureTypeCode;
 use App\Support\PhoneNumber;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -61,17 +59,9 @@ class UpdateFailureReport extends FormRequest
                 'string',
                 'max:24',
                 function (string $attribute, mixed $value, \Closure $fail): void {
-                    $failureReport = $this->route('failureReport');
-                    $existingCode =
-                        $failureReport instanceof FailureReport ? $failureReport->getRawOriginal('failure_type') : null;
-
-                    if (is_string($value) && $value === $existingCode) {
-                        return;
-                    }
-
                     if (
                         !is_string($value) ||
-                        !FailureType::query()->where('code', FailureTypeCode::canonical($value))->exists()
+                        !FailureType::query()->where('code', $value)->exists()
                     ) {
                         $fail('The selected failure type is invalid.');
                     }

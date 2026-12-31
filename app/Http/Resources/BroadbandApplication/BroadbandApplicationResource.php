@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\BroadbandApplication;
 
+use App\Support\StoresPublicImage;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -19,6 +20,7 @@ class BroadbandApplicationResource extends JsonResource
             'service_type' => $this->service_type,
             'ticket_number' => $this->ticket_number,
             'package_detail' => $this->resource->getAttribute('response_package_detail') ?? $this->package_detail,
+            'image_url' => StoresPublicImage::url($this->image_url),
             'quantity' => $this->quantity,
             'longitude' => $this->longitude,
             'latitude' => $this->latitude,

@@ -16,6 +16,7 @@ use App\Services\Package\CustomizedCgNetProductList;
 use App\Services\Telegram\TelegramService;
 use App\Support\ApiMessage;
 use App\Support\GeneratesTicketNumber;
+use App\Support\StoresPublicImage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -83,6 +84,13 @@ class BroadbandApplicationRequestController extends Controller
     {
         $application = DB::transaction(function () use ($request) {
             $validated = $request->validated();
+            unset($validated['image']);
+            if ($request->hasFile('image')) {
+                $validated['image_url'] = StoresPublicImage::store(
+                    $request->file('image'),
+                    'service-request/installations',
+                );
+            }
             $validated['service_type'] = $this->storedServiceType($validated['service_type']);
 
             $application = InstallationApplication::query()->create([
@@ -121,6 +129,14 @@ class BroadbandApplicationRequestController extends Controller
 
         $application = DB::transaction(function () use ($request, $installationApplication) {
             $validated = $request->validated();
+            unset($validated['image']);
+            if ($request->hasFile('image')) {
+                $validated['image_url'] = StoresPublicImage::store(
+                    $request->file('image'),
+                    'service-request/installations',
+                    $installationApplication->image_url,
+                );
+            }
             $validated['service_type'] = $this->storedServiceType($validated['service_type']);
             $installationApplication->update($validated);
 

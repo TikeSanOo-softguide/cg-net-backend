@@ -12,6 +12,7 @@ use App\Models\FailureType as FailureTypeModel;
 use App\Models\Package;
 use App\Models\RelocationRequest;
 use App\Models\User;
+use App\Support\StoresPublicImage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
@@ -133,6 +134,7 @@ class ServiceRequestApiTest extends TestCase
             'id_name' => 'Test Customer',
             'id_number' => '12/ABC(N)123456',
             'photos' => [UploadedFile::fake()->image('id-front.jpg'), UploadedFile::fake()->image('id-back.jpg')],
+            'image' => UploadedFile::fake()->image('installation.jpg'),
         ];
 
         $response = $this->withToken($token)
@@ -161,6 +163,9 @@ class ServiceRequestApiTest extends TestCase
         Http::assertSentCount(1);
         Http::assertSent(fn($request) => str_contains($request['text'], '📡 NEW BROADBAND INSTALLATION'));
         $application = InstallationApplication::query()->findOrFail($response->json('data.id'));
+        $this->assertNotNull($application->image_url);
+        $this->assertTrue(Storage::disk('public')->exists($application->image_url));
+        $this->assertSame(StoresPublicImage::url($application->image_url), $response->json('data.image_url'));
         $this->assertArrayNotHasKey('product_name_en', $application->package_detail);
 
         $this->withToken($token)
@@ -196,6 +201,7 @@ class ServiceRequestApiTest extends TestCase
                         UploadedFile::fake()->image('updated-front.jpg'),
                         UploadedFile::fake()->image('updated-back.jpg'),
                     ],
+                    'image' => UploadedFile::fake()->image('installation-updated.jpg'),
                 ],
                 ['Accept' => 'application/json'],
             )
@@ -210,6 +216,9 @@ class ServiceRequestApiTest extends TestCase
             ->assertJsonMissingPath('data.photos');
         $this->assertEqualsWithDelta(96.2, (float) $updateResponse->json('data.longitude'), 0.0000001);
         $this->assertEqualsWithDelta(16.9, (float) $updateResponse->json('data.latitude'), 0.0000001);
+        $application->refresh();
+        $this->assertNotSame($response->json('data.image_url'), $updateResponse->json('data.image_url'));
+        $this->assertTrue(Storage::disk('public')->exists($application->image_url));
         Http::assertSentCount(2);
         Http::assertSent(fn($request) => str_contains($request['text'], '🔄 BROADBAND INSTALLATION UPDATED'));
 
@@ -504,6 +513,7 @@ class ServiceRequestApiTest extends TestCase
 
     public function test_customer_can_create_update_cancel_and_delete_a_relocation_request(): void
     {
+        Storage::fake('public');
         config([
             'services.telegram.bot_token' => 'test-bot-token',
             'services.telegram.chat_id' => 'test-chat-id',
@@ -530,10 +540,11 @@ class ServiceRequestApiTest extends TestCase
             'preferred_date' => now()->addDays(5)->toDateString(),
             'contact_phone' => '95922345678',
             'details' => 'Please call before the relocation.',
+            'image' => UploadedFile::fake()->image('relocation.jpg'),
         ];
 
         $response = $this->withToken($token)
-            ->postJson('/api/relocation-requests/create', $requestData)
+            ->post('/api/relocation-requests/create', $requestData, ['Accept' => 'application/json'])
             ->assertCreated()
             ->assertJsonPath('data.user_id', $user->id)
             ->assertJsonPath('data.service_type', 'CG Router')
@@ -547,6 +558,12 @@ class ServiceRequestApiTest extends TestCase
         $this->assertEqualsWithDelta(96.1951123, (float) $response->json('data.longitude'), 0.0000001);
         Http::assertSentCount(1);
         $relocationRequest = RelocationRequest::query()->findOrFail($response->json('data.id'));
+        $this->assertNotNull($relocationRequest->image_url);
+        $this->assertTrue(Storage::disk('public')->exists($relocationRequest->image_url));
+        $this->assertSame(
+            StoresPublicImage::url($relocationRequest->image_url),
+            $response->json('data.image_url'),
+        );
         $this->assertDatabaseHas('relocation_requests', [
             'id' => $relocationRequest->id,
             'service_type' => 'CG Router',
@@ -555,14 +572,21 @@ class ServiceRequestApiTest extends TestCase
         $this->withToken($token)->getJson('/api/relocation-requests')->assertOk()->assertJsonCount(1, 'data');
 
         $this->withToken($token)
-            ->putJson('/api/relocation-requests/' . $relocationRequest->id, [
-                ...$requestData,
-                'new_address' => 'Updated new address',
-                'details' => 'Updated relocation details.',
-            ])
+            ->put(
+                '/api/relocation-requests/' . $relocationRequest->id,
+                [
+                    ...$requestData,
+                    'new_address' => 'Updated new address',
+                    'details' => 'Updated relocation details.',
+                    'image' => UploadedFile::fake()->image('relocation-updated.jpg'),
+                ],
+                ['Accept' => 'application/json'],
+            )
             ->assertOk()
             ->assertJsonPath('data.new_address', 'Updated new address')
             ->assertJsonPath('data.details', 'Updated relocation details.');
+        $relocationRequest->refresh();
+        $this->assertTrue(Storage::disk('public')->exists($relocationRequest->image_url));
         Http::assertSentCount(2);
         Http::assertSent(fn($request) => str_contains($request['text'], '🔄 RELOCATION REQUEST UPDATED'));
 
@@ -646,13 +670,13 @@ class ServiceRequestApiTest extends TestCase
             ->putJson('/api/failure-reports/' . $failureReport->id, [
                 ...$createData,
                 'photos' => null,
-                'failure_type' => FailureType::Slow->value,
+                'failure_type' => 'slow_internet',
                 'description' => 'The connection is slow.',
             ])
             ->assertOk()
             ->assertJsonPath('code', 'MSG-REQ-003')
             ->assertJsonPath('level', 'success')
-            ->assertJsonPath('data.failure_type', FailureType::Slow->value)
+            ->assertJsonPath('data.failure_type', 'slow_internet')
             ->assertJsonPath('data.description', 'The connection is slow.');
 
         Http::assertSentCount(2);
@@ -712,6 +736,38 @@ class ServiceRequestApiTest extends TestCase
             ->assertJsonCount(0, 'data.photos');
 
         $this->assertDatabaseCount('failure_photos', 0);
+    }
+
+    public function test_failure_report_type_must_match_an_active_failure_type_code(): void
+    {
+        Http::fake();
+
+        $user = User::factory()->create(['broadband_account_number' => 'CG12345678']);
+        $token = $user->createToken('service-requests')->plainTextToken;
+        $requestData = [
+            'broadband_account_number' => $user->broadband_account_number,
+            'description' => 'The connection is slow.',
+            'contact_name' => 'Test Customer',
+            'contact_phone' => '95922345678',
+            'photos' => null,
+        ];
+
+        $this->withToken($token)
+            ->postJson('/api/failure-reports/create', [...$requestData, 'failure_type' => 'slow_speed'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('failure_type');
+
+        $response = $this->withToken($token)
+            ->postJson('/api/failure-reports/create', [...$requestData, 'failure_type' => 'slow_internet'])
+            ->assertCreated();
+
+        $this->withToken($token)
+            ->putJson('/api/failure-reports/' . $response->json('data.id'), [
+                ...$requestData,
+                'failure_type' => 'slow_speed',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('failure_type');
     }
 
     public function test_failure_report_contact_name_is_limited_to_30_characters(): void

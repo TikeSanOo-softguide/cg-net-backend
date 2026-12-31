@@ -29,6 +29,7 @@ type RelocationRequest = {
     id: number;
     notification_unread: boolean;
     ticket_number: string | null;
+    image_url: string | null;
     created_at: string;
     contact_name: string;
     current_address: string;

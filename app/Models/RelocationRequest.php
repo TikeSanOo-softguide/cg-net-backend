@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
         'contact_name',
         'current_address',
         'new_address',
+        'image_url',
         'longitude',
         'latitude',
         'accuracy',

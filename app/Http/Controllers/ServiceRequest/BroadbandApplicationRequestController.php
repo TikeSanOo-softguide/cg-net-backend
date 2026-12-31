@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Models\InstallationApplication;
 use App\Services\AdminNotification\AdminNotificationReadStatus;
 use App\Services\ServiceRequest\InstallationApplicationStatusNotificationService;
+use App\Support\StoresPublicImage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rules\Enum;
@@ -87,6 +88,7 @@ class BroadbandApplicationRequestController extends Controller
         $broadbandApplication->through(
             fn(InstallationApplication $application): array => [
                 ...$application->toArray(),
+                'image_url' => StoresPublicImage::url($application->image_url),
                 'notification_unread' => in_array($application->id, $unreadRequestIds, true),
             ],
         );

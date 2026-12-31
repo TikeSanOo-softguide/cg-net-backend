@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\RelocationRequest;
 
+use App\Support\StoresPublicImage;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -21,6 +22,7 @@ class RelocationRequestResource extends JsonResource
             'contact_name' => $this->contact_name,
             'current_address' => $this->current_address,
             'new_address' => $this->new_address,
+            'image_url' => StoresPublicImage::url($this->image_url),
             'longitude' => $this->longitude,
             'latitude' => $this->latitude,
             'accuracy' => $this->accuracy,

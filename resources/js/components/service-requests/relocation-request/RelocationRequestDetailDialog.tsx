@@ -3,7 +3,9 @@ import { useForm } from '@inertiajs/react';
 import {
     ArrowRightIcon,
     CalendarIcon,
+    EyeIcon,
     FileTextIcon,
+    ImageIcon,
     MapPinIcon,
     NavigationIcon,
     PhoneIcon,
@@ -17,6 +19,7 @@ import {
     ServiceRequestSectionHeading,
 } from '@/components/service-requests/ServiceRequestInfoCard';
 import { StatusBadge } from '@/components/StatusBadge';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/useTranslation';
 import { cn, formatDate } from '@/lib/utils';
@@ -34,6 +37,7 @@ export type RelocationRequest = {
     preferred_date: string | null;
     contact_name: string;
     contact_phone: string;
+    image_url: string | null;
     details?: string | null;
     current_address: string;
     new_address: string;
@@ -140,6 +144,7 @@ export function RelocationRequestDetailDialog({
     canUpdate: boolean;
 }) {
     const { t, locale } = useTranslation();
+    const [previewImage, setPreviewImage] = useState<string | null>(null);
     const nextStatus =
         request?.status === REQUEST_STATUS.UNDER_REVIEW ? REQUEST_STATUS.APPROVED : REQUEST_STATUS.UNDER_REVIEW;
     const { data, setData, patch } = useForm({ status: nextStatus });
@@ -174,6 +179,10 @@ export function RelocationRequestDetailDialog({
             setData('status', nextStatus);
         }
     }, [request?.id, request?.status, statuses]);
+
+    useEffect(() => {
+        setPreviewImage(null);
+    }, [open, request?.id]);
 
     useEffect(() => {
         if (!open) {
@@ -257,11 +266,12 @@ export function RelocationRequestDetailDialog({
     };
 
     const ticket = request.ticket_number?.trim() || '';
+    const imageUrl = request.image_url?.trim() || null;
     const serviceType = ['CG', 'CG Router'].includes(request.service_type?.trim() || '')
         ? t('relocation_requests.cg_router')
         : request.service_type?.trim() || '—';
 
-    return (
+    const dialog = (
         <FormDialog
             open={open}
             onOpenChange={onOpenChange}
@@ -424,6 +434,27 @@ export function RelocationRequestDetailDialog({
                         </div>
                     </div>
 
+                    {imageUrl ? (
+                        <div className="rounded-xl border border-border/60 bg-muted/20 p-4">
+                            <div className="mb-3">
+                                <ServiceRequestSectionHeading icon={ImageIcon} title={t('requests.images')} />
+                            </div>
+                            <div className="w-full max-w-sm overflow-hidden rounded-lg border border-border/50 bg-background p-3">
+                                <img src={imageUrl} alt="" className="h-[160px] w-full object-cover sm:h-[200px]" />
+                                <div className="flex justify-end border-t border-border/40 pt-1">
+                                    <button
+                                        type="button"
+                                        onClick={() => setPreviewImage(imageUrl)}
+                                        className="inline-flex items-center gap-1.5 rounded-md bg-background/80 px-3 py-1.5 text-xs font-medium text-primary shadow-sm transition-colors hover:bg-accent hover:underline focus:outline-none"
+                                    >
+                                        <EyeIcon className="size-3.5" />
+                                        {t('cms.banner.preview') || 'Preview'}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    ) : null}
+
                     {request.details?.trim() ? (
                         <div className="rounded-xl border border-border/60 bg-muted/20 p-3.5">
                             <div className="mb-2">
@@ -458,5 +489,24 @@ export function RelocationRequestDetailDialog({
                 </div>
             ) : null}
         </FormDialog>
+    );
+
+    return (
+        <>
+            {dialog}
+            {previewImage ? (
+                <Dialog open onOpenChange={(isOpen) => !isOpen && setPreviewImage(null)}>
+                    <DialogContent
+                        overlayClassName="z-[90]"
+                        dismissOnOutsideClick
+                        dismissOnEscape
+                        className="z-[91] flex h-[min(90dvh,720px)] w-[calc(100%-2rem)] max-w-[880px] items-center justify-center overflow-hidden border-0 bg-black p-0 text-white shadow-none sm:max-w-[880px]"
+                    >
+                        <DialogTitle className="sr-only">{t('requests.images')}</DialogTitle>
+                        <img src={previewImage} alt={t('requests.images')} className="h-full w-full object-contain" />
+                    </DialogContent>
+                </Dialog>
+            ) : null}
+        </>
     );
 }
